@@ -1,3 +1,4 @@
+import { resolveLocalEnvironment } from './shell/local-environment.js';
 import { setCurrentBusinessSpace } from "./shell/platform-context.js";
 import { BUSINESS_SPACES } from "./config/business-navigation.js";
 /* ========================================
@@ -151,7 +152,7 @@ async function renderCurrentRoute() {
     const {initEmployeeAccount}=await import('./auth/employee-account.js');
     await initEmployeeAccount(document.getElementById('app-main-host'));return;
   }
-  const {selectionWorkspaceEnabled}=await import('./config/selection-navigation.js');
+  const {selectionWorkspaceEnabled, selectionRouteAllowed}=await import('./config/selection-navigation.js');
   if(selectionWorkspaceEnabled()){
     const id=getRouteId();
     if(id==='talent-home'&&[null,'my-profile','selection-prefix'].includes(new URLSearchParams(location.hash.split('?')[1]).get('section'))){
@@ -168,7 +169,7 @@ async function renderCurrentRoute() {
       await initSelectionWorkspace(document.getElementById('app-main-host'),section==='selection-layout'?'layout':'sync');return;
     }
     const allowed=['work','calendar','talent-home','ai-home','ai-office','product-home','notifications','notification-detail','settings','employee-profile'];
-    if(!allowed.includes(id)&&!location.hash.includes('帮助中心')){location.hash='#/work';return;}
+    if(!allowed.includes(id)&&!selectionRouteAllowed(id)&&!location.hash.includes('帮助中心')){location.hash='#/work';return;}
   }
   const route = getRouteDefinition();
   const routeId = getRouteId();
@@ -329,11 +330,11 @@ async function startMiwaSystem() {
     initShellModule("Header", () => initHeader({
       ...systemConfig.header,
       ...previewHeaderConfig,
-      user: { ...systemConfig.header.user, ...previewHeaderConfig.user }
+      user: { ...systemConfig.header.user, ...resolveLocalEnvironment(previewHeaderConfig.user, systemConfig.header.user) }
     }));
     initShellModule("Primary Navigation", () => initPrimaryNavigation());
     const {configureSelectionNavigation}=await import('./config/selection-navigation.js');
-    configureSelectionNavigation();
+    await configureSelectionNavigation();
     initShellModule("Aside", () => initAside(systemConfig.aside));
     initShellModule("美和AI", () => initMiwaAILayer());
     initShellModule("Footer", () => initFooter(systemConfig.footer));

@@ -1,3 +1,4 @@
+import { resolveLocalEnvironment } from './local-environment.js';
 import { renderSemanticIcons } from "../config/semantic-icons.js?v=20260824-v1.9.5-sidebar-aside-lock-candidate";
 import { getRouteDefinition } from "../config/route-registry.js";
 import {
@@ -130,6 +131,7 @@ export function initHeader(initialConfig = {}) {
   header.dataset.initialized = "true";
 
   let config = mergeConfig({}, initialConfig);
+  config.user = resolveLocalEnvironment(config.user);
   let dailyTimer = null;
   let weatherTimer = null;
   let previousFocus = null;
@@ -304,8 +306,8 @@ export function initHeader(initialConfig = {}) {
       }
     });
 
-    setText("miwaDailyLocation", user.locationName || "东京");
-    setText("mobileDailyLocation", user.locationName || "东京");
+    setText("miwaDailyLocation", user.locationLabel || "地区未确认");
+    setText("mobileDailyLocation", user.locationLabel || "地区未确认");
   }
 
   /* 入口表示制御だけを担当し、正式権限検証はバックエンドで実施する。 */
@@ -397,7 +399,7 @@ export function initHeader(initialConfig = {}) {
       const longitude = Number(user.longitude);
       const timeZone = user.timeZone || "Asia/Tokyo";
 
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      if (user.latitude == null || user.longitude == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
         throw new Error("weather-location-missing");
       }
 
@@ -707,6 +709,7 @@ export function initHeader(initialConfig = {}) {
 
   function configure(nextConfig = {}) {
     config = mergeConfig(config, nextConfig);
+    config.user = resolveLocalEnvironment(config.user);
     render();
     dispatchWindowEvent("miwa:header:configured", { config });
   }
