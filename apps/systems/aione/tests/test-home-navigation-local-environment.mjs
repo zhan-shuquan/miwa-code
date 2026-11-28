@@ -25,6 +25,11 @@ globalThis.window={AIONE_SELECTION_WORKSPACE_ENABLED:true,location:{hostname:'ex
 const elements=[...homes,'calendar','ai-office','unregistered'].map(route=>({dataset:{headerRoute:route},hidden:false}));
 globalThis.document={querySelectorAll:selector=>selector==='[data-header-route]'?elements:elements.filter(e=>e.dataset.headerRoute==='work')};
 let manage=true;
+let release;
+globalThis.fetch=()=>new Promise(resolve=>{release=resolve;});
+const pending=configureSelectionNavigation();
+assert.equal(elements.find(e=>e.dataset.headerRoute==='finance-home').hidden,true);
+release({ok:true,json:async()=>({permissions:{manage:true}})});await pending;
 globalThis.fetch=async()=>({ok:true,json:async()=>({permissions:{manage}})});
 await configureSelectionNavigation();
 for (const home of homes) {assert.equal(elements.find(e=>e.dataset.headerRoute===home).hidden,false);assert.equal(selectionRouteAllowed(home),true);}

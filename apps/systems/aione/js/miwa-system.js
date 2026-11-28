@@ -256,7 +256,8 @@ async function renderCurrentRoute() {
 
   if (BUSINESS_TEMPLATE_ROUTES.has(routeId)) {
     await loadComponents([["app-main-host", route.page]]);
-    await initBusinessPage();
+    const initialized = await initBusinessPage();
+    if (initialized === false && selectionRouteAllowed(routeId)) renderReservedRoute(route);
     return;
   }
 

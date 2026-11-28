@@ -15,10 +15,6 @@ export async function configureSelectionNavigation() {
   if (!selectionWorkspaceEnabled()) return;
   // Reuse ERP-derived grants. This controls navigation only, never API authorization.
   fullHomeNavigation = false;
-  try {
-    const data = await aioneApi('/api/v1/selection-workspace/pool/bootstrap', {signal:AbortSignal.timeout(8000)});
-    fullHomeNavigation = data.permissions?.manage === true;
-  } catch { /* Keep the existing restricted navigation when grants are unavailable. */ }
   const allowed = new Set([
     "work",
     "calendar",
@@ -30,6 +26,11 @@ export async function configureSelectionNavigation() {
     "settings",
     "company",
   ]);
+  document.querySelectorAll("[data-header-route]").forEach(el => { el.hidden = !allowed.has(el.dataset.headerRoute); });
+  try {
+    const data = await aioneApi('/api/v1/selection-workspace/pool/bootstrap', {signal:AbortSignal.timeout(8000)});
+    fullHomeNavigation = data.permissions?.manage === true;
+  } catch { /* Keep the existing restricted navigation when grants are unavailable. */ }
   if (fullHomeNavigation) Object.keys(HOME_REGISTRY).forEach(route => allowed.add(route));
   document.querySelectorAll("[data-header-route]").forEach((el) => {
     el.hidden = !allowed.has(el.dataset.headerRoute);
