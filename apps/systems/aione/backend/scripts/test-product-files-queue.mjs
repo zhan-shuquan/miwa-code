@@ -45,6 +45,20 @@ try {
     assert.equal(retry.jobs.length,1);assert.equal(retry.jobs[0].id,job.id);
     assert.notEqual(retry.jobs[0].lease_token,job.lease_token);job=retry.jobs[0];
   }
+  // A repaired directory may recover only the current matching file job.
+  const failDirectory=async()=>call('/'+job.id+'/result',{status:'failed',leaseToken:job.lease_token,result:{message:'请管理员配置该正式货号前缀的商品目录'}});
+  await failDirectory();
+  assert.equal((await (await call('/claim',{directoryReadyPrefixes:['other']})).json()).jobs.length,0);
+  // Compare against actual persisted workspace; research assets excluded.
+  await c.query('UPDATE product_opportunities SET selection_workspace=$2 WHERE id=$1',[record.id,JSON.stringify(record.selection_workspace)]);
+  let fixed=(await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs;
+  assert.equal(fixed.length,1);assert.equal(fixed[0].id,job.id);job=fixed[0];
+  await failDirectory();
+  await c.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{data,item_name}','\"changed\"'::jsonb) WHERE id=$1",[record.id]);
+  assert.equal((await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs.length,0);
+  await c.query('UPDATE product_opportunities SET selection_workspace=$2 WHERE id=$1',[record.id,JSON.stringify(record.selection_workspace)]);
+  fixed=(await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs;
+  assert.equal(fixed.length,1);job=fixed[0];
   const receipt={status:'succeeded',leaseToken:job.lease_token,result:{state:'saved',code:'qat999',selectionId:record.id,wps:'unverified',googleDrive:'unverified'}};
   assert.equal((await call('/'+job.id+'/result',receipt)).status,200);
   assert.equal((await call('/'+job.id+'/result',receipt)).status,409);

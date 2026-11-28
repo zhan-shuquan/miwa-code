@@ -7,7 +7,11 @@ try:
     frappe.set_user('Administrator')
     from miwa_ai.selection_product_files import prepare, acknowledge
     request = json.load(sys.stdin)
-    result = acknowledge(request['payload'],request['result']) if request.get('action') == 'acknowledge' else prepare(request['payload'])
+    if request.get('action') == 'directory-readiness':
+        from miwa_ai.employee_product_directory import ready_prefixes
+        result = {'prefixes': ready_prefixes()}
+    else:
+        result = acknowledge(request['payload'],request['result']) if request.get('action') == 'acknowledge' else prepare(request['payload'])
     print(json.dumps({'status':'succeeded','result':result}, ensure_ascii=False))
 except Exception as error:
     frappe.db.rollback()

@@ -1,3 +1,4 @@
+import { recoverDirectoryFiles } from '../services/selection-directory-recovery.js';
 import { Router } from "express";
 import { numberingMember } from '../services/selection-numbering-person.js';
 import { recordSelectionWork } from '../services/selection-workflow.js';
@@ -62,6 +63,7 @@ export function createSelectionERPCommands({ pool, tx, integration }) {
           AND j.result->>'message'='负责人未关联有效ERP员工档案'
           AND p.owner_person_id IS NULL AND p.created_by_person_id IS NOT NULL
           AND p.selection_workspace->>'status'='number_pending'`);
+        await recoverDirectoryFiles(c, req.body.directoryReadyPrefixes);
         const rows = (
           await c.query(
             "SELECT * FROM selection_erp_commands WHERE status='queued' OR (status='processing' AND lease_until<now()) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 10",
