@@ -1,3 +1,4 @@
+import { resolveLocalEnvironment } from './local-environment.js';
 /* ========================================
    AIONE Global Shell Finalization
    Header = work context + daily awareness
@@ -175,8 +176,9 @@ async function loadDailyWeather(config = {}) {
   if (!weather) return;
 
   const user = config.user || {};
-  const latitude = Number.isFinite(Number(user.latitude)) ? Number(user.latitude) : 35.6762;
-  const longitude = Number.isFinite(Number(user.longitude)) ? Number(user.longitude) : 139.6503;
+  const latitude = user.latitude;
+  const longitude = user.longitude;
+  if (latitude == null || longitude == null) { weather.textContent = "天气暂不可用"; return; }
   const timeZone = user.timeZone || "Asia/Tokyo";
 
   weather.textContent = "天气读取中";
@@ -214,11 +216,7 @@ function enhanceDailyAwareness() {
 
   const config = window.MIWAHeader?.getConfig?.() || {};
   const user = config.user || {};
-  const country = user.countryName || user.country || "日本";
-  const city = user.cityName || user.locationName || "东京";
-  const normalizedCountry = String(country).trim() || "日本";
-  const normalizedCity = String(city).includes("东京") ? "东京" : String(city).trim() || "东京";
-  location.textContent = `${normalizedCountry}・${normalizedCity}`;
+  location.textContent = resolveLocalEnvironment(user).locationLabel;
 
   const timeZone = user.timeZone || "Asia/Tokyo";
   const dateParts = getZonedDateParts(timeZone);
