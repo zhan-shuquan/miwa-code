@@ -46,8 +46,13 @@ export function arrangeProductInfo(root, icon) {
   const row = document.createElement('div');
   row.className = 'sw-info-six';
   manual.append(row);
-  for (const [id,label] of [['item_code','正式商品货号'],['custom_单个采购价','单个采购价（CNY）'],['custom_单个净重g','单个净重（g）'],['custom_套装数量','套装数量'],['stock_uom','计量单位'],['custom_中国国内运费','中国国内运费（CNY）']]) add(row,id,label);
-  const note = add(manual,'custom_miwa_selection_notes');
+  for (const [id,label] of [['item_code','正式商品编号'],['custom_单个采购价','单个采购价（CNY）'],['custom_单个净重g','单个净重（g）'],['custom_套装数量','套装数量'],['stock_uom','计量单位'],['custom_中国国内运费','中国国内运费（CNY）']]) add(row,id,label);
+  const sales = document.createElement('div');
+  sales.className = 'sw-info-sales';
+  manual.append(sales);
+  add(sales,'salesPlatform','销售平台');
+  add(sales,'custom_实际售价','实际售价（JPY）')?.classList.remove('sw-sale-price');
+  const note = add(sales,'custom_miwa_selection_notes');
   if (note) {
     note.querySelector('[data-expand-text]')?.remove();
     const old = note.querySelector('textarea');
@@ -60,11 +65,18 @@ export function arrangeProductInfo(root, icon) {
   }
   const automatic = document.createElement('div');
   automatic.className = 'sw-info-auto';
-  for (const [id,label] of [['item_name','商品简称'],['custom_库存类型','库存类型'],['item_group','商品分类'],['brand','品牌']]) {
+  for (const [id,label] of [['item_name','商品简称'],['custom_主要材质1','主要材质'],['custom_库存类型','库存类型'],['item_group','商品分类'],['brand','品牌']]) {
     const node = add(automatic,id,label);
     const span = node?.querySelector('label > span');
     if (span) span.insertAdjacentHTML('afterbegin',icon('lock'));
   }
+  const material = field('custom_主要材质1');
+  if (material) material.insertAdjacentHTML('beforeend','<small data-material-status role="status" hidden></small>');
+  const salesGroup = root.querySelector('[data-layout-group="sales"]');
+  const facts = salesGroup?.querySelector('[data-platform-facts]');
+  if (facts) { facts.hidden = true; basic.append(facts); }
+  // Retain existing platform metadata without a second module or input.
+  if (salesGroup && !salesGroup.querySelector('[data-field]')) salesGroup.remove();
   const auxiliary = field('custom_miwa_auxiliary_info');
   auxiliary?.removeAttribute('style');
   if (auxiliary) {
@@ -80,7 +92,7 @@ export function arrangeProductInfo(root, icon) {
   if (auxiliary) {
     auxiliary.classList.add('sw-card');
     auxiliary.dataset.layoutGroup = 'basic';
-    basic.parentElement.append(auxiliary);
+    (logistics || automatic).after(auxiliary);
   }
   if (!grid.children.length) grid.remove();
 }

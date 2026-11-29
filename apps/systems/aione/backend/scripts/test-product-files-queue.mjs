@@ -91,7 +91,10 @@ try {
   const latestState=(await c.query('SELECT selection_workspace FROM product_opportunities WHERE id=$1',[record.id])).rows[0].selection_workspace;
   assert.equal(latestState.fileSync.cloudStatus.googleDrive.state,'verified');assert.equal(latestState.status,'confirmed');
   const newer={...record,selection_workspace:{...record.selection_workspace,data:{...record.selection_workspace.data,item_name:'new version'}}};
-  await requestProductFiles(c,newer,'86991');
+  const nextJob=await requestProductFiles(c,newer,'86991');
+  // All fixtures share one transaction, so now() is constant. Model the later
+  // production transaction explicitly rather than relying on random UUID order.
+  await c.query("UPDATE selection_erp_commands SET created_at=created_at+interval '1 second' WHERE id=$1",[nextJob.id]);
   assert.equal((await call('/cloud-status/'+job.id,cloud)).status,409);
   assert.equal((await c.query("SELECT selection_workspace->'fileSync'->'cloudStatus' AS v FROM product_opportunities WHERE id=$1",[record.id])).rows[0].v,null);
   console.log('PASS cloud receipt auth, generation protection, WPS honesty, persistence, audit idempotency and new-generation invalidation');

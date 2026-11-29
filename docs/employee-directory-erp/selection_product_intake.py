@@ -77,8 +77,10 @@ def material_inputs(data, options):
     result = dict(data)
     legacy = str(data.get('custom_主要材质1') or '').strip()
     auxiliary = str(data.get('custom_miwa_auxiliary_info') or '').strip()
-    facts = re.findall(r'(?:主要材质|主要材料|材质|材料)\s*[:：\t]\s*([^\n\r;；]+)', auxiliary)
-    candidates = facts or ([legacy] if legacy else [])
+    primary = re.findall(r'(?:^|[\n\r;；])\s*(?:主要材质|主要材料)\s*[:：\t]\s*([^\n\r;；]+)', auxiliary)
+    general = re.findall(r'(?:^|[\n\r;；])\s*(?:材质|材料)\s*[:：\t]\s*([^\n\r;；]+)', auxiliary)
+    manual = data.get('materialManual') is True or (data.get('materialManual') is not False and bool(legacy))
+    candidates = ([legacy] if legacy else []) if manual else (primary or general or ([legacy] if legacy else []))
     resolved = []
     for fact in candidates:
         value, error = resolve(fact.strip(), options, ALIASES.get('主要材质'))
@@ -87,7 +89,7 @@ def material_inputs(data, options):
         else:
             resolved.append(value)
     material = resolved[0] if resolved and all(v == resolved[0] for v in resolved) else None
-    result['custom_主要材质1'] = material or ('不确定' if '不确定' in options else '')
+    result['custom_主要材质1'] = material or ''
     # Preserve a legacy free-text value even when it is not a valid Select option.
     if legacy and legacy != result['custom_主要材质1'] and legacy not in auxiliary:
         result['custom_miwa_auxiliary_info'] = '\n\n'.join(filter(None, [auxiliary, '原主要材质：' + legacy]))

@@ -1,4 +1,5 @@
 import { arrangeProductInfo } from "../components/product-info-layout.js";
+import { materialSuggestion, materialIsManual } from '../services/selection-material.js';
 import { OPERATING_FIELDS, operatingValues } from '../services/selection-operating-fields.js';
 import { businessWorkspaceHeader, selectionHeaderStatus } from "../components/business-workspace-header.js";
 import { mountSpecifications } from '../components/selection-specifications.js';
@@ -579,6 +580,7 @@ export async function initSelectionWorkspace(host, forcedView) {
     }
     data.skus ||= [];
     data.shortNameManual = !!String(data.item_name || "").trim() && data.shortNameManual !== false;
+    data.materialManual = materialIsManual(data);
     let pricing = record?.pricing,
       timer,
       sequence = 0;
@@ -590,7 +592,7 @@ export async function initSelectionWorkspace(host, forcedView) {
       connection: boot.connection.online ? "ERP已连接" : "ERP离线 / 使用最近同步参数",
       actions: '<button data-back-list>返回选品一览</button><button data-save class="sw-primary">保存草稿</button><button data-confirm-selection>确认选品</button><button data-submit>提交ERP</button>',
       more: '<button data-ai="综合选品分析" disabled title="该AI功能尚未启用">AI综合分析</button>',
-      tabs: `<button data-workspace-tab="entry" aria-pressed="true">${icon("product")}商品信息</button><button data-workspace-tab="specifications" aria-pressed="false">${icon("product")}商品规格</button><button data-workspace-tab="market" aria-pressed="false">${icon("search")}市场调研</button><button data-workspace-tab="sample" aria-pressed="false">${icon("product")}样品测试</button>`,
+      tabs: `<button data-workspace-tab="entry" aria-pressed="true">${icon("product")}商品信息</button><button data-workspace-tab="specifications" aria-pressed="false">${icon("product")}SKU</button><button data-workspace-tab="profit" aria-pressed="false">${icon("profit")}利润分析</button><button data-workspace-tab="market" aria-pressed="false">${icon("search")}市场调研</button><button data-workspace-tab="sample" aria-pressed="false">${icon("product")}样品测试</button>`,
     });
     content.innerHTML = header + `<section class="sw-card" data-sample-panel hidden>样品测试 · 关联当前选品记录，具体规则待确认。</section>${formMarkup(boot.layout, data, "top")}<div class="sw-split" style="--sw-left:${boot.layout.ratio}%"><div>${formMarkup(boot.layout, data)}</div><aside class="sw-profit sw-card"><details class="sw-context-help"><summary>计算依据</summary><div data-calculation-context class="sw-context"></div></details><div data-reconciliation role="status"></div><div data-profit></div>${formMarkup(boot.layout, data, "aside")}</aside></div><details class="sw-card sw-workspace-history"><summary>修改记录 / ERP处理状态</summary><div data-history>${record?.erpResult?.stage === "item_created" ? `<p>ERP已建档：${esc(record.erpResult.itemCode)} · SKU数量：${esc(record.erpResult.skuCount)}</p><p>${(record.erpResult.skus || []).map(s=>esc(s.name)).join("、")}</p>` : ""}${(record?.events || []).map((e) => `<p>${esc(e.created_at)} · ${esc(e.actor_id)} · ${esc(e.action)}</p>`).join("") || "尚无修改记录"}${(record?.jobs || []).map((j) => `<p>ERP任务：${esc(j.status)} ${esc(j.result?.message || "")} ${j.status === "failed" ? `<button data-retry="${j.id}">重试</button>` : ""}</p>`).join("")}</div></details>`;
     arrangeProductInfo(content, icon);
@@ -607,7 +609,7 @@ export async function initSelectionWorkspace(host, forcedView) {
           (g) => g.id === group.dataset.layoutGroup,
         );
         if ((config?.region || "main") === "main")
-          group.hidden = (config.id === "specifications" ? "specifications" : config.id === "market" ? "market" : "entry") !== tab;
+          group.hidden = (config.id === "specifications" ? "specifications" : config.id === "market" ? "market" : ["operations","strategy"].includes(config.id) ? "profit" : "entry") !== tab;
       });
       content
         .querySelectorAll("[data-workspace-tab]")
@@ -704,6 +706,8 @@ export async function initSelectionWorkspace(host, forcedView) {
         const policy = boot.platformPolicies?.[data.salesPlatform];
         platformFacts.textContent = policy ? `ERP试算费率 ${policy.rate ?? '待配置'}% · ${policy.warning || '参数待业务验证'}`
           : `ERP统一试算费率 ${boot.parameters.platformRate ?? '待配置'}% · 当前平台正式参数待核实`;
+        const platformInput = content.querySelector('[data-field="salesPlatform"]');
+        if (platformInput) platformInput.title = platformFacts.textContent;
       }
       const ready = pricing?.status === "estimated" && !calculationError,
         r = ready ? pricing.results : {};
@@ -832,6 +836,20 @@ export async function initSelectionWorkspace(host, forcedView) {
         purchaseLink.setAttribute("aria-disabled", "true");
       }
     };
+    const updateMaterial = () => {
+      const field = content.querySelector('[data-field="custom_主要材质1"]');
+      const options = boot.fields.find(f=>f.id==='custom_主要材质1')?.options || [];
+      if (!data.materialManual) {
+        data.custom_主要材质1 = materialSuggestion(data.custom_miwa_auxiliary_info, options);
+        if (field) field.value = data.custom_主要材质1;
+      }
+      const status = content.querySelector('[data-material-status]');
+      if (status) {
+        status.hidden = !data.custom_主要材质1 || options.includes(data.custom_主要材质1);
+        status.textContent = status.hidden ? '' : '待匹配ERP标准材质；无法匹配时留空提交，原描述保留';
+      }
+    };
+    updateMaterial();
     content.querySelectorAll("[data-field],[data-extra]").forEach((input) => {
       const update = () => {
         if (input.readOnly || (input.type === "radio" && !input.checked))
@@ -844,6 +862,8 @@ export async function initSelectionWorkspace(host, forcedView) {
               : Number(input.value)
             : input.value;
         if (key === "item_name") data.shortNameManual = !!input.value.trim();
+        if (key === 'custom_主要材质1') data.materialManual = true;
+        if (['custom_主要材质1','custom_miwa_auxiliary_info'].includes(key)) updateMaterial();
         if (key === "custom_国际物流方式") deriveStock();
         updatePurchaseLink();
         drawProfit();
@@ -1174,12 +1194,15 @@ export async function initSelectionWorkspace(host, forcedView) {
           throw Error("请导入一份有效的商品快速录入资料表");
         const source = result.items[0].data;
         for (const [key, value] of Object.entries(source)) {
+          if (key === 'custom_主要材质1' && data.materialManual) continue;
           if (data[key] == null || data[key] === "") {
             data[key] = value;
             const input = content.querySelector('[data-field="' + key + '"]');
             if (input) input.value = value;
           }
         }
+        if (source.custom_主要材质1 && !data.materialManual) data.materialManual = true;
+        updateMaterial();
         updatePurchaseLink();
         recalc();
         report("已读取现有资料表并补充空白字段，人工值未覆盖，请核对后保存。");
@@ -1209,6 +1232,7 @@ export async function initSelectionWorkspace(host, forcedView) {
     let identifySequence = 0,
       identifyTimer;
     const recognize = async () => {
+      updateMaterial();
       const title = data.custom_商品长标题中文,
         seq = ++identifySequence;
       if (!title) return;
