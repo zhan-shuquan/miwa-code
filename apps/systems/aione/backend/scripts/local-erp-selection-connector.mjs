@@ -7,6 +7,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { executeProductFiles } from './product-file-command.mjs';
 import {processEmployeeAuthManagement} from './employee-auth-management.mjs';
+import {processCloudStatus} from './product-cloud-status.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const target = connectorTarget();
 const base = target.origin;
@@ -78,9 +79,10 @@ async function api(path, body, binary = false) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(30000),
   });
-  if (!r.ok) throw Error("AIONE " + r.status + ": " + (await r.text()));
+  if (!r.ok) {const error=Error("AIONE " + r.status + ": " + (await r.text()));error.status=r.status;throw error;}
   return binary ? Buffer.from(await r.arrayBuffer()) : r.json();
 }
+let cloudCheck=null, nextCloudCheck=0;
 async function once() {
   // Personnel revocations must synchronize even when a changed cost rule awaits review.
   const personnel=await api('/connector/employees',await erp('export-erp-employees.py'));
@@ -145,6 +147,14 @@ async function once() {
     console.log(JSON.stringify({ job: job.id, ...result }));
   }
   console.log("ERP snapshot synchronized; tasks=" + jobs.length);
+  // Independent read-only cloud checks must never delay business job processing.
+  if(!cloudCheck && Date.now()>=nextCloudCheck){
+    nextCloudCheck=Date.now()+60000;
+    cloudCheck=processCloudStatus({api,stateRoot:process.env.AIONE_PRODUCT_FILE_STATE})
+      .catch(()=>console.warn('Cloud verification receipt pending; business processing unchanged'))
+      .finally(()=>{cloudCheck=null;});
+    if(process.env.AIONE_CONNECTOR_ONCE==='1')await cloudCheck;
+  }
 }
 do {
   try {

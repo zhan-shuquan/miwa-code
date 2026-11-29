@@ -24,5 +24,6 @@ export async function requestProductFiles(c, record, actor) {
      RETURNING id,status`,
     [randomUUID(), 'product-files:' + record.id + ':' + signature, record.id, JSON.stringify(payload)],
   )).rows[0];
+  if(job.status!=='succeeded')await c.query("UPDATE product_opportunities SET selection_workspace=selection_workspace #- '{fileSync,cloudStatus}' WHERE id=$1",[record.id]);
   return job;
 }
