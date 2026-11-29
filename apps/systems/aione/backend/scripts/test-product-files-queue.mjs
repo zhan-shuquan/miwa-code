@@ -57,12 +57,24 @@ try {
   await c.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{data,item_name}','\"changed\"'::jsonb) WHERE id=$1",[record.id]);
   assert.equal((await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs.length,0);
   await c.query('UPDATE product_opportunities SET selection_workspace=$2 WHERE id=$1',[record.id,JSON.stringify(record.selection_workspace)]);
+  // Owner, SKU mappings, attachment purposes and bytes must remain identical.
+  for(const patch of [
+    {...record.selection_workspace, status:'submitted'},
+    {...record.selection_workspace, erpResult:{skus:[{name:'changed'}]}},
+    {...record.selection_workspace, auxiliaryAssetIds:[]},
+  ]) {
+    await c.query('UPDATE product_opportunities SET selection_workspace=$2 WHERE id=$1',[record.id,JSON.stringify(patch)]);
+    assert.equal((await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs.length,0);
+  }
+  await c.query('UPDATE product_opportunities SET selection_workspace=$2,owner_person_id=$3 WHERE id=$1',[record.id,JSON.stringify(record.selection_workspace),'changed-owner']);
+  assert.equal((await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs.length,0);
+  await c.query('UPDATE product_opportunities SET owner_person_id=$2 WHERE id=$1',[record.id,record.owner_person_id]);
   fixed=(await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs;
   assert.equal(fixed.length,1);job=fixed[0];
   const receipt={status:'succeeded',leaseToken:job.lease_token,result:{state:'saved',code:'qat999',selectionId:record.id,wps:'unverified',googleDrive:'unverified'}};
   assert.equal((await call('/'+job.id+'/result',receipt)).status,200);
   assert.equal((await call('/'+job.id+'/result',receipt)).status,409);
-  assert.equal((await (await call('/claim',{})).json()).jobs.length,0);
+  assert.equal((await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs.length,0);
   const saved=(await c.query('SELECT selection_workspace FROM product_opportunities WHERE id=$1',[record.id])).rows[0];
   assert.equal(saved.selection_workspace.fileSync.state,'saved');
   assert.equal(saved.selection_workspace.status,'confirmed');
