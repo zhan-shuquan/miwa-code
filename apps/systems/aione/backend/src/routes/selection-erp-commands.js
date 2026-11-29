@@ -1,4 +1,5 @@
 import { recoverDirectoryFiles } from '../services/selection-directory-recovery.js';
+import { mountCloudStatus } from '../services/selection-cloud-status.js';
 import { Router } from "express";
 import { numberingMember } from '../services/selection-numbering-person.js';
 import { recordSelectionWork } from '../services/selection-workflow.js';
@@ -20,6 +21,7 @@ export function createSelectionERPCommands({ pool, tx, integration }) {
       }
     };
   router.use(integration);
+  mountCloudStatus(router,{pool,tx,run});
   router.post('/:id/heartbeat',run(async(req,res)=>{
     const updated=await pool.query("UPDATE selection_erp_commands SET lease_until=now()+interval '2 minutes' WHERE id=$1 AND lease_token=$2 AND status='processing' RETURNING id",[req.params.id,req.body.leaseToken]);
     if(!updated.rowCount)fail('商品文件任务租约已失效',409);

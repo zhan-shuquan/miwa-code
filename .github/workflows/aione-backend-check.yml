@@ -32,6 +32,9 @@ jobs:
       - name: Syntax check
         run: npm run check
 
+      - name: Verify read-only product cloud receipts
+        run: node scripts/test-product-cloud-status.mjs
+
       - name: Verify CURRENT backend image startup dependency closure
         working-directory: .
         run: |

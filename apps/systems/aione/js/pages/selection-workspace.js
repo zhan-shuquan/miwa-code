@@ -651,10 +651,14 @@ export async function initSelectionWorkspace(host, forcedView) {
       if (codeField) codeField.readOnly = !!locked || !!record?.formalNumber?.code || record?.status === 'number_pending';
       const historyBox = content.querySelector('[data-history]');
       const fileSync = record?.fileSync;
+      const cloud=fileSync?.cloudStatus;
+      const driveState=cloud?.googleDrive?.state;
+      const driveLabel=({verified:'已核验一致',pending:'待同步或文件不一致',local_changed:'本地资料已变化，待重新核验',unavailable:'暂无法核验，将自动重试'})[driveState] || '待核验';
+      const cloudTime=cloud?.checkedAt ? `（核验时间：${esc(cloud.checkedAt)}）` : '';
       const fileStatus = fileSync ?
         `<p>本地商品资料：${fileSync.status === 'succeeded' && fileSync.state === 'saved' && fileSync.erpVerified === true ? '已保存，ERP回读校验通过' : esc(fileSync.message || '尚未通过校验')} ${esc(fileSync.updatedAt || '')}</p>` +
         (fileSync.folder ? `<p>商品目录：${esc(fileSync.folder)}</p>` : '') +
-        `<p>WPS云端：待确认 · Google Drive：待确认 · 自动美工：待确认 · 自动上架：待确认</p>` : '';
+        `<p>WPS云端：待人工核验（无可靠自动完成回执） · Google Drive：${driveLabel}${cloudTime} · 自动美工：待确认 · 自动上架：待确认</p>` : '';
       if (historyBox) historyBox.innerHTML =
         fileStatus +
         (record?.erpResult?.stage === 'item_created' ? `<p>ERP已建档：${esc(record.erpResult.itemCode)} · SKU数量：${esc(record.erpResult.skuCount)}</p><p>${(record.erpResult.skus || []).map(s=>esc(s.name)).join('、')}</p>` : '') +
