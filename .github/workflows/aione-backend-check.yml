@@ -35,6 +35,9 @@ jobs:
       - name: Verify read-only product cloud receipts
         run: node scripts/test-product-cloud-status.mjs
 
+      - name: Verify product information material contract
+        run: node scripts/test-product-info-v1.mjs
+
       - name: Verify CURRENT backend image startup dependency closure
         working-directory: .
         run: |

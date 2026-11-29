@@ -75,7 +75,7 @@ try {
   backfill.release();
 }
 const snapshot = JSON.parse(
-  await readFile(resolve(root, ".local/erp-snapshot.json"), "utf8"),
+  await readFile(process.env.AIONE_TEST_SNAPSHOT_PATH || resolve(root, ".local/erp-snapshot.json"), "utf8"),
 );
 if (process.env.AIONE_TEST_CHANNELS === '1')
   snapshot.selectionChannels = JSON.parse(await readFile(resolve(root,'.local/pool-v2-channels.json'),'utf8'));

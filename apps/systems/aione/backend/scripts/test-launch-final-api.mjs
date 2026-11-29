@@ -11,7 +11,7 @@ async function api(path,body,method=body?'POST':'GET'){
   const data=await r.json();assert(r.ok,JSON.stringify(data));return data;
 }
 const boot=await api('/bootstrap');
-assert(!boot.fields.some(f=>f.id==='custom_主要材质1'));
+assert(boot.fields.some(f=>f.id==='custom_主要材质1' && !f.required && f.type==='text'));
 assert(boot.fields.some(f=>f.id==='custom_miwa_auxiliary_info'&&!f.required));
 const order=boot.layout.fields.map(f=>f.id);
 assert.equal(order.indexOf('custom_miwa_auxiliary_info'),order.indexOf('custom_miwa_selection_notes')+1);

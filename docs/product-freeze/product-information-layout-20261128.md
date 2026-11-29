@@ -1,4 +1,6 @@
-# 商品信息页面最终布局：已确认产品定义
+# 历史 — 商品信息页面布局（2026-11-28）
+
+本页布局、材质展示及运营设置位置已由 [V1.0 CURRENT定义](product-information-v1-20261129.md) 替代；本文件仅保留历史证据。
 
 2026-11-28，依据用户确认。基线main d7a7dd10e80932d78291d339c5f0fd973ddfcb1e，回滚Tag aione-selection-pool-v2-20261128及完整Git bundle已保存。
 

@@ -1,9 +1,11 @@
 import { specifications } from './selection-specifications.js';
+import { materialSuggestion, materialIsManual } from '../../../js/services/selection-material.js';
 // Stable mappings are contracts, not editable layout or duplicated business options.
 export const BINDINGS = {
   item_code: ["basic", "text"],
   custom_miwa_selection_notes: ["basic", "textarea"],
   item_name: ["basic", "text"],
+  custom_主要材质1: ["basic", "text"],
   item_group: ["basic", "select"],
   brand: ["basic", "select"],
   custom_商品长标题中文: ["basic", "text"],
@@ -490,9 +492,12 @@ export function validateData(input, snapshot, { submit = false, existingData = {
       fail("市场参考售价无效");
     return Number(price);
   });
-  // Preserve historical material text even though it is no longer an editable field.
+  // Preserve free text and explicit manual clearing; only ERP intake normalizes Select.
   data.custom_主要材质1 = String(input.custom_主要材质1 ?? existingData.custom_主要材质1 ?? "").slice(0,2000);
   data.custom_miwa_auxiliary_info = String(input.custom_miwa_auxiliary_info ?? existingData.custom_miwa_auxiliary_info ?? "").slice(0,20000);
+  data.materialManual = materialIsManual({...existingData,...input});
+  if (!data.materialManual) data.custom_主要材质1 = materialSuggestion(data.custom_miwa_auxiliary_info,
+    fields.find(f=>f.id==='custom_主要材质1')?.options || []);
   data.shortNameManual =
     !!String(data.item_name || "").trim() && input.shortNameManual !== false;
   data.marketReferencePrice = data.referencePrices[0] ?? null;
