@@ -91,7 +91,8 @@ async function once() {
   }
   const snapshot = await erp("export-erp-selection-snapshot.py");
   const version = await api("/connector/snapshot", snapshot);
-  const commands = await api("/connector/commands/claim", {});
+  const directoryReady = await erp("erp-selection-product-files.py", {action:"directory-readiness"});
+  const commands = await api("/connector/commands/claim", {directoryReadyPrefixes: directoryReady.status === "succeeded" ? directoryReady.result.prefixes : []});
   for (const command of commands.jobs) {
     let heartbeat;
     let result;

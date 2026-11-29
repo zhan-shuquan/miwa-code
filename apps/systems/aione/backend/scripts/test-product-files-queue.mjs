@@ -45,10 +45,36 @@ try {
     assert.equal(retry.jobs.length,1);assert.equal(retry.jobs[0].id,job.id);
     assert.notEqual(retry.jobs[0].lease_token,job.lease_token);job=retry.jobs[0];
   }
+  // A repaired directory may recover only the current matching file job.
+  const failDirectory=async()=>call('/'+job.id+'/result',{status:'failed',leaseToken:job.lease_token,result:{message:'请管理员配置该正式货号前缀的商品目录'}});
+  await failDirectory();
+  assert.equal((await (await call('/claim',{directoryReadyPrefixes:['other']})).json()).jobs.length,0);
+  // Compare against actual persisted workspace; research assets excluded.
+  await c.query('UPDATE product_opportunities SET selection_workspace=$2 WHERE id=$1',[record.id,JSON.stringify(record.selection_workspace)]);
+  let fixed=(await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs;
+  assert.equal(fixed.length,1);assert.equal(fixed[0].id,job.id);job=fixed[0];
+  await failDirectory();
+  await c.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{data,item_name}','\"changed\"'::jsonb) WHERE id=$1",[record.id]);
+  assert.equal((await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs.length,0);
+  await c.query('UPDATE product_opportunities SET selection_workspace=$2 WHERE id=$1',[record.id,JSON.stringify(record.selection_workspace)]);
+  // Owner, SKU mappings, attachment purposes and bytes must remain identical.
+  for(const patch of [
+    {...record.selection_workspace, status:'submitted'},
+    {...record.selection_workspace, erpResult:{skus:[{name:'changed'}]}},
+    {...record.selection_workspace, auxiliaryAssetIds:[]},
+  ]) {
+    await c.query('UPDATE product_opportunities SET selection_workspace=$2 WHERE id=$1',[record.id,JSON.stringify(patch)]);
+    assert.equal((await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs.length,0);
+  }
+  await c.query('UPDATE product_opportunities SET selection_workspace=$2,owner_person_id=$3 WHERE id=$1',[record.id,JSON.stringify(record.selection_workspace),'changed-owner']);
+  assert.equal((await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs.length,0);
+  await c.query('UPDATE product_opportunities SET owner_person_id=$2 WHERE id=$1',[record.id,record.owner_person_id]);
+  fixed=(await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs;
+  assert.equal(fixed.length,1);job=fixed[0];
   const receipt={status:'succeeded',leaseToken:job.lease_token,result:{state:'saved',code:'qat999',selectionId:record.id,wps:'unverified',googleDrive:'unverified'}};
   assert.equal((await call('/'+job.id+'/result',receipt)).status,200);
   assert.equal((await call('/'+job.id+'/result',receipt)).status,409);
-  assert.equal((await (await call('/claim',{})).json()).jobs.length,0);
+  assert.equal((await (await call('/claim',{directoryReadyPrefixes:['qat']})).json()).jobs.length,0);
   const saved=(await c.query('SELECT selection_workspace FROM product_opportunities WHERE id=$1',[record.id])).rows[0];
   assert.equal(saved.selection_workspace.fileSync.state,'saved');
   assert.equal(saved.selection_workspace.status,'confirmed');
