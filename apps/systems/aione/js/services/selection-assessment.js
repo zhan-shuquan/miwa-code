@@ -1,3 +1,4 @@
+import {marketDefaults} from './market-research.js';
 // Selection extensions share record identity; none of these facts alter costing.
 export const ASSESSMENT_RULES=Object.freeze({
  demand:['待判断','高','中','低'],competition:['待判断','高','中','低'],
@@ -9,8 +10,8 @@ export const ASSESSMENT_RULES=Object.freeze({
 });
 export function assessmentValue(record={},rules=ASSESSMENT_RULES){
  const a=record.assessments||{},d=record.data||{};
- return {market:{platforms:[],keyword:'',demand:rules.demand[0],competition:rules.competition[0],recommendation:rules.recommendation[0],advantages:[],
-  competitors:(d.referenceLinks||[]).map((url,i)=>({id:'legacy-'+i,url,price:d.referencePrices?.[i]??(i===0?d.marketReferencePrice:null),platform:'',reviews:null,assetId:''})).filter(c=>c.url||c.price!=null),...a.market},
+ return {market:marketDefaults({platforms:[],keyword:'',demand:rules.demand[0],competition:rules.competition[0],recommendation:rules.recommendation[0],advantages:[],
+  competitors:(d.referenceLinks||[]).map((url,i)=>({id:'legacy-'+i,url,price:d.referencePrices?.[i]??(i===0?d.marketReferencePrice:null),platform:'',reviews:null,assetId:''})).filter(c=>c.url||c.price!=null),...a.market}),
   sample:{required:false,quantity:1,purchase:rules.purchase[0],arrivalDate:'',weight:null,dimensions:'',material:'',checks:Object.fromEntries(rules.checks.map(k=>[k,'待测试'])),issues:'',result:'待测试',testDate:'',notes:'',...a.sample},
   rationale:d.selectionRationale||''};
 }

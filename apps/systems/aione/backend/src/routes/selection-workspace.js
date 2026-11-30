@@ -1,3 +1,4 @@
+import {mountMarketReport} from '../services/selection-market-report.js';
 import { mountSelectionAssessment, assessmentRules, researchChannels } from "../services/selection-assessment.js";
 import { auxiliaryIds, sampleIds, assetKind } from "../services/selection-asset-kind.js";
 import { OPERATING_FIELDS, operatingValues } from '../../../js/services/selection-operating-fields.js';
@@ -328,6 +329,7 @@ export function createSelectionWorkspaceRouter(
       cached:!directory || Date.now()-Date.parse(directory.receivedAt)>180000});
   }));
   mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person});
+  mountMarketReport(router,{run,tx,row,view,pool,config,calculate,event,actor});
   router.get(
     "/bootstrap",
     run(async (req, res) => {
@@ -1536,7 +1538,7 @@ export function createSelectionWorkspaceRouter(
           fail('附件已被其他操作更新，请重新打开后操作',409);
         if ((r.selection_workspace.pool?.originalAssetIds || []).some(id => current.includes(id) && !ids.includes(id)))
           fail('原始选品参考图片需要保留；采购图片可另行上传',409);
-        if (kind === 'market' && (r.selection_workspace.assessments?.market?.competitors || []).some(c=>c.assetId && current.includes(c.assetId) && !ids.includes(c.assetId))) fail('请先解除竞品图片关联并保存后再删除附件',409);
+        if (kind === 'market' && [...(r.selection_workspace.assessments?.market?.competitors || []),...(r.selection_workspace.assessments?.market?.painPoints || [])].some(c=>c.assetId && current.includes(c.assetId) && !ids.includes(c.assetId))) fail('请先解除竞品图片关联并保存后再删除附件',409);
         if (kind === 'auxiliary') {
           const removed = current.filter(id => !ids.includes(id));
           if (removed.length) {

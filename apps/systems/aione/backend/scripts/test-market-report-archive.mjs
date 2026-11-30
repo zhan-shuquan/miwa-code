@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,readFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import {randomUUID} from 'node:crypto';
+import {appendProductReport,preserveReportManifest} from './product-report-file.mjs';import {digest} from './product-file-store.mjs';
+const root=await mkdtemp(join(tmpdir(),'aione-report-test-')),employee='test-employee',code='qatdemo';await mkdir(join(root,employee));await mkdir(join(root,employee,code));
+const folder=join(root,employee,code),selectionId='isolated-report-test',original=Buffer.from('existing product workbook');await writeFile(join(folder,'SKU.xlsx'),original);
+const manifest={selectionId,version:10,assets:[{name:'SKU.xlsx',role:'workbook',sha256:digest(original)}]};await writeFile(join(folder,'aione-manifest.json'),JSON.stringify(manifest));
+const bytes=Buffer.from('%PDF-1.4\nISOLATED TEST\n%%EOF'),filename=code+'_市场调研报告_v1.pdf',command={id:randomUUID(),payload:{selectionId,data:{item_code:code},status:'submitted',version:2,reportOnly:true,assets:[{id:randomUUID(),filename,content_type:'application/pdf',role:'report',sha256:digest(bytes)}]}};
+const config={root,prefixDirectories:{qat:employee},prefix:'qat',stateRoot:join(root,'state'),reservationVerified:true};const dependencies={api:async()=>bytes,erp:async()=>({status:'succeeded',result:{verified:true}})};
+assert.equal((await appendProductReport(command,config,dependencies)).status,'succeeded');assert.equal((await appendProductReport(command,config,dependencies)).status,'succeeded');assert.deepEqual(await readFile(join(folder,'SKU.xlsx')),original);assert.equal(JSON.parse(await readFile(join(folder,'aione-manifest.json'))).assets.filter(a=>a.role==='report').length,1);
+const refreshed=[{name:'aione-manifest.json',bytes:Buffer.from(JSON.stringify({selectionId,version:11,assets:manifest.assets}))}];
+await preserveReportManifest(refreshed,folder,selectionId);
+assert.equal(JSON.parse(refreshed[0].bytes).assets.filter(a=>a.role==='report').length,1,'normal product refresh preserves report entries');
+assert.equal(refreshed[0].sha256,digest(refreshed[0].bytes));
+await assert.rejects(preserveReportManifest(refreshed,folder,'other-selection'));
+await writeFile(join(folder,filename),'manually changed');const conflict=await appendProductReport(command,config,dependencies);assert.equal(conflict.status,'failed');assert.equal(conflict.result.state,'conflict');assert.equal((await readFile(join(folder,filename))).toString(),'manually changed');
+console.log('PASS report archive uses mapped directory, preserves workbook, reuses version, detects local conflict; no real ERP/cloud calls');

@@ -87,7 +87,8 @@ export async function saveProductFiles(config, request) {
     validName(f.name);
     if (!Buffer.isBuffer(f.bytes) || f.bytes.length > 25 * 1024 * 1024 || digest(f.bytes) !== f.sha256)
       throw Error('商品文件内容或大小校验失败');
-    if (!['workbook', 'reference', 'manifest'].includes(f.role)) throw Error('此流程不能写入正式美工成品');
+    if (!['workbook', 'reference', 'manifest', 'report'].includes(f.role)) throw Error('此流程不能写入正式美工成品');
+    if(f.role==='report' && (!f.name.endsWith('.pdf') || f.bytes.toString('ascii',0,5)!=='%PDF-'))throw Error('报告只允许PDF');
     if (f.role === 'reference' && f.name.toLowerCase().startsWith(request.code.toLowerCase() + '_'))
       throw Error('参考图片不能使用可发布图片文件名');
   }

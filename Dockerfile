@@ -4,7 +4,7 @@ ENV NODE_ENV=production
 WORKDIR /app/apps/systems/aione/backend
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends unzip imagemagick fonts-noto-cjk python3 \
+  && apt-get install -y --no-install-recommends unzip imagemagick fonts-noto-cjk python3 chromium \
   && rm -rf /var/lib/apt/lists/*
 
 COPY apps/systems/aione/backend/package.json ./package.json
@@ -19,6 +19,9 @@ COPY apps/systems/aione/js/services/selection-material.js /app/apps/systems/aion
 COPY apps/systems/aione/js/services/selection-assessment.js /app/apps/systems/aione/js/services/selection-assessment.js
 # Shared parameter bootstrap module required by the backend's Cloud SQL service.
 COPY apps/systems/aione/js/config/shared-parameter-defaults.js /app/apps/systems/aione/js/config/shared-parameter-defaults.js
+COPY apps/systems/aione/js/services/market-research.js /app/apps/systems/aione/js/services/market-research.js
+COPY apps/systems/aione/js/services/selection-profit-scenario.js /app/apps/systems/aione/js/services/selection-profit-scenario.js
+COPY apps/systems/aione/assets/brand/miwa-company-mark.svg /app/apps/systems/aione/assets/brand/miwa-company-mark.svg
 COPY data-code/migrations/ /app/data-code/migrations/
 COPY data-code/current/ /app/data-code/current/
 

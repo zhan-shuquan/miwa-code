@@ -1,3 +1,4 @@
+import {validateMarketExtras} from './market-research-contract.js';
 import {isDeepStrictEqual} from 'node:util';
 import {ASSESSMENT_RULES,assessmentValue,safeWebUrl} from '../../../js/services/selection-assessment.js';
 import {recordSelectionWork} from './selection-workflow.js';
@@ -14,10 +15,10 @@ export function validateAssessment(input,previous,channels,rules,assetIds){
  const historic=new Set([...(previous.market.platforms||[]),...previous.market.competitors.map(c=>c.platform)]);
  const platform=p=>!p||known.has(p)||historic.has(p)?text(p,100):invalid('平台未启用');
  if(!Array.isArray(m.platforms)||!Array.isArray(m.advantages)||!Array.isArray(m.competitors)||m.competitors.length>100)invalid('竞品最多100条');
- const competitors=m.competitors.map(c=>{if(!c||!/^[-\w]{1,80}$/.test(c.id))invalid('竞品标识无效');const url=text(c.url,2000);if(url&&!safeWebUrl(url))invalid('商品链接必须为HTTP或HTTPS');if(c.assetId&&!assetIds.includes(c.assetId))invalid('参考图片不属于本记录的市场附件');return {id:c.id,url,platform:platform(c.platform),price:number(c.price),reviews:number(c.reviews,true),assetId:text(c.assetId,80)};});
+ const competitors=m.competitors.map(c=>{if(!c||!/^[-\w]{1,80}$/.test(c.id))invalid('竞品标识无效');const url=text(c.url,2000);if(url&&!safeWebUrl(url))invalid('商品链接必须为HTTP或HTTPS');if(c.assetId&&!assetIds.includes(c.assetId))invalid('参考图片不属于本记录的市场附件');return {name:text(c.name,500),rating:number(c.rating),sales:number(c.sales,true),sellingPoints:text(c.sellingPoints),dataSource:text(c.dataSource,2000),researchDate:date(c.researchDate),comparison:text(c.comparison,2000),id:c.id,url,platform:platform(c.platform),price:number(c.price),reviews:number(c.reviews,true),assetId:text(c.assetId,80)};});
  if(new Set(competitors.map(c=>c.id)).size!==competitors.length)invalid('竞品标识重复');
  const quantity=number(s.quantity,true);if(quantity==null||quantity<1)invalid('样品数量必须为正整数');
- return {market:{platforms:[...new Set(m.platforms.map(platform))],keyword:text(m.keyword,500),competitors,demand:choice(m.demand,rules.demand),competition:choice(m.competition,rules.competition),recommendation:choice(m.recommendation,rules.recommendation),advantages:[...new Set(m.advantages.map(v=>choice(v,rules.advantages)))]},
+ return {market:{...validateMarketExtras(m,assetIds),platforms:[...new Set(m.platforms.map(platform))],keyword:text(m.keyword,500),competitors,demand:choice(m.demand,rules.demand),competition:choice(m.competition,rules.competition),recommendation:choice(m.recommendation,rules.recommendation),advantages:[...new Set(m.advantages.map(v=>choice(v,rules.advantages)))]},
  sample:{required:s.required===true,quantity,purchase:choice(s.purchase,rules.purchase),arrivalDate:date(s.arrivalDate),weight:number(s.weight),dimensions:text(s.dimensions,1000),material:text(s.material,1000),checks:Object.fromEntries(rules.checks.map(k=>[k,choice(s.checks?.[k]||'待测试',rules.checkStatus)])),issues:text(s.issues,10000),result:choice(s.result,rules.result),testDate:date(s.testDate),notes:text(s.notes,10000)},rationale:text(input.rationale,20000)};
 }
 export function mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person}){

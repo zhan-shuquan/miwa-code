@@ -1,3 +1,4 @@
+import {requestReportFiles} from './selection-report-files.js';
 import { assetKind } from "./selection-asset-kind.js";
 import { randomUUID, createHash } from 'node:crypto';
 
@@ -8,7 +9,7 @@ export async function requestProductFiles(c, record, actor) {
   const assets = (await c.query(
     'SELECT id,filename,content_type,sha256,position FROM selection_workspace_assets WHERE selection_id=$1 ORDER BY position,created_at',
     [record.id],
-  )).rows.filter(a => !(workspace.researchAssetIds || []).includes(a.id)).map(a => ({...a, role: assetKind(record, a.id)}))
+  )).rows.filter(a => ['product','auxiliary'].includes(assetKind(record,a.id))).map(a => ({...a, role: assetKind(record, a.id)}))
     .sort((a,b) => Number(a.role === 'auxiliary') - Number(b.role === 'auxiliary'));
   const payload = {
     selectionId: record.id, selectionNo: record.selection_no, owner: record.owner_person_id,
@@ -25,5 +26,6 @@ export async function requestProductFiles(c, record, actor) {
     [randomUUID(), 'product-files:' + record.id + ':' + signature, record.id, JSON.stringify(payload)],
   )).rows[0];
   if(job.status!=='succeeded')await c.query("UPDATE product_opportunities SET selection_workspace=selection_workspace #- '{fileSync,cloudStatus}' WHERE id=$1",[record.id]);
+  await requestReportFiles(c,record,actor);
   return job;
 }
