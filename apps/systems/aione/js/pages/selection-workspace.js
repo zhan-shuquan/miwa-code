@@ -1,6 +1,8 @@
 import { arrangeProductInfo } from "../components/product-info-layout.js";
 import { materialSuggestion, materialIsManual } from '../services/selection-material.js';
 import { OPERATING_FIELDS, operatingValues } from '../services/selection-operating-fields.js';
+import { costValue, createTrialScenario } from '../services/selection-profit-scenario.js';
+import { arrangeProfitWorkspace, renderProfitScenario } from '../components/selection-profit-workspace.js';
 import { businessWorkspaceHeader, selectionHeaderStatus } from "../components/business-workspace-header.js";
 import { mountSpecifications } from '../components/selection-specifications.js';
 import { mergeSavedDraft, serializeDraftSaves, rebaseDraft } from '../services/selection-draft-save.js';
@@ -596,15 +598,18 @@ export async function initSelectionWorkspace(host, forcedView) {
     });
     content.innerHTML = header + `<section class="sw-card" data-sample-panel hidden>样品测试 · 关联当前选品记录，具体规则待确认。</section>${formMarkup(boot.layout, data, "top")}<div class="sw-split" style="--sw-left:${boot.layout.ratio}%"><div>${formMarkup(boot.layout, data)}</div><aside class="sw-profit sw-card"><details class="sw-context-help"><summary>计算依据</summary><div data-calculation-context class="sw-context"></div></details><div data-reconciliation role="status"></div><div data-profit></div>${formMarkup(boot.layout, data, "aside")}</aside></div><details class="sw-card sw-workspace-history"><summary>修改记录 / ERP处理状态</summary><div data-history>${record?.erpResult?.stage === "item_created" ? `<p>ERP已建档：${esc(record.erpResult.itemCode)} · SKU数量：${esc(record.erpResult.skuCount)}</p><p>${(record.erpResult.skus || []).map(s=>esc(s.name)).join("、")}</p>` : ""}${(record?.events || []).map((e) => `<p>${esc(e.created_at)} · ${esc(e.actor_id)} · ${esc(e.action)}</p>`).join("") || "尚无修改记录"}${(record?.jobs || []).map((j) => `<p>ERP任务：${esc(j.status)} ${esc(j.result?.message || "")} ${j.status === "failed" ? `<button data-retry="${j.id}">重试</button>` : ""}</p>`).join("")}</div></details>`;
     arrangeProductInfo(content, icon);
+    const profitWorkspace = arrangeProfitWorkspace(content);
     const specificationsPanel = document.createElement("section");
-    content.querySelector(".sw-split").before(specificationsPanel);
+    content.querySelector(".sw-split").firstElementChild.append(specificationsPanel);
+    content.querySelector(".sw-split").firstElementChild.append(content.querySelector('[data-sample-panel]'));
     const specificationsGroup = content.querySelector('[data-layout-group="specifications"]');
     if (specificationsGroup) specificationsPanel.append(specificationsGroup);
     const switchWorkspace = (tab) => {
       specificationsPanel.hidden = tab !== "specifications";
-      content.querySelector(".sw-split").hidden = tab === "specifications" || tab === "sample";
+      profitWorkspace.panel.hidden = tab !== 'profit';
       content.querySelector("[data-sample-panel]").hidden = tab !== "sample";
       content.querySelectorAll("[data-layout-group]").forEach((group) => {
+        if (profitWorkspace.panel.contains(group)) {group.hidden=false;return;}
         const config = boot.layout.groups.find(
           (g) => g.id === group.dataset.layoutGroup,
         );
@@ -709,28 +714,18 @@ export async function initSelectionWorkspace(host, forcedView) {
         const platformInput = content.querySelector('[data-field="salesPlatform"]');
         if (platformInput) platformInput.title = platformFacts.textContent;
       }
+      const platformRate=content.querySelector('[data-profit-platform-rate]');
+      if(platformRate){
+        const value=pricing?.calculationContext?.platformRate ?? boot.platformPolicies?.[data.salesPlatform]?.rate ?? boot.parameters.platformRate;
+        platformRate.textContent=value==null?'—':value+'%';
+      }
       const ready = pricing?.status === "estimated" && !calculationError,
         r = ready ? pricing.results : {};
       content.querySelectorAll("[data-cost]").forEach((el) => {
         const key = el.dataset.cost;
-        const parts = [
-          "custom_到日本仓成本",
-          "custom_日本配送日本",
-          "custom_平台交易成本",
-          "custom_销售运营成本",
-        ];
-        const value =
-          key === "totalCost"
-            ? parts.every((k) => r[k] != null)
-              ? parts.reduce((n, k) => n + Number(r[k]), 0)
-              : null
-            : key.startsWith("operation:")
-              ? pricing?.operationFees?.[Number(key.slice(10))]
-              : key.startsWith("breakdown:")
-                ? pricing?.breakdown?.[key.slice(10)]
-                : r["custom_" + key];
+        const value = key === '实际售价' ? (Number(data.custom_实际售价)>0 ? Number(data.custom_实际售价):null) : costValue(pricing,key);
         const available =
-          ready &&
+          (key === '实际售价' || ready) &&
           value != null &&
           (!priceDependent.has(key) || Number(data.custom_实际售价) > 0);
         el.textContent = !available
@@ -794,11 +789,30 @@ export async function initSelectionWorkspace(host, forcedView) {
             .reduce((sum, k) => sum + Number(data[k] || 0), 0)
             .toFixed(2) +
           "%" + (data.custom_aione_coupon_mode==='固定金额' ? ' + 优惠券 ¥'+Number(data.custom_aione_coupon_amount||0) : '');
+      const actualField=content.querySelector('[data-field="custom_实际售价"]');
+      renderProfitScenario(content,{data,formal:pricing,trial:trialScenario.state,formalError:calculationError,canAdopt:!record?.archived && !!actualField && !actualField.disabled && !actualField.readOnly});
     };
+    const trialScenario=createTrialScenario(values=>api('/calculate','POST',values),()=>{if(!signal.aborted)drawProfit();});
+    let trialTimer;
+    const refreshTrial=()=>{
+      clearTimeout(trialTimer);trialScenario.invalidate();
+      trialTimer=setTimeout(()=>trialScenario.refresh(data),350);
+    };
+    const trialInput=content.querySelector('[data-trial-price]');
+    on(trialInput,'input',()=>{trialScenario.set(trialInput.value);refreshTrial();drawProfit();});
+    on(content.querySelector('[data-trial-reset]'),'click',()=>{clearTimeout(trialTimer);trialInput.value='';trialScenario.set('');drawProfit();});
+    on(content.querySelector('[data-trial-adopt]'),'click',()=>{
+      const state=trialScenario.state,field=content.querySelector('[data-field="custom_实际售价"]');
+      if(state.state!=='valid'||state.value===Number(data.custom_实际售价)||!field||field.disabled||field.readOnly||record?.archived)return;
+      field.value=state.value;trialInput.value='';clearTimeout(trialTimer);trialScenario.set('');
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      content.querySelector('[data-save-state]').textContent='有未保存修改';
+    });
     const recalc = () => {
       clearTimeout(timer);
       const seq = ++sequence;
       if (composing) return;
+      refreshTrial();
       pricing = null;
       drawProfit();
       timer = setTimeout(async () => {
@@ -815,7 +829,7 @@ export async function initSelectionWorkspace(host, forcedView) {
         }
       }, 350);
     };
-    on(signal, "abort", () => clearTimeout(timer));
+    on(signal, "abort", () => {clearTimeout(timer);clearTimeout(trialTimer);trialScenario.dispose();});
     on(content.querySelector('[data-coupon-mode]'),'change',event=>{
       data.custom_aione_coupon_mode=event.target.value;
       const input=content.querySelector('[data-field="custom_aione_coupon"],[data-field="custom_aione_coupon_amount"]');
@@ -1011,7 +1025,7 @@ export async function initSelectionWorkspace(host, forcedView) {
         "#/product-home?view=entry&id=" + encodeURIComponent(record.id),
       );
       updateHeader();
-      drawProfit();
+      recalc();
       return record;
     });
     let draftCreation;
@@ -1560,16 +1574,17 @@ export async function initSelectionWorkspace(host, forcedView) {
       content
         .querySelectorAll("input,select,textarea")
         .forEach((el) => (el.disabled = !!record.archived ||
-          !(OPERATING_FIELDS.includes(el.dataset.field) || el.matches('[data-coupon-mode]'))));
+          !(OPERATING_FIELDS.includes(el.dataset.field) || el.matches('[data-coupon-mode],[data-trial-price]'))));
       content.querySelectorAll("button").forEach((el) => {
         if (
           !el.matches(
             "[data-workspace-tab],[data-back-list],[data-conclusion-list],.sw-image-open,[data-preview],[data-download]",
           )
-        && (record.archived || !el.matches('[data-save],[data-reset-rates],[data-expand-text="operatingStrategy"]')))
+        && (record.archived || !el.matches('[data-save],[data-reset-rates],[data-expand-text="operatingStrategy"],[data-trial-reset],[data-trial-adopt]')))
           el.disabled = true;
       });
     }
+    drawProfit();
   }
   async function list() {
     const stateKey = "aione.selection.list:" + boot.identity.id;
