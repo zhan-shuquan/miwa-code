@@ -32,8 +32,8 @@ export function createAssessmentWorkspace({root,boot,getRecord,getData,getPricin
  const money=v=>v==null?'待补充':'¥'+Number(v).toLocaleString('ja-JP',{maximumFractionDigits:2});
  const line=(label,v)=>`<div class="sw-cost-row"><span>${esc(label)}</span><b>${esc(v)}</b></div>`;
  function refreshSummary(){
-  if(active==='sample'&&sampleEnhancement){summary.innerHTML=sampleEnhancement.summary();sampleEnhancement.bindReport(summary);return;}
-  if(active==='market'&&marketEnhancement){summary.innerHTML=marketEnhancement.summary();marketEnhancement.bindReport(summary);return;}
+  if(active==='sample'&&sampleEnhancement){sampleEnhancement.prepareAside();summary.innerHTML=sampleEnhancement.summary();sampleEnhancement.bindReport(summary);return;}
+  if(active==='market'&&marketEnhancement){sampleEnhancement?.prepareAside();summary.innerHTML=marketEnhancement.summary();marketEnhancement.bindReport(summary);return;}
   if(active==='market'){
    const stats=marketSummary(m,marketAssets),p=getPricing(),d=getData();
    summary.innerHTML=`<h3>市场调研摘要</h3>${line('竞品数量',stats.count)}${line('市场价格区间',stats.min==null?'待补充':money(stats.min)+'–'+money(stats.max))}${line('竞品平均售价',money(stats.average))}${line('参考资料数量',stats.attachments)}${line('调研结论',stats.conclusion)}<h3>价格竞争力</h3>${line('实际售价',money(Number(d.custom_实际售价)>0?Number(d.custom_实际售价):null))}${line('预计销售总成本',money(costValue(p,'totalCost')))}${line('预计利润',Number(d.custom_实际售价)>0?money(costValue(p,'运营后毛利润')):'待补充')}${line('预计利润率',Number(d.custom_实际售价)>0&&costValue(p,'运营后毛利率')!=null?costValue(p,'运营后毛利率').toFixed(2)+'%':'待补充')}<h3>AI市场分析</h3><button disabled>待启用</button>`;

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {assessmentValue,ASSESSMENT_RULES as rules} from '../../js/services/selection-assessment.js';
+import {applySampleAction} from '../src/services/sample-lifecycle-actions.js';
+import {sampleLifecycle} from '../../js/services/sample-lifecycle.js';
+import {sampleChecks} from '../../js/services/sample-testing.js';
+import {suggestedTest,linkSampleSources,sampleCheckUsed} from '../../js/services/sample-test-links.js';
+const now=new Date('2026-11-30T15:05:00Z'),actor={id:'86991',name:'隔离员工'};
+let old=assessmentValue({data:{}}).sample,next=structuredClone(old);next.required=true;
+applySampleAction(next,old,null,actor,now);assert.equal(next.purchaseDate,'');assert.equal(sampleLifecycle(next).stage,'待采购');
+old=structuredClone(next);next.purchaseDate='2026-11-29';next.arrivalDate='2026-12-01';next.weight=100;
+applySampleAction(next,old,null,actor,now);assert.equal(next.purchase,'已到货');assert.equal(next.acceptanceDate,'2026-12-01');assert.equal(next.lifecycle.events.length,3);
+old=structuredClone(next);applySampleAction(next,old,null,actor,new Date('2026-12-02T00:00:00Z'));assert.deepEqual(next,old);
+next.purchaseDate='2026-11-28';applySampleAction(next,old,null,actor,now);assert.equal(next.lifecycle.events.length,4);assert(next.lifecycle.events.at(-1).correctionOf);assert.equal(next.acceptanceDate,'2026-12-01');
+old=structuredClone(next);next.weight=105;applySampleAction(next,old,null,actor,new Date('2026-12-03T00:00:00Z'));assert.equal(next.acceptanceDate,'2026-12-01');assert.equal(next.lifecycle.events.at(-1).actor,'86991');
+const s=assessmentValue({data:{}}).sample;s.customChecks=[{id:'smell',name:'气味测试',status:'待测试',notes:'',assetId:''}];const m={painPoints:[{id:'pain',problem:'有异味',improvement:'核实材质'}]};assert(linkSampleSources(m,s,sampleChecks(s,rules)));assert(!linkSampleSources(m,s,sampleChecks(s,rules)));assert.equal(s.painResults.pain.testId,'smell');assert.equal(s.painResults.pain.status,'待验证');assert(sampleCheckUsed(s.customChecks[0],s));assert.equal(suggestedTest('包装破损且有异味',sampleChecks(s,rules)),'');assert.equal(suggestedTest('尺寸不准确',sampleChecks(s,rules)),'规格一致性');
+console.log('PASS: saved dates, corrections, no duplicate events, stable measured date, conservative market links, preserved results');

@@ -1,5 +1,8 @@
+import {fingerprint} from './selection-intake-contract.js';
 import {validateMarketExtras} from './market-research-contract.js';
 import {validateSampleExtras} from './sample-testing-contract.js';
+import {linkSampleSources} from '../../../js/services/sample-test-links.js';
+import {sampleChecks} from '../../../js/services/sample-testing.js';
 import {applySampleAction} from './sample-lifecycle-actions.js';
 import {isDeepStrictEqual} from 'node:util';
 import {ASSESSMENT_RULES,assessmentValue,safeWebUrl} from '../../../js/services/selection-assessment.js';
@@ -31,6 +34,11 @@ export function mountSelectionAssessment(router,{run,tx,row,view,config,event,ac
    if(r.record_version!==Number(req.body.version)){const e=Error('记录已被修改，请重新打开后保存');e.statusCode=409;throw e;}
    const snapshot=await config('erp'),rules=assessmentRules(snapshot),old=assessmentValue(ws,rules);
    const next=validateAssessment(req.body.value,old,researchChannels(snapshot),rules,ws.researchAssetIds||[],{assetIds:ws.sampleAssetIds||[],data:ws.data,methods:snapshot.settings.logistics.filter(m=>m.enabled),packaging:snapshot.settings.fees.filter(f=>f.enabled&&f.category==='中国包装').map(f=>f.fee_key)});
+   for(const check of old.sample.customChecks.filter(c=>!next.sample.customChecks.some(n=>n.id===c.id))){
+    const evidenceId='selection-work:'+fingerprint([r.id,'sample-tested',check.id].join(':'));
+    if((await c.query('SELECT id FROM work_evidence WHERE id=$1',[evidenceId])).rowCount)invalid('该项目有历史测试成果，不能删除');
+   }
+   linkSampleSources(next.market,next.sample,sampleChecks(next.sample,rules));
    for(const key of ['owner','buyer']){
     const chosen=next.sample[key];
     if(chosen&&chosen!==old.sample[key]&&chosen!==person(req)){
@@ -39,7 +47,7 @@ export function mountSelectionAssessment(router,{run,tx,row,view,config,event,ac
     if(!chosen)next.sample[key]=old.sample[key]||person(req)||actor(req);
    }
    const employeeName=(await employees.eligible()).find(e=>e.id===person(req))?.display_name||'';
-   const sampleAction=applySampleAction(next.sample,old.sample,req.body.sampleAction,{id:person(req)||actor(req),name:employeeName});
+   applySampleAction(next.sample,old.sample,req.body.sampleAction,{id:person(req)||actor(req),name:employeeName});
    const cleanOld={market:old.market,sample:{...old.sample},rationale:old.rationale};delete cleanOld.sample.testedBy;delete cleanOld.sample.testedAt;
    if(isDeepStrictEqual(cleanOld,next))return view(r);
    const now=new Date().toISOString(),changedTest=!isDeepStrictEqual({...old.sample,testedBy:undefined,testedAt:undefined},{...next.sample,testedBy:undefined,testedAt:undefined});
@@ -50,7 +58,7 @@ export function mountSelectionAssessment(router,{run,tx,row,view,config,event,ac
    const work=async(action,occurrence,detail={})=>recordSelectionWork(c,updated,action,{personId:person(req),occurrence,detail});
    for(const competitor of next.market.competitors)if(!old.market.competitors.some(v=>v.id===competitor.id))await work('competitor-added',competitor.id,{competitorId:competitor.id});
    if(next.market.recommendation!=='待调研'&&old.market.recommendation==='待调研')await work('market-completed','first',{conclusion:next.market.recommendation});
-   if(sampleAction){const action={'purchase-confirmed':'sample-purchased','receipt-confirmed':'sample-received','inspection-confirmed':'sample-inspected','test-confirmed':'sample-completed','retest-confirmed':'sample-rechecked','return-requested':'sample-return-requested','return-shipped':'sample-return-shipped','refund-received':'sample-refund-received','disposition-completed':'sample-disposition-completed'}[sampleAction.type];await work(action,['return-shipped','refund-received'].includes(sampleAction.type)?sampleAction.cycle:sampleAction.id,{sampleAction});}
+   for(const sampleAction of next.sample.lifecycle.events.filter(e=>!old.sample.lifecycle.events.some(previous=>previous.id===e.id))){const action={'purchase-confirmed':'sample-purchased','receipt-confirmed':'sample-received','inspection-confirmed':'sample-inspected','test-confirmed':'sample-completed','retest-confirmed':'sample-rechecked','return-requested':'sample-return-requested','return-shipped':'sample-return-shipped','refund-received':'sample-refund-received','disposition-completed':'sample-disposition-completed'}[sampleAction.type];if(!action||sampleAction.correctionOf||sampleAction.automatic&&old.sample.lifecycle.events.some(e=>e.type===sampleAction.type)||!sampleAction.date&&['purchase-confirmed','receipt-confirmed'].includes(sampleAction.type))continue;await work(action,['return-shipped','refund-received'].includes(sampleAction.type)?sampleAction.cycle:['purchase-confirmed','receipt-confirmed','inspection-confirmed'].includes(sampleAction.type)?'first':sampleAction.id,{sampleAction});}
    for(const key of rules.checks)if(['通过','异常'].includes(next.sample.checks[key])&&!['通过','异常'].includes(old.sample.checks[key]))await work('sample-tested',key,{check:key,status:next.sample.checks[key]});
    for(const check of next.sample.customChecks)if(['通过','异常'].includes(check.status)&&!old.sample.customChecks?.some(v=>v.id===check.id&&['通过','异常'].includes(v.status)))await work('sample-tested',check.id,{check:check.name,status:check.status});
    for(const key of rules.checks)if(next.sample.checks[key]==='异常'&&old.sample.checks[key]!=='异常')await work('sample-abnormal',key,{check:key});

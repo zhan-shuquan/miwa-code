@@ -1,3 +1,4 @@
+import {sameTestName,sampleCheckUsed} from '../../../js/services/sample-test-links.js';
 import {SAMPLE_RULES,sampleDefaults} from '../../../js/services/sample-testing.js';
 import {SAMPLE_GOALS,SAMPLE_DISPOSITIONS} from '../../../js/services/sample-lifecycle.js';
 const fail=message=>{const e=Error(message);e.statusCode=400;throw e;};
@@ -13,6 +14,8 @@ export function validateSampleExtras(input,{rules,assetIds=[],previous={},market
  const detail=v=>({notes:text(v?.notes),assetId:attachment(v?.assetId)});
  const customChecks=unique(array(s.customChecks).map(c=>({id:id(c.id),name:text(c.name,200),status:choice(c.status,rules.checkStatus),...detail(c)})));
  if(customChecks.some(c=>!c.name.trim()||rules.checks.includes(c.id)))fail('自定义测试名称或标识无效');
+ for(const c of customChecks){const prior=previous.customChecks?.find(p=>p.id===c.id);if(!prior||prior.name!==c.name){if(rules.checks.some(n=>sameTestName(n,c.name))||customChecks.some(other=>other.id!==c.id&&sameTestName(other.name,c.name)))fail('测试项目名称重复');}}
+ for(const c of previous.customChecks||[])if(!customChecks.some(n=>n.id===c.id)&&sampleCheckUsed(c,previous))fail('该测试项目已有结果或历史关联，不能删除');
  const sampleKeys=[...rules.checks,...customChecks.map(c=>c.id)];
  const assetNotes=Object.fromEntries(Object.entries(s.assetNotes||{}).map(([key,v])=>{attachment(key);if(v.testId&&!sampleKeys.includes(v.testId))fail('图片关联测试项目不存在');return [key,{title:text(v.title,300),description:text(v.description),type:choice(v.type||'其他资料',SAMPLE_RULES.imageTypes),testId:text(v.testId,100)}];}));
  const pains=Object.fromEntries(Object.entries(s.painResults||{}).map(([key,v])=>{id(key);const origin=market.painPoints?.find(p=>p.id===key),old=previous.painResults?.[key];if(!origin&&!old)fail('市场痛点关联无效');const edited=!old||['status','notes','assetId','testId','sourceProblem','sourceImprovement'].some(k=>text(v[k])!==text(old[k]));const basis=edited&&origin?{sourceProblem:origin.problem,sourceImprovement:origin.improvement}:old;if(v.testId&&!sampleKeys.includes(v.testId))fail('痛点关联测试项目不存在');return [key,{testId:text(v.testId,100),status:choice(v.status,SAMPLE_RULES.pain),...detail(v),sourceProblem:text(basis?.sourceProblem),sourceImprovement:text(basis?.sourceImprovement)}];}));

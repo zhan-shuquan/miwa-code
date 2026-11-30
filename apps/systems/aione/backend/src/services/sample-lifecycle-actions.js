@@ -8,6 +8,16 @@ export function applySampleAction(next,old,intent,identity,now=new Date()){
  if(s.lifecycle.completion?.basis!==sampleTestBasis(s))s.lifecycle.completion=null;
  const append=(type,detail={})=>{const event={id:randomUUID(),type,at:now.toISOString(),businessDate:sampleTokyoDate(now),actor:identity.id,actorName:identity.name||'',...detail};events.push(event);return event;};
  if(s.disposition.type!==old.disposition?.type)append('disposition-selected',{disposition:s.disposition.type});
+ // Dates become facts only inside the successful save transaction. Corrections retain history.
+ if(s.required){
+  for(const [key,type] of [['purchaseDate','purchase-confirmed'],['arrivalDate','receipt-confirmed']]){
+   if(s[key]!==old[key]){const prior=events.findLast(e=>e.type===type);if(s[key]||prior)append(type,{date:s[key]||'',automatic:true,...(prior?{correctionOf:prior.id}:{})});}
+  }
+  s.purchase=s.arrivalDate?'已到货':s.purchaseDate?'已采购':'未采购';
+  const measured=v=>JSON.stringify([v.dimensions,v.weight,v.material,v.color,v.style,v.otherParameters,v.package?.length,v.package?.width,v.package?.height,v.package?.weight]);
+  const values=[s.dimensions,s.weight,s.material,s.color,s.style,s.otherParameters,s.package?.length,s.package?.width,s.package?.height,s.package?.weight];
+  if(measured(s)!==measured(old)&&values.some(v=>v!=null&&v!=='')){s.acceptanceDate||=old.acceptanceDate||sampleTokyoDate(now);append('inspection-confirmed',{date:s.acceptanceDate,automatic:true,revision:true});}
+ }
  if(!intent)return null;
  if(!ACTIONS.includes(intent.type)||!/^[-\w]{8,100}$/.test(intent.id||''))fail('样品确认动作无效');
  if(events.some(e=>e.requestId===intent.id))return null;
