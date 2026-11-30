@@ -595,6 +595,7 @@ export async function initSelectionWorkspace(host, forcedView) {
       connection: boot.connection.online ? "ERP已连接" : "ERP离线 / 使用最近同步参数",
       actions: '<button data-back-list>返回选品一览</button><button data-save class="sw-primary">保存草稿</button><button data-confirm-selection>确认选品</button><button data-submit>提交ERP</button>',
       more: '<button data-ai="综合选品分析" disabled title="该AI功能尚未启用">AI综合分析</button>',
+      contextualActions: '<div class="sw-report-header-actions" data-report-header hidden aria-label="市场调研报告"><button type="button" data-report-preview>预览报告</button><button type="button" data-report-pdf>导出报告</button></div>',
       tabs: `<button data-workspace-tab="entry" aria-pressed="true">${icon("product")}商品信息</button><button data-workspace-tab="specifications" aria-pressed="false">${icon("product")}SKU</button><button data-workspace-tab="profit" aria-pressed="false">${icon("profit")}利润分析</button><button data-workspace-tab="market" aria-pressed="false">${icon("search")}市场调研</button><button data-workspace-tab="sample" aria-pressed="false">${icon("product")}样品测试</button>`,
     });
     content.innerHTML = header + `<section class="sw-card" data-sample-panel hidden>样品测试 · 关联当前选品记录，具体规则待确认。</section>${formMarkup(boot.layout, data, "top")}<div class="sw-split" style="--sw-left:${boot.layout.ratio}%"><div>${formMarkup(boot.layout, data)}</div><aside class="sw-profit sw-card"><details class="sw-context-help"><summary>计算依据</summary><div data-calculation-context class="sw-context"></div></details><div data-reconciliation role="status"></div><div data-profit></div>${formMarkup(boot.layout, data, "aside")}</aside></div><details class="sw-card sw-workspace-history"><summary>修改记录 / ERP处理状态</summary><div data-history>${record?.erpResult?.stage === "item_created" ? `<p>ERP已建档：${esc(record.erpResult.itemCode)} · SKU数量：${esc(record.erpResult.skuCount)}</p><p>${(record.erpResult.skus || []).map(s=>esc(s.name)).join("、")}</p>` : ""}${(record?.events || []).map((e) => `<p>${esc(e.created_at)} · ${esc(e.actor_id)} · ${esc(e.action)}</p>`).join("") || "尚无修改记录"}${(record?.jobs || []).map((j) => `<p>ERP任务：${esc(j.status)} ${esc(j.result?.message || "")} ${j.status === "failed" ? `<button data-retry="${j.id}">重试</button>` : ""}</p>`).join("")}</div></details>`;
@@ -1584,7 +1585,7 @@ export async function initSelectionWorkspace(host, forcedView) {
           !el.matches(
             "[data-workspace-tab],[data-back-list],[data-conclusion-list],.sw-image-open,[data-preview],[data-download]",
           )
-        && (record.archived || !el.matches('[data-save],[data-reset-rates],[data-expand-text="operatingStrategy"],[data-trial-reset],[data-trial-adopt]')))
+        && (record.archived || !el.matches('[data-report-preview],[data-report-pdf],[data-save],[data-reset-rates],[data-expand-text="operatingStrategy"],[data-trial-reset],[data-trial-adopt]')))
           el.disabled = true;
       });
     }

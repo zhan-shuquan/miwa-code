@@ -88,8 +88,10 @@ export function createAssessmentWorkspace({root,boot,getRecord,getData,getPricin
  async function save(){
   const run=async()=>{await fileQueue;await ensureDraft();const sent=structuredClone(value),record=getRecord();const saved=await api('/records/'+encodeURIComponent(record.id)+'/assessments','PUT',{version:record.version,value:sent});savedValue=JSON.stringify(sent);onSaved(saved,sent.rationale);if(saved.assessments?.sample?.testedBy)sample.querySelector('[data-tester]').value=saved.assessments.sample.testedBy;if(JSON.stringify(value)!==JSON.stringify(sent))dirty();report('调研及样品资料已保存，选品及ERP状态保持不变。');refreshSummary();return saved;};saveQueue=saveQueue.then(run,run);return saveQueue;
  }
- function show(tab){active=tab;root.querySelector('.sw-split').classList.toggle('sw-assessment-active',['market','sample'].includes(tab));market.hidden=tab!=='market';sample.hidden=tab!=='sample';summary.hidden=!['market','sample'].includes(tab);root.querySelector('.sw-live-profit').hidden=!summary.hidden;const button=root.querySelector('[data-save]');button.textContent=!summary.hidden?'保存调研／样品资料':getRecord()?.status==='submitted'?'保存运营设置':'保存草稿';refreshSummary();}
+ function show(tab){active=tab;if(reportHeader)reportHeader.hidden=tab!=='market';root.querySelector('.sw-split').classList.toggle('sw-assessment-active',['market','sample'].includes(tab));market.hidden=tab!=='market';sample.hidden=tab!=='sample';summary.hidden=!['market','sample'].includes(tab);root.querySelector('.sw-live-profit').hidden=!summary.hidden;const button=root.querySelector('[data-save]');button.textContent=!summary.hidden?'保存调研／样品资料':getRecord()?.status==='submitted'?'保存运营设置':'保存草稿';refreshSummary();}
  marketEnhancement=enhanceMarket({panel:market,m,value,channels,on,dirty,guard,assets:()=>marketAssets,upload:enqueueFiles,preview:previewAsset,imageUrl,getRecord,save,api,report,getData,getPricing});
+ const reportHeader=root.querySelector('[data-report-header]');
+ if(reportHeader)marketEnhancement.bindReport(reportHeader);
  renderCompetitors();searchLinks();guard(renderAssets)();lock();
  return {show,refresh:refreshSummary,save,get dirty(){return JSON.stringify(value)!==savedValue;},get active(){return ['market','sample'].includes(active);}};
 }
