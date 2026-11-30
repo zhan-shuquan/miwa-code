@@ -29,5 +29,13 @@ try{
  const pdf=await api(path+'/market-report','POST',{format:'pdf',version:r.version});const bytes=await api(path+'/assets/'+pdf.assetId);assert.equal(bytes.toString('ascii',0,5),'%PDF-');await api(path+'/assets/'+pdf.assetId,'GET',null,other,404);
  const again=await api(path+'/market-report','POST',{format:'pdf',version:r.version});assert.equal(again.assetId,pdf.assetId,'same content reuses PDF version');assert.equal(await evidence(),before,'report does not count another research completion');
  const fresh=await api(path);assert.equal(JSON.stringify(fresh.data),data);assert.equal(JSON.stringify(fresh.assessments.sample),sample);assert(!fresh.assets.some(a=>a.id===pdf.assetId));assert.equal(fresh.marketReports.length,1);
- const out=resolve(process.env.AIONE_REPORT_OUTPUT||'../../../../../output/market-report-20261130');await mkdir(out,{recursive:true});await writeFile(resolve(out,'demo-market-report.pdf'),bytes);await writeFile(resolve(out,'demo-market-report.html'),html.html);await writeFile(resolve(out,'acceptance.json'),JSON.stringify({id:r.id,selectionNo:r.selectionNo,pdf,checks:['structured cross-year months','null sales preserved','html preview','PDF generation','repeat export dedup','attachment access isolation','sample and product data unchanged','no additional work evidence']},null,2));console.log(JSON.stringify({passed:true,id:r.id,selectionNo:r.selectionNo,pdf,out},null,2));
+ const revised=assessmentValue(fresh);revised.market.nextSteps+=' 演示：补充核对供应商交期。';
+ r=await api(path+'/assessments','PUT',{version:fresh.version,value:revised});
+ const second=await api(path+'/market-report','POST',{format:'pdf',version:r.version});
+ assert.notEqual(second.assetId,pdf.assetId,'changed contents create another immutable report');
+ assert.equal((await api(path)).marketReports.length,2);
+ assert.deepEqual(await api(path+'/assets/'+pdf.assetId),bytes,'historical report bytes unchanged');
+ assert.equal(await evidence(),before,'report revisions do not duplicate work results');
+ const latestHtml=await api(path+'/market-report','POST',{format:'html',version:r.version});const latestBytes=await api(path+'/assets/'+second.assetId);
+ const out=resolve(process.env.AIONE_REPORT_OUTPUT||'../../../../../output/market-report-20261130');await mkdir(out,{recursive:true});await writeFile(resolve(out,'demo-market-report.pdf'),latestBytes);await writeFile(resolve(out,'demo-market-report.html'),latestHtml.html);await writeFile(resolve(out,'acceptance.json'),JSON.stringify({id:r.id,selectionNo:r.selectionNo,pdf:second,checks:['structured cross-year months','null sales preserved','html preview','PDF generation','repeat export dedup','attachment access isolation','sample and product data unchanged','no additional work evidence']},null,2));console.log(JSON.stringify({passed:true,id:r.id,selectionNo:r.selectionNo,pdf:second,out},null,2));
 }finally{await db.end();}
