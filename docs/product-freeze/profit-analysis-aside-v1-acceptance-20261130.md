@@ -29,7 +29,8 @@ ERP材质真实单值契约继续复用上一轮规则：合法值提交、人�
 - test-post-intake-operations.mjs：已建档运营保存、正式货号和SKU不可变、其他员工拒绝、归档拒绝、无新ERP/文件任务；通过。
 - test-product-files-queue.mjs：默认测试端口55432未运行；以脚本支持的 AIONE_ISOLATED_TEST_PORT=15432 重跑通过。覆盖幂等/锁重试/回执认证/版本保护/WPS诚实状态，不改同步配置。
 - git diff --check：通过。本次 JS 语法检查通过。
-- CI及分支构建：待本次提交后核对，并在 PR 更新最终状态。
+- 代码提交 f1e7633：10项 GitHub Actions 工作流全部成功；Backend Check 46364287060 中语法、共享场景、材质合同、Docker镜像依赖闭包构建、受控数据库预检均成功，lockfile drift 步骤成功。
+- Vercel Preview dpl_EDaeogQowoQdGJYaQ56uxxPP9pfp：READY，Git SHA f1e7633，target 非 production。正式部署仍为 dpl_B7i2jKUXkAMLQPg3ax2NZP5GnrDY / 868ff96。
 
 ## 统一引擎对照（隔离参数快照，非新正式配置）
 
@@ -72,5 +73,7 @@ Chrome隔离环境：localhost8765 + 测试库15432 + 只读规则宿主8758。
 
 本机隔离入口：http://127.0.0.1:8765/preview ，选择“研究员工甲（测试）”。
 工作台样本：/#/product-home?view=entry&id=selection%3A6d248206-dd37-4705-bf98-f8ce2e30d94d。
+草稿PR：https://github.com/zhan-shuquan/miwa-code/pull/224 。技术检查通过，人工Preview尚未验收，当前不具备直接合并条件。
+云端分支构建：https://miwa-aione-test-gzsqt1255-info-64613987s-projects.vercel.app （仅构建审查；业务写入验收使用本机隔离入口）。
 无需回滚生产：生产未改动。候选回退通过回退本分支提交/回到 stable-20261130-product-info-v1；不恢复数据库、不删除资料、不改同步参数。
 不得使用 git reset/clean 覆盖其他未提交工作。后续合并后如需回退，使用本轮提交的 git revert 生成审核PR，再部署原前端稳定产物；此轮无后端/ERP升级及数据库迁移。
