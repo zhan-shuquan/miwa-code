@@ -38,6 +38,12 @@ jobs:
       - name: Verify product information material contract
         run: node scripts/test-product-info-v1.mjs
 
+      - name: Verify shared profit scenario isolation
+        run: |
+          node --check ../js/pages/selection-workspace.js
+          node --check ../js/components/selection-profit-workspace.js
+          node scripts/test-profit-scenario.mjs
+
       - name: Verify CURRENT backend image startup dependency closure
         working-directory: .
         run: |
