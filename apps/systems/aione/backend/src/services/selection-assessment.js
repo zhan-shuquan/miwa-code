@@ -1,0 +1,47 @@
+import {isDeepStrictEqual} from 'node:util';
+import {ASSESSMENT_RULES,assessmentValue,safeWebUrl} from '../../../js/services/selection-assessment.js';
+import {recordSelectionWork} from './selection-workflow.js';
+const invalid=message=>{const e=Error(message);e.statusCode=400;throw e;};
+const text=(v,n=4000)=>String(v??'').slice(0,n);
+const choice=(v,options)=>options.includes(v)?v:invalid('调研或测试状态无效');
+const number=(v,integer=false)=>{if(v===''||v==null)return null;if(typeof v==='boolean'||!Number.isFinite(Number(v))||Number(v)<0||(integer&&!Number.isInteger(Number(v))))invalid('数值应为有效非负数');return Number(v);};
+const date=v=>{if(!v)return '';const parsed=new Date(v+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==v)invalid('日期无效');return v;};
+export function assessmentRules(snapshot){return snapshot.selectionAssessmentRules||ASSESSMENT_RULES;}
+export function researchChannels(snapshot){return (snapshot.selectionChannels||[]).filter(c=>c.enabled!==false&&c.enabled!==0&&c.source_kind==='market'&&(c.research_enabled==null?c.channel_group==='日本电商／热销排行榜':Boolean(c.research_enabled))&&safeWebUrl(c.official_url));}
+export function validateAssessment(input,previous,channels,rules,assetIds){
+ if(!input||typeof input!=='object'||!input.market||!input.sample)invalid('补充资料格式无效');
+ const m=input.market,s=input.sample,known=new Set(channels.map(c=>c.channel_code));
+ const historic=new Set([...(previous.market.platforms||[]),...previous.market.competitors.map(c=>c.platform)]);
+ const platform=p=>!p||known.has(p)||historic.has(p)?text(p,100):invalid('平台未启用');
+ if(!Array.isArray(m.platforms)||!Array.isArray(m.advantages)||!Array.isArray(m.competitors)||m.competitors.length>100)invalid('竞品最多100条');
+ const competitors=m.competitors.map(c=>{if(!c||!/^[-\w]{1,80}$/.test(c.id))invalid('竞品标识无效');const url=text(c.url,2000);if(url&&!safeWebUrl(url))invalid('商品链接必须为HTTP或HTTPS');if(c.assetId&&!assetIds.includes(c.assetId))invalid('参考图片不属于本记录的市场附件');return {id:c.id,url,platform:platform(c.platform),price:number(c.price),reviews:number(c.reviews,true),assetId:text(c.assetId,80)};});
+ if(new Set(competitors.map(c=>c.id)).size!==competitors.length)invalid('竞品标识重复');
+ const quantity=number(s.quantity,true);if(quantity==null||quantity<1)invalid('样品数量必须为正整数');
+ return {market:{platforms:[...new Set(m.platforms.map(platform))],keyword:text(m.keyword,500),competitors,demand:choice(m.demand,rules.demand),competition:choice(m.competition,rules.competition),recommendation:choice(m.recommendation,rules.recommendation),advantages:[...new Set(m.advantages.map(v=>choice(v,rules.advantages)))]},
+ sample:{required:s.required===true,quantity,purchase:choice(s.purchase,rules.purchase),arrivalDate:date(s.arrivalDate),weight:number(s.weight),dimensions:text(s.dimensions,1000),material:text(s.material,1000),checks:Object.fromEntries(rules.checks.map(k=>[k,choice(s.checks?.[k]||'待测试',rules.checkStatus)])),issues:text(s.issues,10000),result:choice(s.result,rules.result),testDate:date(s.testDate),notes:text(s.notes,10000)},rationale:text(input.rationale,20000)};
+}
+export function mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person}){
+ router.put('/records/:id/assessments',run(async(req,res)=>{
+  const result=await tx(async c=>{
+   const r=await row(req,req.params.id,c,true),ws=r.selection_workspace;
+   if(r.archived_at){const e=Error('归档记录只读');e.statusCode=409;throw e;}
+   if(r.record_version!==Number(req.body.version)){const e=Error('记录已被修改，请重新打开后保存');e.statusCode=409;throw e;}
+   const snapshot=await config('erp'),rules=assessmentRules(snapshot),old=assessmentValue(ws,rules);
+   const next=validateAssessment(req.body.value,old,researchChannels(snapshot),rules,ws.researchAssetIds||[]);
+   const cleanOld={market:old.market,sample:{...old.sample},rationale:old.rationale};delete cleanOld.sample.testedBy;delete cleanOld.sample.testedAt;
+   if(isDeepStrictEqual(cleanOld,next))return view(r);
+   const now=new Date().toISOString(),changedTest=!isDeepStrictEqual({...old.sample,testedBy:undefined,testedAt:undefined},{...next.sample,testedBy:undefined,testedAt:undefined});
+   const sample={...next.sample,...(old.sample.testedBy?{testedBy:old.sample.testedBy,testedAt:old.sample.testedAt}:{}),...(changedTest?{testedBy:actor(req),testedAt:now}:{})};
+   const assessments={schemaVersion:1,market:next.market,sample,createdBy:ws.assessments?.createdBy||actor(req),createdAt:ws.assessments?.createdAt||now,updatedBy:actor(req),updatedAt:now};
+   const updated=(await c.query('UPDATE product_opportunities SET selection_workspace=$2,record_version=record_version+1,updated_at=now() WHERE id=$1 RETURNING *',[r.id,JSON.stringify({...ws,assessments,data:{...ws.data,selectionRationale:next.rationale}})])).rows[0];
+   await event(c,req,updated,'update-assessments',{market:!isDeepStrictEqual(old.market,next.market),sample:changedTest});
+   const work=async(action,occurrence,detail={})=>recordSelectionWork(c,updated,action,{personId:person(req),occurrence,detail});
+   for(const competitor of next.market.competitors)if(!old.market.competitors.some(v=>v.id===competitor.id))await work('competitor-added',competitor.id,{competitorId:competitor.id});
+   if(next.market.recommendation!=='待调研'&&old.market.recommendation==='待调研')await work('market-completed','first',{conclusion:next.market.recommendation});
+   if(next.sample.purchase==='已到货'&&old.sample.purchase!=='已到货')await work('sample-received','first');
+   if(next.sample.required&&next.sample.result!=='待测试'&&old.sample.result==='待测试')await work('sample-completed','first',{result:next.sample.result});
+   for(const key of rules.checks)if(next.sample.checks[key]==='异常'&&old.sample.checks[key]!=='异常')await work('sample-abnormal',key,{check:key});
+   return view(await row(req,r.id,c));
+  });res.json(result);
+ }));
+}

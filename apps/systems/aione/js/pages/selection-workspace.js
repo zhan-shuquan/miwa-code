@@ -1,3 +1,4 @@
+import { createAssessmentWorkspace } from '../components/selection-assessment-workspace.js';
 import { arrangeProductInfo } from "../components/product-info-layout.js";
 import { materialSuggestion, materialIsManual } from '../services/selection-material.js';
 import { OPERATING_FIELDS, operatingValues } from '../services/selection-operating-fields.js';
@@ -604,10 +605,12 @@ export async function initSelectionWorkspace(host, forcedView) {
     content.querySelector(".sw-split").firstElementChild.append(content.querySelector('[data-sample-panel]'));
     const specificationsGroup = content.querySelector('[data-layout-group="specifications"]');
     if (specificationsGroup) specificationsPanel.append(specificationsGroup);
+    let assessmentWorkspace;
     const switchWorkspace = (tab) => {
       specificationsPanel.hidden = tab !== "specifications";
       profitWorkspace.panel.hidden = tab !== 'profit';
-      content.querySelector("[data-sample-panel]").hidden = tab !== "sample";
+      const samplePanel=content.querySelector("[data-sample-panel]");if(samplePanel)samplePanel.hidden = tab !== "sample";
+      assessmentWorkspace?.show(tab);
       content.querySelectorAll("[data-layout-group]").forEach((group) => {
         if (profitWorkspace.panel.contains(group)) {group.hidden=false;return;}
         const config = boot.layout.groups.find(
@@ -791,6 +794,7 @@ export async function initSelectionWorkspace(host, forcedView) {
           "%" + (data.custom_aione_coupon_mode==='固定金额' ? ' + 优惠券 ¥'+Number(data.custom_aione_coupon_amount||0) : '');
       const actualField=content.querySelector('[data-field="custom_实际售价"]');
       renderProfitScenario(content,{data,formal:pricing,trial:trialScenario.state,formalError:calculationError,canAdopt:!record?.archived && !!actualField && !actualField.disabled && !actualField.readOnly});
+      assessmentWorkspace?.refresh();
     };
     const trialScenario=createTrialScenario(values=>api('/calculate','POST',values),()=>{if(!signal.aborted)drawProfit();});
     let trialTimer;
@@ -1242,7 +1246,7 @@ export async function initSelectionWorkspace(host, forcedView) {
         }),
       ),
     );
-    on(content.querySelector("[data-save]"), "click", guarded(save));
+    on(content.querySelector("[data-save]"), "click", guarded(async()=>{if(assessmentWorkspace?.active)return assessmentWorkspace.save();await save();if(assessmentWorkspace?.dirty)await assessmentWorkspace.save();}));
     let identifySequence = 0,
       identifyTimer;
     const recognize = async () => {
@@ -1584,6 +1588,9 @@ export async function initSelectionWorkspace(host, forcedView) {
           el.disabled = true;
       });
     }
+    assessmentWorkspace=createAssessmentWorkspace({root:content,boot,getRecord:()=>record,getData:()=>data,getPricing:()=>pricing,ensureDraft,api,imageUrl,signal,report,icon,renderIcons:renderSemanticIcons,
+      onSaved:(saved,rationale)=>{record={...record,...saved};data.selectionRationale=rationale;updateHeader();assessmentWorkspace.show(content.querySelector('[data-workspace-tab][aria-pressed="true"]')?.dataset.workspaceTab||'entry');}});
+    assessmentWorkspace.show('entry');
     drawProfit();
   }
   async function list() {

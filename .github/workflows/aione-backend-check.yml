@@ -43,6 +43,9 @@ jobs:
           node --check ../js/pages/selection-workspace.js
           node --check ../js/components/selection-profit-workspace.js
           node scripts/test-profit-scenario.mjs
+          node --check ../js/components/selection-assessment-workspace.js
+          node --check src/services/selection-assessment.js
+          node scripts/test-selection-assessment.mjs
 
       - name: Verify CURRENT backend image startup dependency closure
         working-directory: .

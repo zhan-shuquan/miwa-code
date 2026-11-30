@@ -1,0 +1,7 @@
+{
+  "rakuten": "https://search.rakuten.co.jp/search/mall/{query}/",
+  "amazon-jp": "https://www.amazon.co.jp/s?k={query}",
+  "yahoo-jp": "https://shopping.yahoo.co.jp/search?p={query}",
+  "qoo10": "https://www.qoo10.jp/s/{query}?keyword={query}",
+  "mercari": "https://jp.mercari.com/search?keyword={query}"
+}

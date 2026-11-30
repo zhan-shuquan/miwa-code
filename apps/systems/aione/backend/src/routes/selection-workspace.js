@@ -1,4 +1,5 @@
-import { auxiliaryIds, assetKind } from "../services/selection-asset-kind.js";
+import { mountSelectionAssessment, assessmentRules, researchChannels } from "../services/selection-assessment.js";
+import { auxiliaryIds, sampleIds, assetKind } from "../services/selection-asset-kind.js";
 import { OPERATING_FIELDS, operatingValues } from '../../../js/services/selection-operating-fields.js';
 import { parseSupplierFile } from '../services/selection-sku-file.js';
 import { recordSelectionWork } from '../services/selection-workflow.js';
@@ -326,6 +327,7 @@ export function createSelectionWorkspaceRouter(
     res.json({employees:directory?.employees || [],version:directory?.version || null,
       cached:!directory || Date.now()-Date.parse(directory.receivedAt)>180000});
   }));
+  mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person});
   router.get(
     "/bootstrap",
     run(async (req, res) => {
@@ -408,6 +410,8 @@ export function createSelectionWorkspaceRouter(
           .map((r) => ({ method: r.method, fulfillment: r.fulfillment })),
         itemAttributes: s.itemAttributes || [],
         platformPolicies: s.platformPolicies || {},
+        assessmentRules: assessmentRules(s),
+        researchChannels: researchChannels(s),
         uploadPolicy,
         fields,
         layout,
@@ -1042,6 +1046,7 @@ export function createSelectionWorkspaceRouter(
       ).rows;
       res.json({
         ...view(r),
+        sampleAssets: allAssets.filter(a=>sampleIds(r).includes(a.id)),
         marketAssets: allAssets.filter((a) => researchIds(r).includes(a.id)),
         auxiliaryAssets: allAssets.filter((a) => auxiliaryIds(r).includes(a.id)),
         assets: productAssets(
@@ -1344,13 +1349,13 @@ export function createSelectionWorkspaceRouter(
       // Check business access before making any outbound image request. The
       // existing transaction below checks again before storing the attachment.
       const accessible = await row(req, req.params.id);
-      if (accessible.selection_workspace.status === 'submitted' || accessible.archived_at)
+      if ((accessible.selection_workspace.status === 'submitted' && !['market','sample'].includes(req.body.kind)) || accessible.archived_at)
         fail('此记录不能修改附件', 409);
       let b = req.body;
-      if (b.kind && !["product", "market", "auxiliary"].includes(b.kind)) fail("附件用途无效");
-      const auxiliary = b.kind === "auxiliary";
+      if (b.kind && !["product", "market", "auxiliary", "sample"].includes(b.kind)) fail("附件用途无效");
+      const auxiliary = b.kind === "auxiliary", sample = b.kind === "sample";
       if (b.sourceUrl) {
-        if (b.kind === 'market' || auxiliary || b.base64) fail('图片网址导入请求无效');
+        if (b.kind === 'market' || sample || auxiliary || b.base64) fail('图片网址导入请求无效');
         try { b = await fetchSelectionImage(String(b.sourceUrl), uploadPolicy.maxBytes); }
         catch (error) { fail(error.message, 422); }
       }
@@ -1363,22 +1368,22 @@ export function createSelectionWorkspaceRouter(
         webp =
           bytes.toString("ascii", 0, 4) === "RIFF" &&
           bytes.toString("ascii", 8, 12) === "WEBP";
-      const market = !auxiliary && (b.kind === "market" || (req.poolAssetWrite && accessible.selection_workspace.pool?.source?.kind !== 'purchase'));
+      const market = !auxiliary && !sample && (b.kind === "market" || (req.poolAssetWrite && accessible.selection_workspace.pool?.source?.kind !== 'purchase'));
       const extension = String(b.filename || "")
         .split(".")
         .pop()
         .toLowerCase();
       const documentType =
-        market &&
+        (market || sample) &&
         extension === "pdf" &&
         bytes.toString("ascii", 0, 5) === "%PDF-"
           ? "application/pdf"
-          : market &&
+          : (market || sample) &&
               ["xlsx", "docx"].includes(extension) &&
               bytes[0] === 80 &&
               bytes[1] === 75
             ? "application/octet-stream"
-            : market && ["txt", "csv"].includes(extension) && !bytes.includes(0)
+            : (market || sample) && ["txt", "csv"].includes(extension) && !bytes.includes(0)
               ? "text/plain"
               : null;
       if (
@@ -1398,14 +1403,14 @@ export function createSelectionWorkspaceRouter(
       }
       const r = await tx(async (c) => {
         const record = await row(req, req.params.id, c, true);
-        if (!market && !auxiliary) {
+        if (!market && !sample && !auxiliary) {
           const keys = ["image:" + digest(bytes)];
           if (await findDuplicate(c, keys, record.id))
             fail("已有选品使用相同商品图片，请检查选品池", 409);
           await registerKeys(c, keys, record.id);
         }
         if (
-          record.selection_workspace.status === "submitted" ||
+          (record.selection_workspace.status === "submitted" && !market && !sample) ||
           record.archived_at
         )
           fail("此记录不能修改附件", 409);
@@ -1415,7 +1420,7 @@ export function createSelectionWorkspaceRouter(
             [record.id, digest(bytes)],
           )
         ).rows[0];
-        if (existing && assetKind(record, existing.id) !== (auxiliary ? "auxiliary" : market ? "market" : "product"))
+        if (existing && assetKind(record, existing.id) !== (sample ? "sample" : auxiliary ? "auxiliary" : market ? "market" : "product"))
           fail("同一文件已有其他用途，请保留原资料", 409);
         const asset = (
           await c.query(
@@ -1438,6 +1443,7 @@ export function createSelectionWorkspaceRouter(
             ],
           )
         ).rows[0];
+        if (sample) await c.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{sampleAssetIds}',$2::jsonb) WHERE id=$1",[record.id,JSON.stringify([...new Set([...sampleIds(record),asset.id])])]);
         if (market)
           await c.query(
             "UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{researchAssetIds}',$2::jsonb) WHERE id=$1",
@@ -1452,10 +1458,11 @@ export function createSelectionWorkspaceRouter(
           await c.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{pool,originalAssetIds}',$2::jsonb) WHERE id=$1",
             [record.id, JSON.stringify(originals)]);
         }
-        await event(c, req, record, "upload", {
+        if (!existing) await event(c, req, record, "upload", {
           assetId: asset.id,
-          kind: auxiliary ? "auxiliary" : market ? "market" : "product",
+          kind: sample ? "sample" : auxiliary ? "auxiliary" : market ? "market" : "product",
         });
+        if (!existing && (market || sample)) await recordSelectionWork(c,record,'reference-uploaded',{personId:person(req),occurrence:asset.id,detail:{assetId:asset.id,kind:sample?'sample':'market'}});
         if (auxiliary) await requestProductFiles(c, await row(req, record.id, c), actor(req));
         return asset;
       });
@@ -1504,11 +1511,11 @@ export function createSelectionWorkspaceRouter(
     run(async (req, res) => {
       await tx(async (c) => {
         const r = await row(req, req.params.id, c, true);
-        if (r.selection_workspace.status === "submitted" || r.archived_at)
+        if ((r.selection_workspace.status === "submitted" && !["market","sample"].includes(req.body.kind)) || r.archived_at)
           fail("此记录不能修改附件", 409);
         const ids = req.body.ids;
         const kind = req.body.kind || "product";
-        if (!["product", "market", "auxiliary"].includes(kind)) fail("附件用途无效");
+        if (!["product", "market", "auxiliary", "sample"].includes(kind)) fail("附件用途无效");
         if (!Array.isArray(ids) || new Set(ids).size !== ids.length)
           fail("图片排序无效");
         const current = (
@@ -1524,8 +1531,12 @@ export function createSelectionWorkspaceRouter(
           );
         if (ids.some((id) => !current.includes(id)))
           fail("图片不属于当前记录", 403);
+        if (["market", "sample"].includes(kind) && req.body.expectedIds !== undefined &&
+            (!Array.isArray(req.body.expectedIds) || current.length !== req.body.expectedIds.length || current.some(id => !req.body.expectedIds.includes(id))))
+          fail('附件已被其他操作更新，请重新打开后操作',409);
         if ((r.selection_workspace.pool?.originalAssetIds || []).some(id => current.includes(id) && !ids.includes(id)))
           fail('原始选品参考图片需要保留；采购图片可另行上传',409);
+        if (kind === 'market' && (r.selection_workspace.assessments?.market?.competitors || []).some(c=>c.assetId && current.includes(c.assetId) && !ids.includes(c.assetId))) fail('请先解除竞品图片关联并保存后再删除附件',409);
         if (kind === 'auxiliary') {
           const removed = current.filter(id => !ids.includes(id));
           if (removed.length) {
@@ -1543,6 +1554,7 @@ export function createSelectionWorkspaceRouter(
             "UPDATE selection_workspace_assets SET position=$3 WHERE selection_id=$1 AND id=$2",
             [r.id, ids[i], i],
           );
+        if (kind === 'sample') await c.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{sampleAssetIds}',$2::jsonb) WHERE id=$1",[r.id,JSON.stringify(ids)]);
         if (req.body.kind === "market")
           await c.query(
             "UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{researchAssetIds}',$2::jsonb) WHERE id=$1",

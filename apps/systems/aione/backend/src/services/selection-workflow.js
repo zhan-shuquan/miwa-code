@@ -23,6 +23,7 @@ export function selectionStage(record) {
 }
 
 const labels = {
+  'competitor-added':'新增竞品资料','market-completed':'完成市场调研','reference-uploaded':'上传参考资料','sample-received':'样品验收','sample-completed':'样品测试完成','sample-abnormal':'测试异常记录',
   'pool-collect':'收集商品', 'pool-claim':'认领商品', 'pool-assign':'分配及转交商品',
   'source-found':'找到同款货源', 'entry-complete':'完成商品资料录入',
   'confirm-selection':'确认选品', submit:'提交ERP', 'erp-result':'ERP建档结果',
