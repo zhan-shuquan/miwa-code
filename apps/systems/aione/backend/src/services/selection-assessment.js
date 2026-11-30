@@ -1,5 +1,6 @@
 import {validateMarketExtras} from './market-research-contract.js';
 import {validateSampleExtras} from './sample-testing-contract.js';
+import {applySampleAction} from './sample-lifecycle-actions.js';
 import {isDeepStrictEqual} from 'node:util';
 import {ASSESSMENT_RULES,assessmentValue,safeWebUrl} from '../../../js/services/selection-assessment.js';
 import {recordSelectionWork} from './selection-workflow.js';
@@ -37,6 +38,8 @@ export function mountSelectionAssessment(router,{run,tx,row,view,config,event,ac
     }
     if(!chosen)next.sample[key]=old.sample[key]||person(req)||actor(req);
    }
+   const employeeName=(await employees.eligible()).find(e=>e.id===person(req))?.display_name||'';
+   const sampleAction=applySampleAction(next.sample,old.sample,req.body.sampleAction,{id:person(req)||actor(req),name:employeeName});
    const cleanOld={market:old.market,sample:{...old.sample},rationale:old.rationale};delete cleanOld.sample.testedBy;delete cleanOld.sample.testedAt;
    if(isDeepStrictEqual(cleanOld,next))return view(r);
    const now=new Date().toISOString(),changedTest=!isDeepStrictEqual({...old.sample,testedBy:undefined,testedAt:undefined},{...next.sample,testedBy:undefined,testedAt:undefined});
@@ -47,11 +50,7 @@ export function mountSelectionAssessment(router,{run,tx,row,view,config,event,ac
    const work=async(action,occurrence,detail={})=>recordSelectionWork(c,updated,action,{personId:person(req),occurrence,detail});
    for(const competitor of next.market.competitors)if(!old.market.competitors.some(v=>v.id===competitor.id))await work('competitor-added',competitor.id,{competitorId:competitor.id});
    if(next.market.recommendation!=='待调研'&&old.market.recommendation==='待调研')await work('market-completed','first',{conclusion:next.market.recommendation});
-   if(next.sample.purchase==='已到货'&&old.sample.purchase!=='已到货')await work('sample-received','first');
-   if(next.sample.purchase!=='未采购'&&old.sample.purchase==='未采购')await work('sample-purchased','first');
-   if(next.sample.acceptanceDate&&!old.sample.acceptanceDate)await work('sample-inspected','first');
-   if(next.sample.recheckDate&&next.sample.recheckDate!==old.sample.recheckDate)await work('sample-rechecked',next.sample.recheckDate);
-   if(next.sample.required&&next.sample.result!=='待测试'&&old.sample.result==='待测试')await work('sample-completed','first',{result:next.sample.result});
+   if(sampleAction){const action={'purchase-confirmed':'sample-purchased','receipt-confirmed':'sample-received','inspection-confirmed':'sample-inspected','test-confirmed':'sample-completed','retest-confirmed':'sample-rechecked','return-requested':'sample-return-requested','return-shipped':'sample-return-shipped','refund-received':'sample-refund-received','disposition-completed':'sample-disposition-completed'}[sampleAction.type];await work(action,sampleAction.id,{sampleAction});}
    for(const key of rules.checks)if(['通过','异常'].includes(next.sample.checks[key])&&!['通过','异常'].includes(old.sample.checks[key]))await work('sample-tested',key,{check:key,status:next.sample.checks[key]});
    for(const check of next.sample.customChecks)if(['通过','异常'].includes(check.status)&&!old.sample.customChecks?.some(v=>v.id===check.id&&['通过','异常'].includes(v.status)))await work('sample-tested',check.id,{check:check.name,status:check.status});
    for(const key of rules.checks)if(next.sample.checks[key]==='异常'&&old.sample.checks[key]!=='异常')await work('sample-abnormal',key,{check:key});
