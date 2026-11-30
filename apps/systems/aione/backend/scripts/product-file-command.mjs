@@ -1,3 +1,4 @@
+import {appendProductReport,preserveReportManifest} from './product-report-file.mjs';
 import { readFile, mkdir, writeFile, link, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ export async function executeProductFiles(command, { erp, api }) {
   if (!stateRoot) throw Error('请配置独立于云盘的商品文件任务缓存目录');
   await mkdir(stateRoot,{recursive:true});
   if (!/^[a-f0-9-]{36}$/i.test(command.id)) throw Error('商品文件任务编号无效');
+  if(payload.reportOnly)return appendProductReport(command,{...config,stateRoot},{api,erp});
   if(payload.status==='submitted' && config.erpSkus?.length) {
     const folder=await productDirectory(config,payload.data.item_code,config.prefix);
     let original;
@@ -94,6 +96,7 @@ export async function executeProductFiles(command, { erp, api }) {
   }
   finally { await unlink(temporary).catch(e=>{if(e.code!=='ENOENT')throw e;}); }
   }
+  await preserveReportManifest(files,await productDirectory(config,payload.data.item_code,config.prefix),payload.selectionId);
   const result = await saveProductFiles({...config,stateRoot}, {
     selectionId:payload.selectionId, code:payload.data.item_code, prefix:config.prefix,
     status:payload.status,version:payload.version,reservationVerified:config.reservationVerified,files,

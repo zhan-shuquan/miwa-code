@@ -1,7 +1,7 @@
 // Shared workspace chrome: business identity, operations and views. No domain transitions.
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function businessWorkspaceHeader({title, identity, status, connection, actions, more, tabs}) {
-  return `<header class="sw-workspace-header"><div class="sw-workspace-identity"><div><h1>${escape(title)}</h1>${identity}</div><div data-workspace-status>${status}</div></div><div class="sw-workspace-operations"><span data-workspace-connection>${escape(connection)}</span><div class="sw-toolbar">${actions}<details class="sw-more"><summary>更多操作</summary><div data-stage-two-actions>${more}</div></details></div></div><nav class="sw-workspace-tabs" aria-label="选品工作区">${tabs}</nav></header>`;
+export function businessWorkspaceHeader({title, identity, status, connection, actions, more, tabs, contextualActions=''}) {
+  return `<header class="sw-workspace-header"><div class="sw-workspace-identity"><div><h1>${escape(title)}</h1>${identity}</div><div data-workspace-status>${status}</div></div><div class="sw-workspace-operations"><span data-workspace-connection>${escape(connection)}</span><div class="sw-toolbar">${actions}<details class="sw-more"><summary>更多操作</summary><div data-stage-two-actions>${more}</div></details></div></div><nav class="sw-workspace-tabs" aria-label="选品工作区">${tabs}</nav>${contextualActions}</header>`;
 }
 export function selectionHeaderStatus(record) {
   const job = record?.jobs?.[0];

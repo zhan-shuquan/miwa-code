@@ -43,6 +43,17 @@ jobs:
           node --check ../js/pages/selection-workspace.js
           node --check ../js/components/selection-profit-workspace.js
           node scripts/test-profit-scenario.mjs
+          node --check ../js/components/selection-assessment-workspace.js
+          node --check src/services/selection-assessment.js
+          node scripts/test-selection-assessment.mjs
+
+      - name: Verify market research report contracts and safe archive
+        run: |
+          node --check ../js/components/market-research-workspace.js
+          node --check src/services/selection-market-report.js
+          node --check src/services/report-pdf.js
+          node scripts/test-market-report.mjs
+          node scripts/test-market-report-archive.mjs
 
       - name: Verify CURRENT backend image startup dependency closure
         working-directory: .

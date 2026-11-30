@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {ASSESSMENT_RULES,assessmentValue,marketSummary,sampleSummary,channelSearch} from '../../js/services/selection-assessment.js';
+import {validateAssessment} from '../src/services/selection-assessment.js';
+const value=assessmentValue({data:{referenceLinks:['https://example.invalid/legacy'],referencePrices:[123]}});
+assert.equal(value.market.competitors[0].price,123);assert.equal(value.sample.required,false);assert.equal(value.sample.quantity,1);
+const stats=marketSummary({competitors:[{price:null},{price:''},{price:0},{price:100},{price:300}],recommendation:'待调研'});assert.equal(stats.average,200);assert.equal(stats.min,100);
+const s=structuredClone(value.sample);s.checks[ASSESSMENT_RULES.checks[0]]='通过';s.checks[ASSESSMENT_RULES.checks[1]]='异常';s.checks[ASSESSMENT_RULES.checks[2]]='不适用';assert.deepEqual(sampleSummary(s),{done:2,total:5,na:1,passed:1,abnormal:1,percent:40,attachments:0});
+assert.equal(channelSearch({search_url_template:'https://example.invalid/?q={query}'},'枕 & 茶'),'https://example.invalid/?q=%E6%9E%95%20%26%20%E8%8C%B6');
+assert.throws(()=>validateAssessment({...value,market:{...value.market,competitors:[{id:'x',url:'javascript:alert(1)'}]}},value,[],ASSESSMENT_RULES,[]));
+for(const date of ['2026-99-99','2026-02-30'])assert.throws(()=>validateAssessment({...value,sample:{...value.sample,arrivalDate:date}},value,[],ASSESSMENT_RULES,[]),e=>e.statusCode===400);
+const {bindFileIntake}=await import('../../js/components/file-intake.js');
+const handlers={},received=[];const zone={addEventListener:(name,fn)=>handlers[name]=fn};bindFileIntake({zone,onFiles:files=>received.push(files)});
+let prevented=0;const file={name:'reference.png'};handlers.drop({preventDefault:()=>prevented++,dataTransfer:{files:[file]}});handlers.paste({preventDefault:()=>prevented++,clipboardData:{items:[{kind:'file',getAsFile:()=>file}]}});assert.equal(prevented,2);assert.deepEqual(received,[[file],[file]]);
+console.log('PASS assessment defaults, legacy, valid price statistics, progress/NA, safe links');
+if(process.env.AIONE_ASSESSMENT_API_TEST==='1'){
+ const pg=(await import('pg')).default,sharp=(await import('sharp')).default;
+ const db=new pg.Client({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/aione_selection'});await db.connect();
+ const base='http://127.0.0.1:8765';
+ const login=async account=>{const r=await fetch(base+'/__preview/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({account})});assert(r.ok);return r.headers.get('set-cookie').split(';')[0];};
+ const owner=await login('employeeA'),other=await login('employeeB'),manager=await login('manager');
+ const api=async(path,method='GET',body,cookie=owner,status=200)=>{const r=await fetch(base+'/api/v1/selection-workspace'+path,{method,headers:{cookie,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});if(r.status!==status)throw Error(r.status+' '+await r.text());return r.headers.get('content-type')?.includes('application/json')?r.json():r.arrayBuffer();};
+ try{
+  const boot=await api('/bootstrap');assert(boot.assessmentRules);const channels=boot.researchChannels;
+  let record=await api('/records','POST',{requestKey:crypto.randomUUID(),data:{item_name:'调研样品隔离验收',shortNameManual:true,custom_单个采购价:5,custom_单个净重g:100,custom_套装数量:1,custom_国际物流方式:'空运大件（普货）',custom_中国包装方式:'原装',custom_日本包装物:'A4信封',custom_日本发货尺寸:'3cm厚',custom_实际售价:2980,referenceLinks:['https://example.invalid/old'],referencePrices:[100]}},owner,201);
+  const path='/records/'+encodeURIComponent(record.id);let v=assessmentValue(record);
+  v.market.platforms=channels.length?[channels[0].channel_code]:[];v.market.keyword='枕';v.market.competitors.push({id:crypto.randomUUID(),platform:channels[0]?.channel_code||'',url:'',price:null,reviews:null,assetId:''});
+  record=await api(path+'/assessments','PUT',{version:record.version,value:v});assert.equal(record.assessments.market.competitors.length,2);
+  const version=record.version;record=await api(path+'/assessments','PUT',{version,value:v});assert.equal(record.version,version);
+  await api(path+'/assessments','PUT',{version,value:v},other,404);await api(path+'/assessments','PUT',{version:version-1,value:v},owner,409);
+  await db.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(jsonb_set(selection_workspace,'{status}','\"submitted\"'),'{erpResult}',$2::jsonb) WHERE id=$1",[record.id,JSON.stringify({stage:'item_created',itemCode:'isolated-only',skuCount:2})]);
+  record=await api(path);const dataBefore=structuredClone(record.data);
+  const jobsBefore=(await db.query('SELECT count(*) FROM selection_erp_commands WHERE selection_id=$1',[record.id])).rows[0].count;
+  const image=await sharp({create:{width:30,height:30,channels:3,background:'#418566'}}).png().toBuffer();
+  const asset=await api(path+'/assets','POST',{kind:'market',filename:'原始参考图.png',base64:image.toString('base64')});
+  const duplicate=await api(path+'/assets','POST',{kind:'market',filename:'原始参考图.png',base64:image.toString('base64')});assert.equal(asset.id,duplicate.id);
+  const pdf=await api(path+'/assets','POST',{kind:'sample',filename:'内部测试报告.pdf',base64:Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF').toString('base64')});
+  await api(path+'/assets/'+asset.id,'GET',null,other,404);await api(path+'/assets/'+asset.id,'GET',null,manager);await api(path+'/assets/'+pdf.id,'GET');
+  await api(path+'/assets','POST',{kind:'product',filename:'禁止商品图.png',base64:image.toString('base64')},owner,409);
+  await api(path+'/assets','POST',{kind:'sample',filename:'伪报告.pdf',base64:Buffer.from('<script>bad</script>').toString('base64')},owner,400);
+  v.market.competitors[1].assetId=asset.id;v.market.competitors[1].price=300;v.market.recommendation='推荐选品';v.sample={...v.sample,required:true,quantity:2,purchase:'已到货',arrivalDate:'2026-11-30',weight:101,dimensions:'长20 × 宽10 × 高5',material:'棉',checks:s.checks,result:'待改进',testDate:'2026-11-30',notes:'内部测试，不是认证',testedBy:'forged'};
+  record=await api(path+'/assessments','PUT',{version:record.version,value:v});assert.equal(record.assessments.sample.testedBy,'86991');assert.equal(record.status,'submitted');assert.equal(record.erpResult.skuCount,2);assert.deepEqual(record.data,dataBefore);
+  const count=async()=>Number((await db.query('SELECT count(*) FROM work_evidence WHERE related_object_id=$1',[record.id])).rows[0].count);
+  const n=await count();const r2=await api(path+'/assessments','PUT',{version:record.version,value:v});assert.equal(r2.version,record.version);assert.equal(await count(),n);
+  v.sample.required=false;record=await api(path+'/assessments','PUT',{version:record.version,value:v});assert.equal(record.assessments.sample.weight,101);assert.equal(record.assessments.sample.checks[ASSESSMENT_RULES.checks[1]],'异常');
+  await api(path+'/assets','PUT',{kind:'market',ids:[]},owner,409);
+  await api(path+'/assets','PUT',{kind:'sample',expectedIds:[],ids:[]},owner,409);
+  await api(path+'/assets','PUT',{kind:'sample',expectedIds:[pdf.id],ids:[]});assert.equal((await api(path)).sampleAssets.length,0);assert.equal((await api(path)).marketAssets.length,1);
+  assert.equal((await db.query('SELECT count(*) FROM selection_erp_commands WHERE selection_id=$1',[record.id])).rows[0].count,jobsBefore);
+  await db.query('UPDATE product_opportunities SET archived_at=now() WHERE id=$1',[record.id]);await api(path+'/assessments','PUT',{version:record.version,value:v},owner,409);await api(path+'/assets','POST',{kind:'sample',filename:'x.pdf',base64:Buffer.from('%PDF-1.4').toString('base64')},owner,409);
+  await db.query('UPDATE product_opportunities SET archived_at=null WHERE id=$1',[record.id]);
+  console.log(JSON.stringify({passed:true,id:record.id,selectionNo:record.selectionNo,workEvidence:n,checks:['draft and submitted save','repeat no-op','stale version','owner/manager and other denied','image and PDF read','attachment retry dedup','original identity/SKU/cost data preserved','no ERP or file jobs','required toggle retains records','referenced attachment protected','archive protected']},null,2));
+ }finally{await db.end();}
+}
