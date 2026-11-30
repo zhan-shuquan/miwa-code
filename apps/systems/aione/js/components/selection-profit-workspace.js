@@ -15,7 +15,9 @@ export function arrangeProfitWorkspace(root) {
     const categories=[['到日本仓成本','breakdown:purchase_jpy','breakdown:cn_domestic','国际物流成本','中国包装成本','breakdown:duty'],['日本配送日本','日本包装成本','日本配送费'],['平台交易成本'],['销售运营成本']];
     for(const keys of categories){const column=document.createElement('div');column.className='sw-cost-column';
       for(const key of keys){const field=grid.querySelector(`[data-cost="${key}"]`)?.closest('.sw-cost-row');if(field)column.append(field);}
-      if(keys[0]==='平台交易成本'){const facts=root.querySelector('[data-platform-facts]')||document.createElement('small');facts.dataset.platformFacts='';facts.hidden=false;column.append(facts);const label=document.createElement('small');label.dataset.profitPlatform='';column.append(label);}
+      if(keys[0]==='平台交易成本'){
+        column.insertAdjacentHTML('beforeend','<div class="sw-cost-row"><span>销售平台</span><b data-profit-platform>—</b></div><div class="sw-cost-row"><span>平台费率</span><b data-profit-platform-rate>—</b></div>');
+      }
       if(keys[0]==='销售运营成本') column.insertAdjacentHTML('beforeend',['优惠券','积分','广告','其他运营费用'].map((label,i)=>row(label,'operation:'+i)).join(''));
       grid.append(column);
     }
@@ -32,6 +34,23 @@ export function arrangeProfitWorkspace(root) {
   }
   pricing?.querySelector('.sw-grid').insertAdjacentHTML('afterbegin',row('实际售价（JPY）','实际售价'));
   const context=root.querySelector('.sw-context-help');if(context&&pricing)pricing.append(context);
+  const facts=root.querySelector('[data-platform-facts]');if(facts&&context){facts.hidden=false;context.append(facts);}
+  // Reuse the same controls, moving only the coupon unit into its input suffix.
+  const mode=panel.querySelector('[data-coupon-mode]');
+  if(mode){
+    const field=mode.closest('.sw-field'),label=field.querySelector('label'),caption=label.querySelector('span');
+    const input=field.querySelector('input[data-field]'),box=document.createElement('div');box.className='sw-coupon-input';
+    mode.removeAttribute('style');caption.textContent='优惠券';input.setAttribute('aria-label','优惠券');
+    box.append(input,mode);label.append(box);
+  }
+  const strategy=panel.querySelector('textarea[data-field="operatingStrategy"]');
+  if(strategy){
+    const input=document.createElement('input');
+    for(const attr of strategy.attributes)if(!['rows','cols','style','data-auto-grow'].includes(attr.name))input.setAttribute(attr.name,attr.value);
+    input.type='text';input.value=strategy.value;input.title=strategy.value;
+    // The canonical data object retains historical multiline text until explicitly edited.
+    strategy.replaceWith(input);panel.querySelector('[data-expand-text="operatingStrategy"]')?.remove();
+  }
   const audit=root.querySelector('[data-reconciliation]');if(audit&&cost)cost.append(audit);
   const status=root.querySelector('[data-profit]');if(status)panel.prepend(status);
   // Any configured residual computed groups remain accessible in Main.
@@ -62,7 +81,7 @@ export function renderProfitScenario(root,{data,formal,trial,formalError='',canA
   aside.querySelector('[data-actual-price]').textContent=amount(data.custom_实际售价);
   aside.querySelector('[data-trial-adopt]').disabled=!canAdopt||!active||trial.value===Number(data.custom_实际售价);
   aside.querySelector('[data-trial-status]').textContent=invalid?'请输入大于0的有效售价；正式资料未改变。':error|| (active?(trial.pending?'试算中…':'临时试算，未修改正式售价。'):'试算不会自动保存。');
-  const metrics=[['到日本总成本','到日本仓成本'],['预计销售总成本','totalCost'],['未运营保本售价','未运营保本售价'],['运营后保本售价','运营后保本售价'],['目标利润率达标售价','目标毛利率达标售价']];
+  const metrics=[['预计销售总成本','totalCost'],['目标利润率达标售价','目标毛利率达标售价']];
   aside.querySelector('[data-scenario-summary]').innerHTML=metrics.map(([label,key])=>`<div class="sw-cost-row"><span>${label}</span><b>${amount(key==='totalCost'&&!(price>0)?null:value(key))}</b></div>`).join('');
   const profit=price>0?value('运营后毛利润'):null,rate=price>0?value('运营后毛利率'):null;
   aside.querySelector('[data-scenario-profit]').innerHTML=`<div><span>${active?'试算':'预计'}单件利润</span><b class="${profit<0?'sw-loss':''}">${amount(profit)}</b></div><div><span>${active?'试算':'预计'}利润率</span><b class="${rate<0?'sw-loss':''}">${rate===null?'—':rate.toFixed(2)+'%'}</b></div>`;
@@ -76,5 +95,6 @@ export function renderProfitScenario(root,{data,formal,trial,formalError='',canA
   }
   aside.querySelector('[data-judgement]').textContent=available?judgement(p,price):'数据不足：等待必要成本及售价';
   aside.querySelector('[data-judgement]').classList.toggle('sw-loss',profit!==null&&profit<0);
-  const platform=root.querySelector('[data-profit-platform]');if(platform)platform.textContent='销售平台：'+(data.salesPlatform||'待选择');
+  const platform=root.querySelector('[data-profit-platform]');
+  if(platform){const option=root.querySelector('[data-field="salesPlatform"] option:checked');platform.textContent=option?.textContent||data.salesPlatform||'待选择';}
 }

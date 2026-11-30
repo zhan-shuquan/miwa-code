@@ -77,3 +77,14 @@ Chrome隔离环境：localhost8765 + 测试库15432 + 只读规则宿主8758。
 云端分支构建：https://miwa-aione-test-gzsqt1255-info-64613987s-projects.vercel.app （仅构建审查；业务写入验收使用本机隔离入口）。
 无需回滚生产：生产未改动。候选回退通过回退本分支提交/回到 stable-20261130-product-info-v1；不恢复数据库、不删除资料、不改同步参数。
 不得使用 git reset/clean 覆盖其他未提交工作。后续合并后如需回退，使用本轮提交的 git revert 生成审核PR，再部署原前端稳定产物；此轮无后端/ERP升级及数据库迁移。
+
+## 2026-11-30 最终布局增量验收
+
+- 仅三份前端源文件变化：selection-profit-workspace.js、selection-profit-workspace.css、selection-workspace.js（平台费率显示绑定）。无引擎/ERP参数/权限/同步修改。
+- npm run check、node --check、test-profit-scenario.mjs（含API）、test-post-intake-operations.mjs及diff空白检查通过。8组计算案例与前一轮结果逐项完全一致。
+- 浏览器：5980、50%优惠和固定2990优惠均平台费299、利润2292；试算不写正式价，主动采用标记未保存，重新加载恢复已保存值。
+- 四运营框同一水平线且均36px；四价格与四利润指标均68px高、20px/600金额；正式价和运营后结果浅绿。策略单行36px；专用隔离样本qat261130012未编辑直接保存后，原多行策略逐字保留。
+- 计算依据可展开，固定导航不遮挡定价/利润目标区域。Chrome Ctrl+0恢复100%；390px窄屏document宽375，无横向溢出；已恢复默认桌面宽度。
+- 截图及日志：output/profit-layout-final-20261130。人工预览为qat261130002；未保存测试值已丢弃，原保存售价2980/版本4保留。
+- 回退检查点：preview-profit-aside-before-layout-20261130（fe4bb1b6adb0dbbc8aab15e660ae61621153fef6）。若拒绝本轮布局，在独立分支revert本次布局提交并重新运行检查；不重置数据库、不删除资料。正式稳定版本stable-20261130-product-info-v1不变。
+- 当前仍等待管理员人工验收；不合并main、不部署正式。既有两个认证文件未提交修改与本轮无关，保留并排除出提交。

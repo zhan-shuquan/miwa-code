@@ -714,6 +714,11 @@ export async function initSelectionWorkspace(host, forcedView) {
         const platformInput = content.querySelector('[data-field="salesPlatform"]');
         if (platformInput) platformInput.title = platformFacts.textContent;
       }
+      const platformRate=content.querySelector('[data-profit-platform-rate]');
+      if(platformRate){
+        const value=pricing?.calculationContext?.platformRate ?? boot.platformPolicies?.[data.salesPlatform]?.rate ?? boot.parameters.platformRate;
+        platformRate.textContent=value==null?'—':value+'%';
+      }
       const ready = pricing?.status === "estimated" && !calculationError,
         r = ready ? pricing.results : {};
       content.querySelectorAll("[data-cost]").forEach((el) => {
