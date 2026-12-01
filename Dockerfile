@@ -19,6 +19,7 @@ COPY apps/systems/aione/js/services/selection-material.js /app/apps/systems/aion
 COPY apps/systems/aione/js/services/selection-assessment.js /app/apps/systems/aione/js/services/selection-assessment.js
 COPY apps/systems/aione/js/services/sample-testing.js /app/apps/systems/aione/js/services/sample-testing.js
 COPY apps/systems/aione/js/services/sample-lifecycle.js /app/apps/systems/aione/js/services/sample-lifecycle.js
+COPY apps/systems/aione/js/services/sample-test-links.js /app/apps/systems/aione/js/services/sample-test-links.js
 # Shared parameter bootstrap module required by the backend's Cloud SQL service.
 COPY apps/systems/aione/js/config/shared-parameter-defaults.js /app/apps/systems/aione/js/config/shared-parameter-defaults.js
 COPY apps/systems/aione/js/services/market-research.js /app/apps/systems/aione/js/services/market-research.js
