@@ -4,7 +4,7 @@ import {validateAssessment} from '../src/services/selection-assessment.js';
 const value=assessmentValue({data:{referenceLinks:['https://example.invalid/legacy'],referencePrices:[123]}});
 assert.equal(value.market.competitors[0].price,123);assert.equal(value.sample.required,false);assert.equal(value.sample.quantity,1);
 const stats=marketSummary({competitors:[{price:null},{price:''},{price:0},{price:100},{price:300}],recommendation:'待调研'});assert.equal(stats.average,200);assert.equal(stats.min,100);
-const s=structuredClone(value.sample);s.checks[ASSESSMENT_RULES.checks[0]]='通过';s.checks[ASSESSMENT_RULES.checks[1]]='异常';s.checks[ASSESSMENT_RULES.checks[2]]='不适用';assert.deepEqual(sampleSummary(s),{done:2,total:5,na:1,passed:1,abnormal:1,percent:40,attachments:0});
+const s=structuredClone(value.sample);s.checks[ASSESSMENT_RULES.checks[0]]='通过';s.checks[ASSESSMENT_RULES.checks[1]]='异常';s.checks[ASSESSMENT_RULES.checks[2]]='不适用';assert.deepEqual(sampleSummary(s),{done:2,total:6,na:1,passed:1,abnormal:1,percent:33,attachments:0});
 assert.equal(channelSearch({search_url_template:'https://example.invalid/?q={query}'},'枕 & 茶'),'https://example.invalid/?q=%E6%9E%95%20%26%20%E8%8C%B6');
 assert.throws(()=>validateAssessment({...value,market:{...value.market,competitors:[{id:'x',url:'javascript:alert(1)'}]}},value,[],ASSESSMENT_RULES,[]));
 for(const date of ['2026-99-99','2026-02-30'])assert.throws(()=>validateAssessment({...value,sample:{...value.sample,arrivalDate:date}},value,[],ASSESSMENT_RULES,[]),e=>e.statusCode===400);

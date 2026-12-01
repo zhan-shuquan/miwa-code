@@ -1,4 +1,9 @@
-import {mountMarketReport} from '../services/selection-market-report.js';
+import {ASSESSMENT_RULES} from '../../../js/services/selection-assessment.js';
+import {validateSampleExtras} from '../services/sample-testing-contract.js';
+import {mountMarketReport,mountSelectionReport} from '../services/selection-market-report.js';
+import {sampleLogisticsConfig,sampleLogisticsComparison} from '../services/sample-logistics.js';
+import {sampleReportHtml} from '../services/sample-report-template.js';
+import {sampleLinkedAssetIds} from '../services/sample-testing-contract.js';
 import { mountSelectionAssessment, assessmentRules, researchChannels } from "../services/selection-assessment.js";
 import { auxiliaryIds, sampleIds, assetKind } from "../services/selection-asset-kind.js";
 import { OPERATING_FIELDS, operatingValues } from '../../../js/services/selection-operating-fields.js';
@@ -328,8 +333,10 @@ export function createSelectionWorkspaceRouter(
     res.json({employees:directory?.employees || [],version:directory?.version || null,
       cached:!directory || Date.now()-Date.parse(directory.receivedAt)>180000});
   }));
-  mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person});
+  mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person,employees,canAssign:req=>admin(req.aioneIdentity)||req.selectionManager});
   mountMarketReport(router,{run,tx,row,view,pool,config,calculate,event,actor});
+  mountSelectionReport(router,{run,tx,row,view,pool,config,calculate,event,actor},{kind:'sample',label:'样品测试报告',render:sampleReportHtml,prepare:sampleLogisticsComparison});
+  router.post('/records/:id/sample-logistics',run(async(req,res)=>{const r=await row(req,req.params.id);if(r.record_version!==Number(req.body.version))fail('资料已更新，请重新打开',409);const snapshot=await config('erp'),record=view(r);if(req.body.sample){const prior=record.assessments?.sample||{};const draft=validateSampleExtras(req.body.sample,{rules:snapshot.selectionAssessmentRules||ASSESSMENT_RULES,previous:prior,market:record.assessments?.market||{},assetIds:sampleIds(r),data:record.data,methods:snapshot.settings.logistics.filter(m=>m.enabled),packaging:snapshot.settings.fees.filter(f=>f.enabled&&f.category==='中国包装').map(f=>f.fee_key)});record.assessments={...record.assessments,sample:{...prior,...draft}};}res.json(await sampleLogisticsComparison(record,snapshot,calculate));}));
   router.get(
     "/bootstrap",
     run(async (req, res) => {
@@ -413,6 +420,7 @@ export function createSelectionWorkspaceRouter(
         itemAttributes: s.itemAttributes || [],
         platformPolicies: s.platformPolicies || {},
         assessmentRules: assessmentRules(s),
+        sampleLogistics: sampleLogisticsConfig(s),
         researchChannels: researchChannels(s),
         uploadPolicy,
         fields,
@@ -1508,6 +1516,7 @@ export function createSelectionWorkspaceRouter(
         .send(a.bytes);
     }),
   );
+  router.get('/records/:id/sample-image-index',run(async(req,res)=>{const r=await row(req,req.params.id),ws=r.selection_workspace;const assets=(await pool.query('SELECT id,filename,content_type,created_at FROM selection_workspace_assets WHERE selection_id=$1',[r.id])).rows;const index=Object.values(ws.sampleImageIndex||{});for(const id of sampleIds(r))if(!index.some(v=>v.assetId===id))index.push({id,assetId:id,active:true,versions:[{assetId:id}]});res.json({selectionId:r.id,formalCode:ws.data.item_code||null,images:index.map((v,i)=>({...v,skuId:ws.assessments?.sample?.skuId||null,standardName:(ws.data.item_code||view(r).selectionNo)+'_'+(ws.assessments?.sample?.assetNotes?.[v.assetId]?.type||'待分类')+'_'+String(i+1).padStart(2,'0'),measurements:{netWeight:ws.assessments?.sample?.weight??null,dimensions:ws.assessments?.sample?.dimensions||'',package:ws.assessments?.sample?.package||{}},originalFilename:assets.find(a=>a.id===v.assetId)?.filename,metadata:ws.assessments?.sample?.assetNotes?.[v.assetId]||{},versions:v.versions.map(h=>({...h,at:h.at||assets.find(a=>a.id===h.assetId)?.created_at,filename:assets.find(a=>a.id===h.assetId)?.filename}))}))});}));
   router.put(
     "/records/:id/assets",
     run(async (req, res) => {
@@ -1539,6 +1548,7 @@ export function createSelectionWorkspaceRouter(
         if ((r.selection_workspace.pool?.originalAssetIds || []).some(id => current.includes(id) && !ids.includes(id)))
           fail('原始选品参考图片需要保留；采购图片可另行上传',409);
         if (kind === 'market' && [...(r.selection_workspace.assessments?.market?.competitors || []),...(r.selection_workspace.assessments?.market?.painPoints || [])].some(c=>c.assetId && current.includes(c.assetId) && !ids.includes(c.assetId))) fail('请先解除竞品图片关联并保存后再删除附件',409);
+        if(kind==='sample'&&sampleLinkedAssetIds(r.selection_workspace.assessments?.sample).some(id=>current.includes(id)&&!ids.includes(id)))fail('请先解除样品测试附件关联并保存后再删除附件',409);
         if (kind === 'auxiliary') {
           const removed = current.filter(id => !ids.includes(id));
           if (removed.length) {
@@ -1547,7 +1557,15 @@ export function createSelectionWorkspaceRouter(
               fail('辅助图片正在保存到商品目录，请同步完成后再删除',409);
           }
         }
-        await c.query(
+        if (kind === 'sample') {
+          const ws=r.selection_workspace, removed=current.filter(id=>!ids.includes(id));
+          const index=structuredClone(ws.sampleImageIndex||{}), now=new Date().toISOString();
+          for(const id of current)if(!Object.values(index).some(v=>v.assetId===id))index[id]={id,assetId:id,versions:[{assetId:id}],indexedAt:now};
+          if(req.body.replace){const {from,to}=req.body.replace;if(!removed.includes(from)||!ids.includes(to)||from===to)fail('替换图片关联无效');const item=Object.values(index).find(v=>v.assetId===from);const duplicate=Object.values(index).find(v=>v.assetId===to);if(duplicate?.id!==item.id)delete index[duplicate.id];item.assetId=to;item.versions.push({assetId:to,at:now,actor:actor(req)});}
+          for(const item of Object.values(index)){item.active=ids.includes(item.assetId);item.order=ids.indexOf(item.assetId);}
+          await c.query("UPDATE product_opportunities SET selection_workspace=selection_workspace||$2::jsonb WHERE id=$1",[r.id,JSON.stringify({sampleImageIndex:index,sampleArchivedAssetIds:[...new Set([...(ws.sampleArchivedAssetIds||[]),...removed])]})]);
+        }
+        if (kind !== 'sample') await c.query(
           "DELETE FROM selection_workspace_assets WHERE selection_id=$1 AND id=ANY($2::uuid[]) AND NOT(id=ANY($3::uuid[]))",
           [r.id, current, ids],
         );
@@ -1557,6 +1575,7 @@ export function createSelectionWorkspaceRouter(
             [r.id, ids[i], i],
           );
         if (kind === 'sample') await c.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{sampleAssetIds}',$2::jsonb) WHERE id=$1",[r.id,JSON.stringify(ids)]);
+        if(kind==='sample'&&r.selection_workspace.assessments?.sample?.assetNotes)await c.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{assessments,sample,assetNotes}',$2::jsonb) WHERE id=$1",[r.id,JSON.stringify(Object.fromEntries(Object.entries(r.selection_workspace.assessments.sample.assetNotes).filter(([id])=>ids.includes(id))))]);
         if (req.body.kind === "market")
           await c.query(
             "UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{researchAssetIds}',$2::jsonb) WHERE id=$1",

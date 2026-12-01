@@ -54,6 +54,14 @@ jobs:
           node --check src/services/report-pdf.js
           node scripts/test-market-report.mjs
           node scripts/test-market-report-archive.mjs
+          node --check ../js/components/sample-testing-workspace.js
+          node --check src/services/sample-testing-contract.js
+          node scripts/test-sample-report.mjs
+          node scripts/test-sample-lifecycle.mjs
+          node scripts/test-sample-final-increment.mjs
+          node --check ../js/components/sample-checklist.js
+          node --check ../js/components/sample-testing-v3.js
+          node --check ../js/components/sample-photo-tools.js
 
       - name: Verify CURRENT backend image startup dependency closure
         working-directory: .

@@ -13,4 +13,6 @@ assert.equal(JSON.parse(refreshed[0].bytes).assets.filter(a=>a.role==='report').
 assert.equal(refreshed[0].sha256,digest(refreshed[0].bytes));
 await assert.rejects(preserveReportManifest(refreshed,folder,'other-selection'));
 await writeFile(join(folder,filename),'manually changed');const conflict=await appendProductReport(command,config,dependencies);assert.equal(conflict.status,'failed');assert.equal(conflict.result.state,'conflict');assert.equal((await readFile(join(folder,filename))).toString(),'manually changed');
+const sampleCommand=structuredClone(command);sampleCommand.id=randomUUID();sampleCommand.payload.reportKind='sample';sampleCommand.payload.assets[0].id=randomUUID();sampleCommand.payload.assets[0].filename=code+'_样品测试报告_v1.pdf';
+assert.equal((await appendProductReport(sampleCommand,config,dependencies)).status,'succeeded');assert.equal((await appendProductReport(sampleCommand,config,dependencies)).status,'succeeded');assert.deepEqual(await readFile(join(folder,'SKU.xlsx')),original);assert.equal(JSON.parse(await readFile(join(folder,'aione-manifest.json'))).assets.filter(a=>a.role==='report').length,2);
 console.log('PASS report archive uses mapped directory, preserves workbook, reuses version, detects local conflict; no real ERP/cloud calls');
