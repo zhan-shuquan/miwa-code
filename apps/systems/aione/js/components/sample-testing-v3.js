@@ -1,3 +1,4 @@
+import {createAssessmentModules,assessmentGoalOptions} from './assessment-modules.js';
 import {FIXED_SAMPLE_GOAL} from '../services/sample-test-links.js';
 import {SAMPLE_DISPOSITIONS,sampleLifecycle,sampleTokyoDate} from '../services/sample-lifecycle.js';
 import {sampleSummary} from '../services/selection-assessment.js';
@@ -10,7 +11,6 @@ export function applySampleV3({panel,s,m,boot,on,dirty,guard,save,assets,getData
  const key='aione.sample.modules.v3.'+boot.identity.id;
  let comparison=null,compareTimer,compareSerial=0;
  const recalculate=()=>{clearTimeout(compareTimer);compareTimer=setTimeout(async()=>{const record=getRecord();if(!record?.id)return;const serial=++compareSerial;try{const result=await api('/records/'+encodeURIComponent(record.id)+'/sample-logistics','POST',{version:record.version,sample:s});if(serial!==compareSerial)return;comparison=result.comparison;refreshSummary();}catch{if(serial===compareSerial){comparison=null;refreshSummary();}}},450);};
- let stored={};try{stored=JSON.parse(localStorage.getItem(key)||'{}');}catch{}
  const input=(label,path,type='text')=>`<label>${esc(label)}<input data-assess="sample.${path}" type="${type}" ${type==='number'?'min="0" step="any"':''} value="${esc(path.split('.').reduce((v,k)=>v?.[k],s))}"></label>`;
  const action=(type,label)=>`<button type="button" data-sample-action="${type}">${label}</button>`;
  const row=html=>`<div class="sw-assessment-grid">${html}</div>`;
@@ -19,7 +19,7 @@ export function applySampleV3({panel,s,m,boot,on,dirty,guard,save,assets,getData
  const cards=[...panel.querySelectorAll('.sw-card')],purchase=cards[0],inspection=cards[1],photos=cards[2],tests=cards[3],pains=cards[4],legacyCost=cards[5],conclusion=cards[6];
  const field=path=>panel.querySelector(`[data-assess="sample.${path}"]`)?.closest('label');
  const hide=path=>{const el=field(path);if(el)el.hidden=true;};
- const goal=document.createElement('section');goal.className='sw-card';goal.innerHTML=`<h3>测样目标</h3><div class="sample-goal-line"><div class="sw-assessment-platforms"><label><input type="radio" name="sample-required" value="false" ${!s.required?'checked':''}>无需测样</label><label><input type="radio" name="sample-required" value="true" ${s.required?'checked':''}>需要测样</label></div><small>${FIXED_SAMPLE_GOAL}</small></div>`;
+ const goal=document.createElement('section');goal.className='sw-card';goal.innerHTML=`<h3>测样目标</h3><div class="sample-goal-line">${assessmentGoalOptions({name:'sample-required',required:s.required,skip:'无需测样',needed:'需要测样'})}<small>${FIXED_SAMPLE_GOAL}</small></div>`;
  panel.prepend(goal);
  purchase.querySelector('[data-required]').closest('label').hidden=true;
  for(const path of ['purchase','buyer','expectedDate','purchaseNotes'])hide(path);
@@ -56,10 +56,8 @@ export function applySampleV3({panel,s,m,boot,on,dirty,guard,save,assets,getData
  const bindAside=box=>{const host=box.querySelector('[data-conclusion-host]');if(host){conclusionEditor.hidden=false;host.append(conclusionEditor);for(const el of conclusionEditor.querySelectorAll('[data-assess]'))el.disabled=!!getRecord()?.archived;if(editorFocus){editorFocus.focus();editorFocus=null;}}};
  const disposal=document.createElement('section');disposal.className='sw-card';disposal.innerHTML=`<h3>样品处理</h3><div class="sw-assessment-platforms">${SAMPLE_DISPOSITIONS.map(t=>`<label><input type="radio" name="sample-disposition" value="${t}" ${s.disposition.type===t?'checked':''}>${t}</label>`).join('')}</div><div data-disposition="保留样品">${row(input('存放位置','disposition.location')+input('保留用途','disposition.use'))}</div><div data-disposition="整改复测">${row(input('计划复测日期','disposition.plannedDate','date')+input('复测事项','disposition.retestItems'))}${action('retest-confirmed','确认复测完成')}</div><div data-disposition="退样退款">${row(input('退样日期','disposition.returnDate','date')+input('物流单号','disposition.tracking')+input('退样运费（CNY）','disposition.returnShipping','number')+input('退款到账日期','disposition.refundDate','date')+input('实际退款（CNY）','disposition.refundAmount','number'))}<div class="sample-actions">${action('return-requested','开始退样')}${action('return-shipped','确认退样已寄出')}${action('refund-received','确认退款已到账')}</div></div><div data-disposition="其他处理">${input('处理说明','disposition.notes')}</div><div data-disposition-finish>${action('disposition-completed','确认处理完成')}</div>`;
  const modules=[goal,purchase,inspection,photos,tests,conclusion,disposal];
- const details=modules.map((section,i)=>{const el=document.createElement('details');el.className='sample-module';el.dataset.sampleModule=String(i);el.open=stored[i]!==false;const title=section.querySelector('h3');el.innerHTML=`<summary><span class="sample-module-icon" aria-hidden="true">${['◎','▣','✓','▧','☷','☑','↻'][i]}</span><strong>${esc(title.textContent)}</strong><small data-module-summary></small></summary>`;title.remove();el.append(section);panel.append(el);on(el,'toggle',()=>{stored[i]=el.open;try{localStorage.setItem(key,JSON.stringify(stored));}catch{}});return el;});
+ const {details}=createAssessmentModules({panel,key,on,attribute:'sampleModule',modules:modules.map((section,i)=>({section,id:i,icon:['◎','▣','✓','▧','☷','☑','↻'][i]}))});
  panel.querySelector('[data-sample-details]').hidden=true;
- const toolbar=document.createElement('div');toolbar.className='sample-actions';toolbar.innerHTML='<button type="button" data-expand>全部展开</button><button type="button" data-collapse>全部折叠</button>';panel.prepend(toolbar);
- on(toolbar.querySelector('[data-expand]'),'click',()=>details.forEach(d=>d.open=true));on(toolbar.querySelector('[data-collapse]'),'click',()=>details.forEach(d=>d.open=false));
  function refresh(){const state=sampleLifecycle(s),stats=sampleSummary(s,assets(),boot.assessmentRules),ref=sampleReference(getData(),s),abnormal=sampleChecks(s,boot.assessmentRules).filter(c=>c.status==='异常');
   details.slice(1).forEach(d=>d.hidden=!s.required);arrivalInput.hidden=!s.arrivalDate;arrive.hidden=!!s.arrivalDate;
   const summaries=[s.required?'需要测样':'无需测样',`${s.quantity}件 · 合计${money(state.purchaseCost)} CNY`,s.acceptanceDate||'待记录',`${assets().length}份资料`,`${stats.done}/${stats.total} · 异常${stats.abnormal}`,state.testComplete?'测试已确认完成':s.result,state.dispositionStatus];details.forEach((d,i)=>d.querySelector('[data-module-summary]').textContent=summaries[i]);

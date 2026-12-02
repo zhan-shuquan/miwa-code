@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+import {mkdir,writeFile} from 'node:fs/promises';
+const base=process.env.AIONE_MARKET_GOAL_PREVIEW_URL||'http://127.0.0.1:8772';
+assert.equal(new URL(base).hostname,'127.0.0.1');assert.equal(new URL(base).protocol,'http:');
+await mkdir('.local',{recursive:true});
+const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-gpu']});
+const page=await browser.newPage();await page.setViewport({width:1440,height:1000});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+try{
+ await page.goto(base+'/preview');await page.evaluate(async()=>{await fetch('/__preview/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({account:'employeeA'})});});
+ const id=await page.evaluate(async()=>{
+  const api=async(path,method,body)=>{const r=await fetch('/api/v1/selection-workspace'+path,{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(await r.text());return r.json();};
+  const r=await api('/records','POST',{requestKey:crypto.randomUUID(),data:{item_name:'【隔离测试】市场调研浏览器验收',sourceUrl:'https://example.invalid/market-ui/'+crypto.randomUUID()}});
+  const {assessmentValue}=await import('/js/services/selection-assessment.js');const value=assessmentValue(r);
+  value.market.keyword='保留的调研关键词';value.market.required=false;value.market.competitors=[{id:'ui-competitor',name:'演示竞品',url:'https://example.invalid/item',price:1500}];
+  await api('/records/'+encodeURIComponent(r.id)+'/assessments','PUT',{version:r.version,value});return r.id;
+ }),url=base+'/#/product-home?view=entry&id='+encodeURIComponent(id);
+ await page.goto(url);await page.waitForSelector('[data-market-module="goal"]');await page.click('[data-workspace-tab="market"]');await page.waitForSelector('[data-market-module="goal"]',{visible:true});
+ const modules=()=>page.$$eval('[data-market-module]',els=>els.map(e=>({id:e.dataset.marketModule,hidden:e.hidden,open:e.open,title:e.querySelector('strong').textContent})));
+ let state=await modules();assert.equal(state.filter(e=>!e.hidden).length,2);assert.equal(state[0].title,'调研目标');assert.equal(state.at(-1).title,'修改记录 / ERP处理状态');
+ assert.equal(await page.$eval('.sw-assessment-summary',e=>e.innerText),'市场调研\n调研目标\n无需调研');
+ await page.click('[data-market-panel] [data-expand]');assert.equal((await modules()).filter(e=>!e.hidden).length,2);assert.equal(await page.$eval('[data-save-state]',e=>e.textContent).then(v=>v.includes('未保存')),false);
+ await page.screenshot({path:'.local/market-skip.png',fullPage:true});
+ await page.click('[name="market-required"][value="true"]');state=await modules();assert(state.every(e=>!e.hidden));assert.equal(state.length,9);
+ assert.equal(await page.$eval('[data-assess="market.keyword"]',e=>e.value),'保留的调研关键词');
+ const positions=await page.evaluate(()=>{const s=document.querySelector('[data-market-module="goal"]');return [s.querySelector('summary'),s.querySelector('.assessment-goal-description'),s.querySelector('.sw-assessment-platforms')].map(e=>e.getBoundingClientRect().top);});assert(positions[0]<positions[1]&&positions[1]<positions[2]);
+ await page.click('[data-market-panel] [data-collapse]');assert((await modules()).every(e=>!e.open));
+ await page.click('[data-market-module="business-0"] > summary');assert.equal((await modules()).filter(e=>e.open).length,1);
+ await page.click('[data-market-panel] [data-expand]');assert((await modules()).every(e=>e.open));
+ await page.screenshot({path:'.local/market-expanded.png',fullPage:true});
+ const saved=page.waitForResponse(r=>r.url().endsWith('/assessments')&&r.request().method()==='PUT');await page.click('[data-save]');assert.equal((await saved).status(),200);
+ await page.reload();await page.waitForSelector('[data-market-module="goal"]');await page.click('[data-workspace-tab="market"]');await page.waitForSelector('[name="market-required"][value="true"]:checked');
+ await page.click('[data-workspace-tab="sample"]');await page.waitForSelector('[data-sample-module="0"]',{visible:true});assert.equal(await page.$eval('.sw-workspace-history',e=>e.hidden),false);assert.equal(await page.$$eval('[data-history]',e=>e.length),1);
+ await page.click('[data-sample-panel] [data-expand]');await page.click('[name="sample-required"][value="true"]');assert.equal(await page.$$eval('[data-sample-module]',els=>els.filter(e=>!e.hidden).length),7);await page.click('[data-sample-panel] [data-collapse]');assert(await page.$$eval('[data-sample-module]',els=>els.every(e=>!e.open)));await page.click('[data-sample-panel] [data-expand]');await page.screenshot({path:'.local/sample-regression.png',fullPage:true});
+ await page.click('[name="sample-required"][value="false"]');await page.click('[data-workspace-tab="market"]');assert.equal(await page.$$eval('[data-history]',e=>e.length),1);
+ await page.setViewport({width:390,height:844});await page.screenshot({path:'.local/market-mobile.png',fullPage:true});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await page.click('[data-market-panel] [data-collapse]');await page.screenshot({path:'.local/market-mobile-collapsed.png',fullPage:true});
+ assert.deepEqual(errors,[]);console.log('PASS browser: goal ordering, optional/required, all/individual collapse, data preserved, save/reload, history restored, sample shared modules, mobile no overflow');
+ await writeFile('.local/market-ui-result.json',JSON.stringify({url,passed:true,errors},null,2));
+}catch(error){console.error({errors,body:await page.$eval('body',e=>e.innerText).catch(()=>'' )});await page.screenshot({path:'.local/market-ui-error.png',fullPage:true});throw error;}finally{await browser.close();}

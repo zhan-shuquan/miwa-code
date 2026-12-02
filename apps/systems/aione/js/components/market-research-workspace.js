@@ -1,10 +1,11 @@
+import {createAssessmentModules,assessmentGoalOptions} from './assessment-modules.js';
 import {bindSelectionReport} from './selection-report-actions.js';
 import {MARKET_RULES,businessDate,cycleChart,priceChart,monthText,escapeHtml as esc} from '../services/market-research.js';
 import {marketSummary,safeWebUrl} from '../services/selection-assessment.js';
 import {costValue} from '../services/selection-profit-scenario.js';
 import {bindFileIntake} from './file-intake.js';
 
-export function enhanceMarket({panel,m,value,channels,on,dirty,guard,assets,upload,preview,imageUrl,getRecord,save,api,report,getData,getPricing}){
+export function enhanceMarket({panel,m,value,channels,on,dirty,guard,assets,upload,preview,imageUrl,getRecord,save,api,report,getData,getPricing,boot}){
  const options=(values,v)=>values.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
  const field=(label,key,v,type='text')=>`<label>${label}<input data-assess="market.${key}" type="${type}" value="${esc(v)}"></label>`;
  const select=(label,key,values,v)=>`<label>${label}<select data-assess="market.${key}">${options(values,v)}</select></label>`;
@@ -18,6 +19,22 @@ export function enhanceMarket({panel,m,value,channels,on,dirty,guard,assets,uplo
  const conclusion=section('选品结论','');const recommendation=cards[3].querySelector('[data-assess="market.recommendation"]').closest('label');const rationale=cards[3].querySelector('[data-assess="rationale"]').closest('label');conclusion.append(recommendation,rationale);conclusion.insertAdjacentHTML('beforeend',area('后续工作建议','nextSteps',m.nextSteps));
  cards[3].insertAdjacentHTML('beforeend','<div class="mr-pains" data-pain-list></div><button type="button" data-add-pain>添加消费者痛点</button>');
  const risks=section('风险分析',`<div class="sw-assessment-grid sw-assessment-two">${MARKET_RULES.risks.map(k=>select(k,'risks.'+k,MARKET_RULES.riskLevels,m.risks[k])).join('')}</div>${area('风险说明及解决方案','riskNotes',m.riskNotes)}`);panel.append(risks,conclusion);
+ const goal=section('调研目标','<div class="assessment-goal-description"><small>了解市场需求、竞争情况及商品经营价值，为选品和上架提供决策依据。</small></div>'+assessmentGoalOptions({name:'market-required',required:m.required,skip:'无需调研',needed:'需要调研'}));
+ const history=panel.closest('.sw-entry')?.querySelector('.sw-workspace-history'),historyContent=history?.querySelector('[data-history]');
+ const historySection=section('修改记录 / ERP处理状态','');
+ const business=[...panel.querySelectorAll(':scope > .sw-card')];
+ const {details}=createAssessmentModules({panel,on,key:'aione.market.modules.v1.'+boot.identity.id,attribute:'marketModule',modules:[{section:goal,id:'goal',icon:'◎'},...business.map((section,i)=>({section,id:'business-'+i,icon:['▣','☷','▧','↻','☑','△','✓'][i]})),{section:historySection,id:'history',icon:'↻'}]});
+ function refresh(){
+  details.slice(1,-1).forEach(el=>el.hidden=!m.required);
+  details[0].querySelector('[data-module-summary]').textContent=m.required?'需要调研':'无需调研';
+  const header=panel.closest('.sw-entry')?.querySelector('[data-report-header]');if(header&&!panel.hidden)header.hidden=!m.required;
+ }
+ function show(active){
+  if(history&&historyContent){history.hidden=active;(active?historySection:history).append(historyContent);}
+  if(active)refresh();
+ }
+ on(goal,'change',e=>{if(e.target.name!=='market-required')return;m.required=e.target.value==='true';refresh();dirty();});
+ refresh();
  on(cycle,'change',e=>{if(!e.target.dataset.month)return;const group=e.target.closest('[data-month-group]');m.cycle[group.dataset.monthGroup]=[...group.querySelectorAll(':checked')].map(e=>Number(e.dataset.month));cycle.querySelector('[data-cycle-chart]').innerHTML=cycleChart(m.cycle);dirty();});
  on(cycle.querySelector('[data-all-months]'),'click',()=>{m.salesType='全年销售';m.cycle.sales=Array.from({length:12},(_,i)=>i+1);cycle.querySelector('[data-assess="market.salesType"]').value=m.salesType;cycle.querySelectorAll('[data-month-group="sales"] input').forEach(e=>e.checked=true);cycle.querySelector('[data-cycle-chart]').innerHTML=cycleChart(m.cycle);dirty();});
  const assetOptions=id=>'<option value="">参考图片（可选）</option>'+assets().filter(a=>a.content_type.startsWith('image/')).map(a=>`<option value="${a.id}" ${id===a.id?'selected':''}>${esc(a.filename)}</option>`).join('');
@@ -28,7 +45,7 @@ export function enhanceMarket({panel,m,value,channels,on,dirty,guard,assets,uplo
  }
  function notes(card,a){const n=m.assetNotes[a.id]||={title:'',description:'',url:''};card.insertAdjacentHTML('beforeend',`<details><summary>图文说明</summary><label>图片标题<input data-note="title" value="${esc(n.title)}"></label><label>图片说明<textarea rows="2" data-note="description">${esc(n.description)}</textarea></label><label>来源链接<input data-note="url" value="${esc(n.url)}"></label></details>`);on(card,'input',e=>{if(e.target.dataset.note){n[e.target.dataset.note]=e.target.value;dirty();}});}
  const money=v=>v==null?'待补充':'¥'+Number(v).toLocaleString('ja-JP',{maximumFractionDigits:2}),line=(k,v)=>`<div class="sw-cost-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
- function summary(){const stats=marketSummary(m,assets()),d=getData(),p=getPricing(),price=Number(d.custom_实际售价)>0?Number(d.custom_实际售价):null;return `<h3>市场调研摘要</h3>${line('竞品数量',stats.count)}${line('市场价格区间',stats.min==null?'待补充':money(stats.min)+'–'+money(stats.max))}${line('竞品平均售价',money(stats.average))}${line('参考资料数量',stats.attachments)}${line('主要销售周期',monthText(m.cycle.sales))}${line('销售旺季',monthText(m.cycle.peak))}<h3>价格竞争力</h3>${line('实际售价',money(price))}${line('预计销售总成本',money(costValue(p,'totalCost')))}${[['未运营预计利润','未运营毛利润'],['未运营预计利润率','未运营毛利率'],['运营后预计利润','运营后毛利润'],['运营后预计利润率','运营后毛利率']].map(([label,key])=>line(label,price==null||costValue(p,key)==null?'待补充':key.endsWith('率')?costValue(p,key).toFixed(2)+'%':money(costValue(p,key)))).join('')}${priceChart(m.competitors,price)}<h3>经营判断</h3>${line('商品定位',m.positioning||'待判断')}${line('市场需求',m.demand)}${line('竞争程度',m.competition)}${line('高风险项目',Object.values(m.risks).filter(v=>v==='高风险').length)}${line('推荐结论',m.recommendation)}<h3>市场调研报告</h3><p class="mr-hint">${!m.competitors.length?'尚无竞品资料。':''}${Object.values(m.risks).filter(v=>v==='待核实').length}项风险待核实</p><button type="button" data-report-preview>生成并预览报告</button><button type="button" data-report-pdf>导出PDF</button><h3>AI市场分析</h3><button disabled>待启用</button>`;}
+ function summary(){if(!m.required)return '<h3>市场调研</h3>'+line('调研目标','无需调研');const stats=marketSummary(m,assets()),d=getData(),p=getPricing(),price=Number(d.custom_实际售价)>0?Number(d.custom_实际售价):null;return `<h3>市场调研摘要</h3>${line('调研目标','需要调研')}${line('调研状态',m.recommendation)}${line('竞品数量',stats.count)}${line('市场价格区间',stats.min==null?'待补充':money(stats.min)+'–'+money(stats.max))}${line('竞品平均售价',money(stats.average))}${line('参考资料数量',stats.attachments)}${line('主要销售周期',monthText(m.cycle.sales))}${line('销售旺季',monthText(m.cycle.peak))}<h3>价格竞争力</h3>${line('实际售价',money(price))}${line('预计销售总成本',money(costValue(p,'totalCost')))}${[['未运营预计利润','未运营毛利润'],['未运营预计利润率','未运营毛利率'],['运营后预计利润','运营后毛利润'],['运营后预计利润率','运营后毛利率']].map(([label,key])=>line(label,price==null||costValue(p,key)==null?'待补充':key.endsWith('率')?costValue(p,key).toFixed(2)+'%':money(costValue(p,key)))).join('')}${priceChart(m.competitors,price)}<h3>经营判断</h3>${line('商品定位',m.positioning||'待判断')}${line('市场需求',m.demand)}${line('竞争程度',m.competition)}${line('高风险项目',Object.values(m.risks).filter(v=>v==='高风险').length)}${line('推荐结论',m.recommendation)}<h3>市场调研报告</h3><p class="mr-hint">${!m.competitors.length?'尚无竞品资料。':''}${Object.values(m.risks).filter(v=>v==='待核实').length}项风险待核实</p><button type="button" data-report-preview>生成并预览报告</button><button type="button" data-report-pdf>导出PDF</button><h3>AI市场分析</h3><button disabled>待启用</button>`;}
  function bindReport(box){bindSelectionReport(box,{on,guard,save,api,getRecord,imageUrl,report});}
- return {renderCompetitors,notes,summary,bindReport,pains,newCompetitor:()=>({id:crypto.randomUUID(),name:'',url:'',price:null,rating:null,reviews:null,sales:null,platform:'',assetId:'',sellingPoints:'',dataSource:'',researchDate:businessDate(),comparison:''})};
+ return {renderCompetitors,notes,summary,bindReport,pains,refresh,show,newCompetitor:()=>({id:crypto.randomUUID(),name:'',url:'',price:null,rating:null,reviews:null,sales:null,platform:'',assetId:'',sellingPoints:'',dataSource:'',researchDate:businessDate(),comparison:''})};
 }

@@ -17,7 +17,7 @@
 .sw-assessment[data-sample-panel] .sw-assessment-url label{flex:1}
 .sample-module{border:1px solid var(--sw-border);border-radius:6px;margin-bottom:var(--sw-space);background:var(--sw-surface,#fff)}
 .sample-module>summary{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;list-style:none}.sample-module>summary::after{content:'⌄'}.sample-module[open]>summary::after{content:'⌃'}.sample-module>summary strong{font-weight:600}.sample-module>summary small{margin-left:auto;color:var(--text-secondary);text-align:right}.sample-module-icon{color:var(--sw-green);width:18px;text-align:center}
-.sw-assessment .sample-module>.sw-card{border:0;margin:0;box-shadow:none;padding-top:2px}.sample-actions{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.sample-purchase-row{grid-template-columns:1.3fr 1.3fr .6fr 1fr 1fr}.sample-measure-row{grid-template-columns:1.8fr repeat(5,minmax(0,1fr))}.sample-original{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px;background:var(--sw-surface-muted);margin-bottom:8px}.sample-original .sw-cost-row{display:flex;flex-direction:column;font-size:12px}.sw-entry [data-sample-panel] input[type=radio]{height:16px;width:16px;accent-color:var(--sw-green)}
+.sw-assessment .sample-module>.sw-card{border:0;margin:0;box-shadow:none;padding-top:2px}.sample-actions{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.sample-purchase-row{grid-template-columns:1.3fr 1.3fr .6fr 1fr 1fr}.sample-measure-row{grid-template-columns:1.8fr repeat(5,minmax(0,1fr))}.sample-original{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px;background:var(--sw-surface-muted);margin-bottom:8px}.sample-original .sw-cost-row{display:flex;flex-direction:column;font-size:12px}.sw-entry .sw-assessment input[type=radio]{height:16px;width:16px;accent-color:var(--sw-green)}
 @media(max-width:1000px){.sample-measure-row{grid-template-columns:repeat(3,minmax(0,1fr))}.sample-original{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.sample-purchase-row,.sample-measure-row{grid-template-columns:repeat(2,minmax(0,1fr))}.sample-test-grid [data-sample-checks]{grid-template-columns:1fr}.sample-module>summary{flex-wrap:wrap}.sample-module>summary small{max-width:50%;overflow-wrap:anywhere}}
 
@@ -46,3 +46,6 @@
 @container sample-checks (max-width:300px){.sample-check-list{grid-template-columns:1fr}}
 @media(max-width:700px){.sample-extra-main{grid-template-columns:repeat(2,minmax(0,1fr))}.sample-extra-secondary{grid-template-columns:1fr}.sample-goal-line{gap:4px}}
 .sample-check-add>button{white-space:nowrap;flex:none}.sample-check-add>input{min-width:0;flex:1}
+
+/* Shared goal helper: description precedes choices without extra page spacing. */
+.assessment-goal-description{color:var(--text-secondary)}

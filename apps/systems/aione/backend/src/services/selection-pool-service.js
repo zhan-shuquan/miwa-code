@@ -147,6 +147,7 @@ export async function createOpportunity(c, { actor, candidate, snapshot }) {
     skus: [],
   };
   const workspace = {
+    assessments:{schemaVersion:1,market:{required:false}},
     status: "draft",
     data: snapshot ? applyDefaults(data, snapshot) : data,
     pricing: { status: "incomplete", results: {}, verified: false },

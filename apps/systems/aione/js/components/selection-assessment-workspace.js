@@ -8,7 +8,7 @@ import {bindFileIntake,fileBase64} from './file-intake.js';
 
 export function createAssessmentWorkspace({root,boot,getRecord,getData,getPricing,ensureDraft,api,imageUrl,onSaved,signal,report,icon,renderIcons}){
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const rules=boot.assessmentRules,channels=boot.researchChannels||[],value=assessmentValue(getRecord()||{data:getData()},rules);
+ const rules=boot.assessmentRules,channels=boot.researchChannels||[],value=assessmentValue(getRecord()||{data:getData(),assessments:{market:{required:false}}},rules);
  const m=value.market,s=value.sample,on=(e,type,fn)=>e?.addEventListener(type,fn,{signal});
  const guard=fn=>async(...args)=>{try{await fn(...args);}catch(e){report(e.message,true);}};
  const main=root.querySelector('.sw-split').firstElementChild,aside=root.querySelector('.sw-profit');
@@ -90,8 +90,8 @@ export function createAssessmentWorkspace({root,boot,getRecord,getData,getPricin
  async function save(sampleAction){
   const run=async()=>{await fileQueue;await ensureDraft();const sent=structuredClone(value),record=getRecord();const saved=await api('/records/'+encodeURIComponent(record.id)+'/assessments','PUT',{version:record.version,value:sent,...(sampleAction?.type?{sampleAction}:{})});if(JSON.stringify(value)===JSON.stringify(sent)&&saved.assessments?.sample){syncSample(s,saved.assessments.sample);sent.sample=structuredClone(s);}savedValue=JSON.stringify(sent);onSaved(saved,sent.rationale);sampleEnhancement.refresh();if(JSON.stringify(value)!==JSON.stringify(sent))dirty();report('调研及样品资料已保存，选品及ERP状态保持不变。');refreshSummary();return saved;};saveQueue=saveQueue.then(run,run);return saveQueue;
  }
- function show(tab){active=tab;if(reportHeader){reportHeader.hidden=!['market','sample'].includes(tab);reportHeader.querySelector('[data-report-pdf]').classList.toggle('sw-primary',tab==='sample');reportHeader.setAttribute('aria-label',tab==='sample'?'样品测试报告':'市场调研报告');}if(tab==='sample')sampleEnhancement.refresh();root.querySelector('.sw-split').classList.toggle('sw-assessment-active',['market','sample'].includes(tab));market.hidden=tab!=='market';sample.hidden=tab!=='sample';summary.hidden=!['market','sample'].includes(tab);root.querySelector('.sw-live-profit').hidden=!summary.hidden;const button=root.querySelector('[data-save]');button.textContent=!summary.hidden?'保存调研／样品资料':getRecord()?.status==='submitted'?'保存运营设置':'保存草稿';refreshSummary();}
- marketEnhancement=enhanceMarket({panel:market,m,value,channels,on,dirty,guard,assets:()=>marketAssets,upload:enqueueFiles,preview:previewAsset,imageUrl,getRecord,save,api,report,getData,getPricing});
+ function show(tab){active=tab;if(reportHeader){reportHeader.hidden=!['market','sample'].includes(tab);reportHeader.querySelector('[data-report-pdf]').classList.toggle('sw-primary',tab==='sample');reportHeader.setAttribute('aria-label',tab==='sample'?'样品测试报告':'市场调研报告');}if(tab==='sample')sampleEnhancement.refresh();root.querySelector('.sw-split').classList.toggle('sw-assessment-active',['market','sample'].includes(tab));market.hidden=tab!=='market';marketEnhancement.show(tab==='market');sample.hidden=tab!=='sample';summary.hidden=!['market','sample'].includes(tab);root.querySelector('.sw-live-profit').hidden=!summary.hidden;const button=root.querySelector('[data-save]');button.textContent=!summary.hidden?'保存调研／样品资料':getRecord()?.status==='submitted'?'保存运营设置':'保存草稿';refreshSummary();}
+ marketEnhancement=enhanceMarket({panel:market,m,value,channels,on,dirty,guard,assets:()=>marketAssets,upload:enqueueFiles,preview:previewAsset,imageUrl,getRecord,save,api,report,getData,getPricing,boot});
  const reportHeader=root.querySelector('[data-report-header]');
  if(reportHeader)bindSelectionReport(reportHeader,{on,guard,save,api,getRecord,imageUrl,report,kind:()=>active==='sample'?'sample':'market'});
  renderCompetitors();searchLinks();guard(renderAssets)();lock();
