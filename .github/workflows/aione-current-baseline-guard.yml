@@ -18,6 +18,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify deployment Python in the actual Cloud SDK image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/workspace:ro" -w /workspace \
+            --entrypoint bash gcr.io/google.com/cloudsdktool/cloud-sdk:slim -ceu '
+              source infra/gcp/cloudbuild/python-runtime.sh
+              printf "%s" "{\"ok\":true,\"database\":\"connected\"}" | "$AIONE_DEPLOY_PYTHON" -c '\''import json,sys; p=json.load(sys.stdin); assert p.get("ok") is True and p.get("database")=="connected"'\''
+              if printf "%s" "{\"ok\":false,\"database\":\"disconnected\"}" | "$AIONE_DEPLOY_PYTHON" -c '\''import json,sys; p=json.load(sys.stdin); assert p.get("ok") is True and p.get("database")=="connected"'\''; then
+                echo "Unhealthy response was incorrectly accepted" >&2
+                exit 1
+              fi
+            '
+
       - name: Verify required CURRENT baseline
         shell: bash
         run: |
