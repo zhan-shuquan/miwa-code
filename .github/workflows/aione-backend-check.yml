@@ -52,6 +52,10 @@ jobs:
           node --check ../js/components/market-research-workspace.js
           node --check src/services/selection-market-report.js
           node --check src/services/report-pdf.js
+          node --check ../js/components/assessment-modules.js
+          node --check ../js/components/market-research-workspace.js
+          node --check ../js/components/sample-testing-v3.js
+          node scripts/test-market-goal.mjs
           node scripts/test-market-report.mjs
           node scripts/test-market-report-archive.mjs
           node --check ../js/components/sample-testing-workspace.js

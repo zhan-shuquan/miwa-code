@@ -16,14 +16,15 @@ export function assessmentRules(snapshot){return snapshot.selectionAssessmentRul
 export function researchChannels(snapshot){return (snapshot.selectionChannels||[]).filter(c=>c.enabled!==false&&c.enabled!==0&&c.source_kind==='market'&&(c.research_enabled==null?c.channel_group==='日本电商／热销排行榜':Boolean(c.research_enabled))&&safeWebUrl(c.official_url));}
 export function validateAssessment(input,previous,channels,rules,assetIds,sampleContext={}){
  if(!input||typeof input!=='object'||!input.market||!input.sample)invalid('补充资料格式无效');
- const m=input.market,s=input.sample,known=new Set(channels.map(c=>c.channel_code));
+ if(input.market.required!=null&&typeof input.market.required!=='boolean')invalid('调研目标必须为布尔值');
+ const m={...previous.market,...input.market,required:typeof input.market.required==='boolean'?input.market.required:previous.market.required},s=input.sample,known=new Set(channels.map(c=>c.channel_code));
  const historic=new Set([...(previous.market.platforms||[]),...previous.market.competitors.map(c=>c.platform)]);
  const platform=p=>!p||known.has(p)||historic.has(p)?text(p,100):invalid('平台未启用');
  if(!Array.isArray(m.platforms)||!Array.isArray(m.advantages)||!Array.isArray(m.competitors)||m.competitors.length>100)invalid('竞品最多100条');
  const competitors=m.competitors.map(c=>{if(!c||!/^[-\w]{1,80}$/.test(c.id))invalid('竞品标识无效');const url=text(c.url,2000);if(url&&!safeWebUrl(url))invalid('商品链接必须为HTTP或HTTPS');if(c.assetId&&!assetIds.includes(c.assetId))invalid('参考图片不属于本记录的市场附件');return {name:text(c.name,500),rating:number(c.rating),sales:number(c.sales,true),sellingPoints:text(c.sellingPoints),dataSource:text(c.dataSource,2000),researchDate:date(c.researchDate),comparison:text(c.comparison,2000),id:c.id,url,platform:platform(c.platform),price:number(c.price),reviews:number(c.reviews,true),assetId:text(c.assetId,80)};});
  if(new Set(competitors.map(c=>c.id)).size!==competitors.length)invalid('竞品标识重复');
  const quantity=number(s.quantity,true);if(quantity==null||quantity<1)invalid('样品数量必须为正整数');
- return {market:{...validateMarketExtras(m,assetIds),platforms:[...new Set(m.platforms.map(platform))],keyword:text(m.keyword,500),competitors,demand:choice(m.demand,rules.demand),competition:choice(m.competition,rules.competition),recommendation:choice(m.recommendation,rules.recommendation),advantages:[...new Set(m.advantages.map(v=>choice(v,rules.advantages)))]},
+ return {market:{required:m.required,...validateMarketExtras(m,assetIds),platforms:[...new Set(m.platforms.map(platform))],keyword:text(m.keyword,500),competitors,demand:choice(m.demand,rules.demand),competition:choice(m.competition,rules.competition),recommendation:choice(m.recommendation,rules.recommendation),advantages:[...new Set(m.advantages.map(v=>choice(v,rules.advantages)))]},
  sample:{...validateSampleExtras(s,{rules,previous:previous.sample,market:m,...sampleContext}),required:s.required===true,quantity,purchase:choice(s.purchase,rules.purchase),arrivalDate:date(s.arrivalDate),weight:number(s.weight),dimensions:text(s.dimensions,1000),material:text(s.material,1000),checks:Object.fromEntries(rules.checks.map(k=>[k,choice(s.checks?.[k]||'待测试',rules.checkStatus)])),issues:text(s.issues,10000),result:choice(s.result,rules.result),testDate:date(s.testDate),notes:text(s.notes,10000)},rationale:text(input.rationale,20000)};
 }
 export function mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person,canAssign=()=>false,employees}){
@@ -49,7 +50,7 @@ export function mountSelectionAssessment(router,{run,tx,row,view,config,event,ac
    const employeeName=(await employees.eligible()).find(e=>e.id===person(req))?.display_name||'';
    applySampleAction(next.sample,old.sample,req.body.sampleAction,{id:person(req)||actor(req),name:employeeName});
    const cleanOld={market:old.market,sample:{...old.sample},rationale:old.rationale};delete cleanOld.sample.testedBy;delete cleanOld.sample.testedAt;
-   if(isDeepStrictEqual(cleanOld,next))return view(r);
+   if(typeof ws.assessments?.market?.required==='boolean'&&isDeepStrictEqual(cleanOld,next))return view(r);
    const now=new Date().toISOString(),changedTest=!isDeepStrictEqual({...old.sample,testedBy:undefined,testedAt:undefined},{...next.sample,testedBy:undefined,testedAt:undefined});
    const sample={...next.sample,...(old.sample.testedBy?{testedBy:old.sample.testedBy,testedAt:old.sample.testedAt}:{}),...(changedTest?{testedBy:actor(req),testedAt:now}:{})};
    const assessments={schemaVersion:1,market:next.market,sample,createdBy:ws.assessments?.createdBy||actor(req),createdAt:ws.assessments?.createdAt||now,updatedBy:actor(req),updatedAt:now};

@@ -210,6 +210,8 @@ app.use((err, req, res, next) => {
     error: err.code === "23505" ? "货号已存在，未重复创建" : err.message,
   });
 });
-app.listen(8765, "127.0.0.1", () =>
-  console.log("AIONE isolated preview: http://127.0.0.1:8765/preview"),
+const previewPort=Number(process.env.AIONE_SELECTION_PREVIEW_PORT||8765);
+if(!Number.isInteger(previewPort)||previewPort<1024||previewPort>65535)throw Error('Invalid isolated preview port');
+app.listen(previewPort, "127.0.0.1", () =>
+  console.log(`AIONE isolated preview: http://127.0.0.1:${previewPort}/preview`),
 );

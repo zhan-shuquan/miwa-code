@@ -1,4 +1,4 @@
-import {marketDefaults} from './market-research.js';
+import {marketDefaults,marketRequired} from './market-research.js';
 import {sampleDefaults,sampleChecks} from './sample-testing.js';
 // Selection extensions share record identity; none of these facts alter costing.
 export const ASSESSMENT_RULES=Object.freeze({
@@ -11,8 +11,10 @@ export const ASSESSMENT_RULES=Object.freeze({
 });
 export function assessmentValue(record={},rules=ASSESSMENT_RULES){
  const a=record.assessments||{},d=record.data||{};
+ const legacyCompetitors=(d.referenceLinks||[]).map((url,i)=>({id:'legacy-'+i,url,price:d.referencePrices?.[i]??(i===0?d.marketReferencePrice:null),platform:'',reviews:null,assetId:''})).filter(c=>c.url||c.price!=null);
+ const required=marketRequired({competitors:legacyCompetitors,...a.market},record.marketAssets||record.researchAssetIds||[])||(typeof a.market?.required!=='boolean'&&!!String(d.selectionRationale||'').trim());
  return {market:marketDefaults({platforms:[],keyword:'',demand:rules.demand[0],competition:rules.competition[0],recommendation:rules.recommendation[0],advantages:[],
-  competitors:(d.referenceLinks||[]).map((url,i)=>({id:'legacy-'+i,url,price:d.referencePrices?.[i]??(i===0?d.marketReferencePrice:null),platform:'',reviews:null,assetId:''})).filter(c=>c.url||c.price!=null),...a.market}),
+  competitors:legacyCompetitors,...a.market,required}),
   sample:sampleDefaults({required:false,quantity:1,purchase:rules.purchase[0],arrivalDate:'',weight:null,dimensions:'',material:'',checks:Object.fromEntries(rules.checks.map(k=>[k,'待测试'])),issues:'',result:'待测试',testDate:'',notes:'',...a.sample},d),
   rationale:d.selectionRationale||''};
 }

@@ -979,6 +979,7 @@ export function createSelectionWorkspaceRouter(
       };
     }
     const workspace = {
+      ...(previous ? {} : {assessments:{schemaVersion:1,market:{required:false}}}),
       ...previous?.selection_workspace,
       sourceReview: {
         erpReview: sourceReview.erpReview,
