@@ -12,10 +12,11 @@ $env:AIONE_CLOUD_URL = $settings.origin
 $env:AIONE_EMPLOYEE_AUTH_MANAGEMENT = 'true'
 $env:DOCKER_EXE = Join-Path $env:LOCALAPPDATA 'Programs/DockerDesktop/resources/bin/docker.exe'
 $env:AIONE_PRODUCT_FILE_STATE = if ($settings.productFileState) { $settings.productFileState } else { Join-Path (Split-Path -Parent $PrivateConfig) 'product-file-state' }
+$env:AIONE_CONNECTOR_LOG_DIR = Join-Path (Split-Path -Parent $PrivateConfig) 'connector-logs'
 Remove-Item Env:AIONE_CONNECTOR_TOKEN -ErrorAction SilentlyContinue
 Remove-Item Env:AIONE_CONNECTOR_ONCE -ErrorAction SilentlyContinue
-$nodePath = (Get-Command node -ErrorAction SilentlyContinue).Source
-if (!$nodePath) { $nodePath = Join-Path $env:ProgramFiles 'nodejs/node.exe' }
+$nodePath = Join-Path $env:ProgramFiles 'nodejs/node.exe'
+if (!(Test-Path -LiteralPath $nodePath)) { throw 'Stable Node.js installation is required.' }
 try {
     & $nodePath (Join-Path $PSScriptRoot 'local-erp-selection-connector.mjs')
     if ($LASTEXITCODE -ne 0) { throw 'Production connector stopped unexpectedly.' }

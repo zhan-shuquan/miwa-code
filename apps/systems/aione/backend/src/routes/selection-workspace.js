@@ -1,4 +1,5 @@
 import {ASSESSMENT_RULES} from '../../../js/services/selection-assessment.js';
+import {connectorAudit} from '../services/connector-audit.js';
 import {validateSampleExtras} from '../services/sample-testing-contract.js';
 import {mountMarketReport,mountSelectionReport} from '../services/selection-market-report.js';
 import {sampleLogisticsConfig,sampleLogisticsComparison} from '../services/sample-logistics.js';
@@ -193,6 +194,21 @@ export function createSelectionWorkspaceRouter(
     if (!response.ok) fail(result.error || "ERP规则计算失败", 422);
     return { ...result, reconciliation: reconcileCosts(result) };
   };
+  router.get('/connector/audit',integration,run(async(_req,res)=>{
+    res.set('Cache-Control','no-store').json(await connectorAudit(pool));
+  }));
+  router.post('/connector/health',integration,run(async(req,res)=>{
+    if (!['started','succeeded','failed'].includes(req.body.state)) fail('Invalid connector health state');
+    const previous = (await config('connector-health')) || {};
+    const now = new Date().toISOString();
+    const state = req.body.state;
+    await putConfig('connector-health', {state,receivedAt:now,
+      lastSuccessAt:state==='succeeded'?now:previous.lastSuccessAt || null,
+      consecutiveFailures:state==='succeeded'?0:state==='failed'?(previous.consecutiveFailures || 0)+1:previous.consecutiveFailures || 0,
+      // Only fixed error classification; never persist arbitrary exception text or secrets.
+      error:state==='failed'?'connector_cycle_failed':null});
+    res.json({ok:true});
+  }));
   router.post('/connector/employees',integration,run(async(req,res)=>{
     const result=await tx(c=>employees.receive(req.body,c));
     res.json({ok:true,...result});

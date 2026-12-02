@@ -27,9 +27,10 @@ and is healthy; the local ERP ping returns pong.
 Windows PowerShell's effective default policy is Restricted. The connector task
 therefore still exits and is not yet restored. Direct connector startup was blocked
 by automatic approval review because it may claim queued production operations.
-The task-local RemoteSigned argument and production connector restart require
-explicit approval before applying. Do not treat restored ERP HTTP health as proof
-that AIONE synchronization has recovered.
+The user subsequently authorized task-local RemoteSigned and production recovery,
+subject to reviewing pending tasks and ERP receipts before processing them. The
+connector remains stopped pending that review. Do not treat restored ERP HTTP
+health as proof that AIONE synchronization has recovered.
 
 ## Repository fix and validation
 
@@ -38,6 +39,20 @@ RemoteSigned only to that process. It still creates a disabled, limited interact
 task and refuses to overwrite an existing task. A mocked registration test verifies
 those invariants without creating tasks or reading production secrets, and runs on
 Windows CI. Local mocked test, script parsing and git diff --check passed.
+
+The connector now pins the system Node installation too, records daily JSONL cycle
+and job receipts plus an atomic local status file beside the private configuration,
+and exits after three consecutive failed cycles so the existing Windows task can
+restart it. Logs redact the connector token; remote health contains fixed error
+classification only. No machine-wide execution policy is changed.
+
+GET /api/v1/selection-workspace/connector/audit uses the existing connector
+credential and a repeatable-read, read-only transaction. It returns queue states,
+attempts, product identifiers and historical results without claiming jobs or
+returning lease tokens. Counts and a truncation flag make incomplete review
+explicit. POST /connector/health records cycle state and last successful cycle;
+it never advances the existing ERP snapshot freshness/connection timestamp.
+Monitoring transport failure does not block the original business channel.
 
 After approved recovery, verify a successful connector cycle, fresh ERP snapshot,
 the online UI indicator, and another cycle after more than three minutes. Do not
