@@ -35,6 +35,11 @@ jobs:
       - name: Verify read-only product cloud receipts
         run: node scripts/test-product-cloud-status.mjs
 
+      - name: Verify connector recovery audit and monitoring
+        run: |
+          node --check scripts/local-erp-selection-connector.mjs
+          node scripts/test-connector-recovery.mjs
+
       - name: Verify product information material contract
         run: node scripts/test-product-info-v1.mjs
 

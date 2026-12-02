@@ -1,0 +1,22 @@
+name: AIONE Connector Registration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/systems/aione/backend/scripts/*production-connector*.ps1'
+      - '.github/workflows/aione-connector-registration.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/systems/aione/backend/scripts/*production-connector*.ps1'
+      - '.github/workflows/aione-connector-registration.yml'
+permissions:
+  contents: read
+jobs:
+  windows-registration:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify registration without creating tasks
+        shell: powershell
+        run: '& ./apps/systems/aione/backend/scripts/test-production-connector-registration.ps1'

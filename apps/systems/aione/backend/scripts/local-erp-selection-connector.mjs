@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { executeProductFiles } from './product-file-command.mjs';
 import {processEmployeeAuthManagement} from './employee-auth-management.mjs';
 import {processCloudStatus} from './product-cloud-status.mjs';
+import {recordConnectorEvent} from './connector-observability.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const target = connectorTarget();
 const base = target.origin;
@@ -83,6 +84,11 @@ async function api(path, body, binary = false) {
   return binary ? Buffer.from(await r.arrayBuffer()) : r.json();
 }
 let cloudCheck=null, nextCloudCheck=0;
+const audit = event => recordConnectorEvent(process.env.AIONE_CONNECTOR_LOG_DIR,event);
+const reportHealth = state => api('/connector/health',{state}).catch(async()=>{
+  // Monitoring rollout/availability must not block the existing business channel.
+  await audit({type:'monitoring-warning',error:'health_report_unavailable'});
+});
 async function once() {
   // Personnel revocations must synchronize even when a changed cost rule awaits review.
   const personnel=await api('/connector/employees',await erp('export-erp-employees.py'));
@@ -112,6 +118,7 @@ async function once() {
       ...result,
       leaseToken: command.lease_token,
     });
+    await audit({type:'command-result',id:command.id,kind:command.kind,status:result.status});
   }
   const { jobs } = await api("/connector/claim", { formal: !target.testReceipts });
   for (const job of jobs) {
@@ -145,6 +152,7 @@ async function once() {
       leaseToken: job.lease_token,
     });
     console.log(JSON.stringify({ job: job.id, ...result }));
+    await audit({type:'job-result',id:job.id,status:result.status});
   }
   console.log("ERP snapshot synchronized; tasks=" + jobs.length);
   // Independent read-only cloud checks must never delay business job processing.
@@ -156,12 +164,27 @@ async function once() {
     if(process.env.AIONE_CONNECTOR_ONCE==='1')await cloudCheck;
   }
 }
+let consecutiveFailures=0,lastSuccessAt=null;
 do {
   try {
+    await audit({type:'cycle',state:'started',lastSuccessAt,consecutiveFailures});
+    await reportHealth('started');
     await once();
+    await reportHealth('succeeded');
+    consecutiveFailures=0;
+    lastSuccessAt=new Date().toISOString();
+    await audit({type:'cycle',state:'succeeded',lastSuccessAt,consecutiveFailures});
   } catch (e) {
-    console.error(e.message);
+    consecutiveFailures++;
+    console.error(String(e.message).split(token).join('[redacted]'));
+    await audit({type:'cycle',state:'failed',lastSuccessAt,consecutiveFailures,error:'connector_cycle_failed',message:String(e.message).split(token).join('[redacted]').slice(0,1000)});
+    await reportHealth('failed');
     if(process.env.AIONE_CONNECTOR_ONCE === "1") process.exitCode=1;
+    // Let the existing scheduled-task restart policy recover a stuck process.
+    if(target.name==='production' && consecutiveFailures>=3) {
+      process.exitCode=1;
+      break;
+    }
   }
   if (process.env.AIONE_CONNECTOR_ONCE === "1") break;
   await new Promise((r) =>
