@@ -75,8 +75,16 @@ export function validateSnapshot(s, now = Date.now()) {
       reject("任务状态无效");
     if (p.ownerMemberId != null && !/^\d{3,12}$/.test(p.ownerMemberId))
       reject("商品关联无效");
+    if (
+      p.selectionId != null &&
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+        p.selectionId,
+      )
+    )
+      reject("选品身份无效");
     return {
       itemCode: p.itemCode,
+      selectionId: p.selectionId || null,
       ownerMemberId: p.ownerMemberId || null,
       name: p.name,
       status: p.status,

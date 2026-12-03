@@ -62,4 +62,33 @@ class ScanTest(unittest.TestCase):
         self.rows[0]['sha256']=hashlib.sha256(path.read_bytes()).hexdigest()
         with self.assertRaises(Exception):self.adapter['scan_v2']('test001')
 
+    def test_flat_fallback_is_not_authoritative_but_grouped_and_manifest_are(self):
+        self.add('test001_c123.jpg','detail')
+        self.add('test001_notes.jpg','detail')
+        self.assertTrue(all(a['imageType'] is None for a in self.adapter['scan_v2']('test001')['assets']))
+        self.rows[0]['source']='test001_c123.jpg'
+        self.assertEqual(self.adapter['scan_v2']('test001')['assets'][0]['imageType'],'detail')
+        self.discovery.discover=lambda *a,**kw:dict(folder=str(self.folder),images=self.rows,autodesign_signature='verified')
+        self.assertEqual(self.adapter['scan_v2']('test001')['assets'][1]['imageType'],'detail')
+
+    def test_single_image_reads_only_target_and_uses_metadata_discovery(self):
+        self.add('test001_01.jpg');other=self.add('test001_02.jpg')
+        asset=self.adapter['scan_v2']('test001')['assets'][0]
+        calls=[]
+        self.discovery.discover=lambda *a,**kw:(calls.append(kw) or dict(folder=str(self.folder),images=self.rows))
+        # An unrelated corrupt image must not be decoded when previewing the target.
+        other.write_bytes(b'corrupt-other-image')
+        result=self.adapter['image_v2']('test001',dict(assetId=asset['id'],sha256=asset['sha256']))
+        self.assertEqual(result['sha256'],asset['sha256'])
+        self.assertEqual(len(calls),1);self.assertTrue(calls[0]['metadata_only'])
+        with self.assertRaisesRegex(ValueError,'version_changed'):
+            self.adapter['image_v2']('test001',dict(assetId=asset['id'],sha256='0'*64))
+
+    def test_add_delete_and_outside_path(self):
+        self.add('test001_01.jpg');first=self.adapter['scan_v2']('test001')
+        added=self.add('test001_02.jpg');self.assertEqual(len(self.adapter['scan_v2']('test001')['assets']),2)
+        added.unlink();self.rows.pop();self.assertEqual(self.adapter['scan_v2']('test001')['assets'],first['assets'])
+        self.rows.append(dict(name='../outside.jpg',kind='detail',sha256='0'*64))
+        with self.assertRaises(ValueError):self.adapter['scan_v2']('test001')
+
 if __name__=='__main__':unittest.main()

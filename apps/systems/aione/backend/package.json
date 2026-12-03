@@ -32,7 +32,7 @@
     "test:employee-master": "node scripts/test-employee-master.mjs",
     "test:selection-pool:v2": "node scripts/test-selection-pool-v2-integration.mjs",
     "typecheck:images": "tsc -p tsconfig.image-production.json",
-    "lint:images": "cd .. && node backend/node_modules/eslint/bin/eslint.js --max-warnings=0 -c eslint.image-production.config.mjs backend/src/services/image-production.js backend/src/routes/image-production.js backend/src/routes/artwork-read.js backend/src/services/artwork-read-contract.js backend/scripts/artwork-read-connector.mjs js/pages/image-production.js js/components/artwork-images.js",
+    "lint:images": "cd .. && node backend/node_modules/eslint/bin/eslint.js --max-warnings=0 -c eslint.image-production.config.mjs backend/src/services/image-production.js backend/src/routes/image-production.js backend/src/routes/artwork-read.js backend/src/services/artwork-read-contract.js backend/scripts/artwork-read-connector.mjs js/pages/image-production.js js/components/artwork-images.js backend/src/services/image-production-source.js js/components/image-production-source.js",
     "test:images:unit": "node scripts/test-image-production.mjs && node scripts/test-product-image-name-current.js",
     "test:images:integration": "node scripts/test-image-production-http.mjs && node scripts/test-artwork-read.mjs"
   },

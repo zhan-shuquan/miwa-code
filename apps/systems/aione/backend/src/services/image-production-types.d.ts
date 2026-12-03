@@ -36,6 +36,7 @@ export interface ProductionState {
   confirmations?: Record<string, Confirmation>;
 }
 export interface SyncState {
+  mappingConflict?: boolean;
   stale?: boolean;
   connection?: string;
 }

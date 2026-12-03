@@ -126,6 +126,7 @@ export function presentProduction(state = {}, sync = {}, now = Date.now()) {
     : [];
   const adopted = assets.filter((a) => !a.excluded);
   const reasons = [];
+  if (sync?.mappingConflict) reasons.push("商品关联异常，请核实选品与ERP身份");
   if (!scan?.complete) reasons.push("尚未完成成品扫描");
   if (scan?.location === "legacy")
     reasons.push("历史ERP交付目录尚未纳入V2本地交付");

@@ -76,4 +76,6 @@ Connector使用原token鉴权的 `/connector/artwork/snapshot|heartbeat|claim|re
 
 ## 下一阶段
 
+最终审阅补充：ERP `selection:<uuid>` 引用规范为 selectionId，既有选品事实在 source 服务只读投影；身份冲突在统一就绪服务失效，员工投影过期也不可有效就绪。普通平铺图片的 ERP 默认分类不作为清单权威分类；单图读取复用 metadata discovery 并校验目标，历史清单完整性仍按 ERP 原规则验证。详见最终 Review 验收报告。
+
 ERP Approved模板按版本/hash引用；输入资产版本冻结；明确费用grant、调用上限和覆盖授权；requestId/ERP task/call对应关系；结果未知先核实、不重跑成功slot；纯本地交付与发布隔离；增量补图及旧图备份。阶段二人工闭环及负责人验收通过后才能进入真实付费联动，不复用AIONE另一个生成引擎。

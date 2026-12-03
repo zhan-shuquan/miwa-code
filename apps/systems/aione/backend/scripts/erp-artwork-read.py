@@ -81,11 +81,12 @@ def run(request):
     return dict(base64=base64.b64encode(data).decode(), sha256=hashlib.sha256(data).hexdigest(), contentType=mime)
 
 def catalogue_item(code, employees):
-    item = frappe.db.get_value('Item', {'item_code':code}, ['name','item_name','custom_miwa_owner_employee','variant_of'], as_dict=True)
+    item = frappe.db.get_value('Item', {'item_code':code}, ['name','item_name','custom_miwa_owner_employee','custom_miwa_selection_id','variant_of'], as_dict=True)
     if not item or item.variant_of:
         raise PermissionError('not_found')
     owner = next((e['member'] for e in employees if e['employee']==item.custom_miwa_owner_employee),None)
-    return dict(itemCode=code,name=item.item_name or code,ownerMemberId=owner,allowedMembers=allowed(item,employees),status=None,taskStatuses=[],assets=[])
+    selection=(item.custom_miwa_selection_id or '').removeprefix('selection:') or None
+    return dict(itemCode=code,selectionId=selection,name=item.item_name or code,ownerMemberId=owner,allowedMembers=allowed(item,employees),status=None,taskStatuses=[],assets=[])
 
 def scan_v2(code):
     from pathlib import Path
@@ -122,7 +123,10 @@ def scan_v2(code):
         identity=hashlib.sha256((binding+'\0'+path.relative_to(folder).as_posix()).encode()).hexdigest()
         # Explicit ERP association or saved local image stem only. Never SKU list position.
         sku_ids=[v.name for v in variants if v.name==row.get('sku') or (v.get(stem_field) and v.get(stem_field).lower()==Path(row['name']).stem.lower())]
-        assets.append(dict(id=identity,filename=row['name'],sha256=sha,size=len(data),width=width,height=height,mime=mime,imageType=row['kind'],skuIds=sku_ids))
+        # Only verified deliveries or explicit grouped input carry authoritative roles.
+        # ERP's flat-directory fallback calls every unrecognized suffix "detail".
+        declared=row['kind'] if local.get('autodesign_signature') or row.get('source') else None
+        assets.append(dict(id=identity,filename=row['name'],sha256=sha,size=len(data),width=width,height=height,mime=mime,imageType=declared,skuIds=sku_ids))
     local_root=Path(product_paths.root()).resolve()
     is_local=folder.is_relative_to(local_root)
     display_folder=str(product_paths.windows_root().joinpath(*folder.relative_to(local_root).parts)) if is_local else str(folder)
@@ -143,17 +147,37 @@ def run_v2(request):
     if not isinstance(code,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',code):raise ValueError('not_found')
     p=catalogue_item(code,employees)
     if request.get('memberId') not in p['allowedMembers']:raise PermissionError('not_found')
-    scan=scan_v2(code)
-    if request['action']=='scan_v2':return scan
-    asset=next((a for a in scan['assets'] if a['id']==request.get('assetId') and a['sha256']==request.get('sha256')),None)
-    if not asset:raise ValueError('version_changed')
+    if request['action']=='scan_v2':return scan_v2(code)
+    if request['action']!='image_v2':raise ValueError('unsupported_read')
+    return image_v2(code,request)
+
+def image_v2(code,request):
+    from pathlib import Path
+    from PIL import Image
+    from io import BytesIO
     from miwa_ai import local_images,product_paths
-    local=local_images.discover(product_paths.root(),code,metadata_only=False,allow_main_override=True)
-    row=next((r for r in local['images'] if r['name']==asset['filename']),None)
-    if not row:raise ValueError('version_changed')
-    data=local_images.image_path(local,row).read_bytes()
-    if hashlib.sha256(data).hexdigest()!=asset['sha256']:raise ValueError('version_changed')
-    return dict(base64=base64.b64encode(data).decode(),sha256=asset['sha256'],contentType=asset['mime'])
+    local=local_images.discover(product_paths.root(),code,metadata_only=True,allow_main_override=True)
+    folder=Path(local['folder']).resolve(strict=True)
+    binding=hashlib.sha256(str(folder).encode()).hexdigest()
+    for row in local['images']:
+        path=local_images.image_path(local,row)
+        identity=hashlib.sha256((binding+'\0'+path.relative_to(folder).as_posix()).encode()).hexdigest()
+        if identity!=request.get('assetId'):continue
+        before=path.stat()
+        if before.st_size>20*1024*1024:raise ValueError('image_limit')
+        with path.open('rb') as stream:data=stream.read(20*1024*1024+1)
+        after=path.stat()
+        sha=hashlib.sha256(data).hexdigest()
+        if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns) or sha!=request.get('sha256'):
+            raise ValueError('version_changed')
+        if not data or len(data)>20*1024*1024:raise ValueError('image_limit')
+        with Image.open(BytesIO(data)) as picture:
+            if picture.width*picture.height>40000000:raise ValueError('image_limit')
+            mime={'JPEG':'image/jpeg','PNG':'image/png','WEBP':'image/webp'}.get(picture.format)
+            if not mime:raise ValueError('unsupported_image')
+            picture.verify()
+        return dict(base64=base64.b64encode(data).decode(),sha256=sha,contentType=mime)
+    raise ValueError('version_changed')
 
 if __name__ == '__main__':
     os.chdir('/home/frappe/frappe-bench/sites')

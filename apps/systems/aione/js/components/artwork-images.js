@@ -6,7 +6,14 @@ const esc = (v) =>
         c
       ],
   );
-export function createArtworkImages({ api, signal, base, on, readImage }) {
+export function createArtworkImages({
+  api,
+  signal,
+  base,
+  on,
+  readImage,
+  source = false,
+}) {
   const urls = new Set();
   const thumbnails = new Map();
   signal.addEventListener("abort", () => urls.forEach(URL.revokeObjectURL), {
@@ -130,7 +137,7 @@ export function createArtworkImages({ api, signal, base, on, readImage }) {
       dialog.querySelector("strong").textContent =
         `${p.itemCode} · ${a.filename}`;
       dialog.querySelector(".aw-image-state").textContent =
-        `${a.confirmed ? "已确认当前版本" : "待确认"} · ${original ? "正在读取原图" : "正在读取预览"}`;
+        `${source ? "采购／样品原始资料" : a.confirmed ? "已确认当前版本" : "待确认"} · ${original ? "正在读取原图" : "正在读取预览"}`;
       dialog.querySelector("[data-prev]").disabled = index === 0;
       dialog.querySelector("[data-next]").disabled =
         index === assets.length - 1;
@@ -149,7 +156,7 @@ export function createArtworkImages({ api, signal, base, on, readImage }) {
         dialog.querySelector(".aw-big").innerHTML =
           `<img src="${r.url}" alt="${esc(a.filename)}">`;
         dialog.querySelector(".aw-image-state").textContent =
-          `${a.confirmed ? "已确认当前版本" : "待确认"} · ${original ? "ERP高清原图" : "预览"}`;
+          `${source ? "采购／样品原始资料" : a.confirmed ? "已确认当前版本" : "待确认"} · ${original ? (source ? "资料原图" : "ERP高清原图") : "预览"}`;
       } catch (e) {
         if (token === version && !signal.aborted)
           dialog.querySelector(".aw-image-state").textContent = e.message;

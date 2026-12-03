@@ -213,6 +213,10 @@ export function createArtworkAccess({
       reject("员工不可访问", 403);
     req.artworkManage = e.businessPermissions?.manage === true;
     const personnelAge = Date.now() - Date.parse(directory.receivedAt);
+    req.artworkPersonnelStale =
+      !Number.isFinite(personnelAge) ||
+      personnelAge < -30000 ||
+      personnelAge > AUTH_MAX_AGE_MS;
     if (
       image &&
       (!Number.isFinite(personnelAge) ||
@@ -257,13 +261,11 @@ export function mountArtworkReader(
         sync: readState(s),
         total: products.length,
         page,
-        items: products
-          .slice(page * 24, page * 24 + 24)
-          .map((p) => ({
-            ...publicProduct(p),
-            count: p.assets.length,
-            assets: p.assets.slice(0, 1),
-          })),
+        items: products.slice(page * 24, page * 24 + 24).map((p) => ({
+          ...publicProduct(p),
+          count: p.assets.length,
+          assets: p.assets.slice(0, 1),
+        })),
       });
     }),
   );

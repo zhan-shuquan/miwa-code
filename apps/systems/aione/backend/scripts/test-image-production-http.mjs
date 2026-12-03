@@ -310,6 +310,35 @@ test("isolated database + HTTP image-production lifecycle and authorization", as
         await deliver();
         const after = (await req(root)).data.production;
         assert.equal(after.readiness.generic.usable, true);
+        const duplicateId = randomUUID();
+        await pool.query(
+          "INSERT INTO product_opportunities VALUES($1,'DUP','Other owner','86992',$2,NULL)",
+          [duplicateId, original],
+        );
+        const conflicted = (
+          await req("/artwork/workspace?scope=finished")
+        ).data.items.find((p) => p.itemCode === "test001");
+        assert.equal(conflicted.mappingConflict, true);
+        assert.equal(conflicted.production.readiness.generic.usable, false);
+        assert.equal(conflicted.production.readiness.generic.ready, false);
+        assert.equal((await req(root)).status, 409);
+        await pool.query("DELETE FROM product_opportunities WHERE id=$1", [
+          duplicateId,
+        ]);
+        age = 180001;
+        assert.equal(
+          (await req(root)).data.production.readiness.generic.usable,
+          false,
+        );
+        assert.equal(
+          (await req(root + "/contract")).data.readiness.generic.usable,
+          false,
+        );
+        age = 0;
+        assert.equal(
+          (await req(root)).data.production.readiness.generic.usable,
+          true,
+        );
         assert.equal(after.publicationAuthorization, false);
         assert.deepEqual(
           (

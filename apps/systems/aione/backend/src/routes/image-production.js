@@ -1,6 +1,10 @@
 // @ts-check
 import { randomUUID } from "node:crypto";
 import { defaultLayout } from "../services/selection-workspace-contract.js";
+import {
+  imageSourceFacts,
+  resolveImageSelection,
+} from "../services/image-production-source.js";
 import { createArtworkAccess } from "./artwork-read.js";
 import {
   authorize,
@@ -25,6 +29,10 @@ const wrap = (fn) => async (req, res, next) => {
 const uuid = (v) =>
   typeof v === "string" &&
   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+const productionSync = (source, req) => {
+  const sync = readState(source);
+  return { ...sync, stale: sync.stale || req.artworkPersonnelStale === true };
+};
 const event = (c, subject, actor, action, detail) =>
   c.query(
     "INSERT INTO image_production_events(subject_id,actor_id,action,detail) VALUES($1,$2,$3,$4)",
@@ -250,19 +258,19 @@ export function mountImageProduction(router, { pool, tx, person, config }) {
         selectionId: row.id,
         selectionNo: row.selection_no,
         source: row.selection_workspace,
+        sourceFacts: imageSourceFacts(row.selection_workspace),
         assets: [],
-        sync: readState(source),
+        sync: productionSync(source, req),
       };
     }
     const p = authorize(source, member, id, { image: fresh });
     const matches = (
       await pool.query(
-        "SELECT id,selection_no,selection_workspace FROM product_opportunities WHERE archived_at IS NULL AND selection_workspace->'data'->>'item_code'=$1 AND ($2::boolean OR owner_person_id=$3)",
-        [id, req.artworkManage, member],
+        "SELECT id,selection_no,owner_person_id,selection_workspace FROM product_opportunities WHERE archived_at IS NULL AND (selection_workspace->'data'->>'item_code'=$1 OR id::text=$2)",
+        [id, p.selectionId || null],
       )
     ).rows;
-    if (matches.length > 1) reject("商品关联不唯一，请核对选品与ERP映射", 409);
-    const r = matches[0];
+    const r = resolveImageSelection(matches, p, member, req.artworkManage);
     return {
       subjectId: id,
       itemCode: p.itemCode,
@@ -271,8 +279,9 @@ export function mountImageProduction(router, { pool, tx, person, config }) {
       selectionId: r?.id || null,
       selectionNo: r?.selection_no || null,
       source: r?.selection_workspace || null,
+      sourceFacts: imageSourceFacts(r?.selection_workspace),
       assets: p.assets,
-      sync: readState(source),
+      sync: productionSync(source, req),
     };
   }
   async function detail(req, id) {
@@ -308,30 +317,41 @@ export function mountImageProduction(router, { pool, tx, person, config }) {
     wrap(async (req, res) => {
       const member = await access.identity(req),
         s = await access.state(req),
-        sync = readState(s);
-      const selectionRows = (
+        sync = productionSync(s, req);
+      const allSelectionRows = (
         await pool.query(
-          "SELECT id,selection_no,title,owner_person_id,selection_workspace FROM product_opportunities WHERE selection_workspace IS NOT NULL AND archived_at IS NULL AND ($1::boolean OR owner_person_id=$2)",
-          [req.artworkManage, member],
+          "SELECT id,selection_no,title,owner_person_id,selection_workspace FROM product_opportunities WHERE selection_workspace IS NOT NULL AND archived_at IS NULL",
         )
       ).rows;
+      const selectionRows = allSelectionRows.filter(
+        (r) => req.artworkManage || r.owner_person_id === member,
+      );
       const states = (await pool.query("SELECT * FROM image_production_state"))
         .rows;
       let items = (s?.snapshot?.products || [])
         .filter((p) => p.allowedMembers.includes(member))
         .map((p) => {
-          const matches = selectionRows.filter(
-            (r) => r.selection_workspace?.data?.item_code === p.itemCode,
-          );
+          let row = null,
+            mappingConflict = false;
+          try {
+            row = resolveImageSelection(
+              allSelectionRows,
+              p,
+              member,
+              req.artworkManage,
+            );
+          } catch (e) {
+            if (e.statusCode !== 409) throw e;
+            mappingConflict = true;
+          }
           return {
             subjectId: p.itemCode,
             itemCode: p.itemCode,
             name: p.name,
             owner: p.ownerMemberId,
-            selectionNo: matches.length === 1 ? matches[0].selection_no : null,
-            selectionSubject:
-              matches.length === 1 ? "selection:" + matches[0].id : null,
-            mappingConflict: matches.length > 1,
+            selectionNo: row?.selection_no || null,
+            selectionSubject: row ? "selection:" + row.id : null,
+            mappingConflict,
           };
         });
       items.push(
@@ -350,7 +370,7 @@ export function mountImageProduction(router, { pool, tx, person, config }) {
         production: presentProduction(
           states.find((x) => x.subject_id === p.subjectId) ||
             states.find((x) => x.subject_id === p.selectionSubject),
-          sync,
+          { ...sync, mappingConflict: p.mappingConflict === true },
         ),
       }));
       const q = String(req.query.q || "")

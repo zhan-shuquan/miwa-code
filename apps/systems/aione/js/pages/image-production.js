@@ -3,6 +3,7 @@ import { businessWorkspaceHeader } from "../components/business-workspace-header
 import { createAssessmentModules } from "../components/assessment-modules.js";
 import { createUniversalWorkspace } from "../components/universal-workspace.js";
 import { createArtworkImages } from "../components/artwork-images.js";
+import { imageSourceMarkup } from "../components/image-production-source.js";
 import { aioneApi, aioneImageBlobInfo } from "../services/aione-api-client.js";
 const BASE = "/api/v1/selection-workspace/artwork";
 const esc = (v) =>
@@ -83,6 +84,7 @@ export async function initImageProduction(host) {
     });
   const images = createArtworkImages({ api, signal, base, on });
   const sourceImages = createArtworkImages({
+    source: true,
     signal,
     base,
     on,
@@ -181,7 +183,7 @@ export async function initImageProduction(host) {
         body.innerHTML = r.items
           .map(
             (p) =>
-              `<tr><td><div class="miwa-selection-list-product"><span class="miwa-selection-list-thumb" data-list-image="${esc(p.subjectId)}">◇</span><span><strong>${esc(p.name)}</strong><small>${esc(p.itemCode || "正式货号待分配")} · ${esc(p.selectionNo || "ERP历史商品")}</small></span></div></td><td>${esc(p.owner || "未关联")}</td><td>${modes[p.production.mode]}</td><td>${progress[p.production.progress]}</td><td>${p.production.scan?.assets.length || 0}</td><td>${p.production.readiness.generic.ready ? (p.production.readiness.stale ? "上次已就绪" : "已就绪") : "未就绪"}</td><td><a href="${href(scope, p.subjectId)}">${scope === "finished" ? "查看成品" : "进入制作"}</a></td></tr>`,
+              `<tr><td><div class="miwa-selection-list-product"><span class="miwa-selection-list-thumb" data-list-image="${esc(p.subjectId)}">◇</span><span><strong>${esc(p.name)}</strong><small>${esc(p.itemCode || "正式货号待分配")} · ${esc(p.selectionNo || "ERP历史商品")}</small></span></div></td><td>${esc(p.owner || "未关联")}</td><td>${modes[p.production.mode]}</td><td>${progress[p.production.progress]}</td><td>${p.production.scan?.assets.length || 0}</td><td>${p.mappingConflict ? "商品关联异常" : p.production.readiness.generic.ready ? (p.production.readiness.stale ? "上次已就绪" : "已就绪") : "未就绪"}</td><td><a href="${href(scope, p.subjectId)}">${scope === "finished" ? "查看成品" : "进入制作"}</a></td></tr>`,
           )
           .join("");
         if (r.sync.connection === "online" && !r.sync.stale)
@@ -274,7 +276,7 @@ export async function initImageProduction(host) {
       add(
         "source",
         "商品原始资料",
-        `<p>${p.selectionId ? "引用已有选品资料，无需重新录入。" : "ERP历史商品；尚未建立唯一AIONE选品关联。"}</p><p>${esc(source.item_name || p.name)} · ${esc(source.item_group || "")}</p>${p.selectionId ? `<a href="#/product-home?view=entry&id=${encodeURIComponent(p.selectionId)}">查看商品资料、采购图片与SKU</a>` : ""}<p>SKU：${esc((scan?.skus || []).map((s) => s.name).join("、") || "扫描后读取ERP稳定SKU关联")}</p><p>市场调研与样品测试按原选品资料引用，可选资料未提供不阻断图片检查。</p><div data-source-assets>${p.selectionId ? "正在读取已有图片资料…" : "尚无关联选品图片资料"}</div>`,
+        `<p>${p.selectionId ? "引用已有选品资料，无需重新录入。" : "ERP历史商品；尚未建立唯一AIONE选品关联。"}</p><p>${esc(source.item_name || p.name)} · ${esc(source.item_group || "")}</p>${p.selectionId ? `<a href="#/product-home?view=entry&id=${encodeURIComponent(p.selectionId)}">查看商品资料、采购图片与SKU</a>` : ""}<p>市场调研与样品测试按原选品资料引用，可选资料未提供不阻断图片检查。</p>${imageSourceMarkup(p.sourceFacts, scan?.skus)}<div data-source-assets>${p.selectionId ? "正在读取已有图片资料…" : "尚无关联选品图片资料"}</div>`,
         "直接引用",
       );
     }

@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  imageSourceFacts,
+  resolveImageSelection,
+} from "../src/services/image-production-source.js";
+import { imageSourceMarkup } from "../../js/components/image-production-source.js";
+import {
   classifyName,
   validateScan,
   confirmationKey,
@@ -33,6 +38,97 @@ const raw = () => ({
   ],
 });
 const online = { stale: false, connection: "online" };
+test("selection identity is checked before owner filtering; ERP explicit identity cannot silently fall back", () => {
+  const row = {
+    id: "a",
+    owner_person_id: "owner",
+    selection_workspace: { data: { item_code: "test" } },
+  };
+  assert.equal(
+    resolveImageSelection(
+      [row],
+      { itemCode: "test", selectionId: "a" },
+      "owner",
+      false,
+    ),
+    row,
+  );
+  assert.equal(
+    resolveImageSelection([row], { itemCode: "test" }, "other", false),
+    null,
+  );
+  assert.throws(() =>
+    resolveImageSelection(
+      [row, { ...row, id: "b", owner_person_id: "other" }],
+      { itemCode: "test" },
+      "owner",
+      false,
+    ),
+  );
+  assert.throws(() =>
+    resolveImageSelection(
+      [row],
+      { itemCode: "test", selectionId: "b" },
+      "owner",
+      false,
+    ),
+  );
+  assert.throws(() =>
+    resolveImageSelection(
+      [row],
+      { itemCode: "different", selectionId: "a" },
+      "owner",
+      false,
+    ),
+  );
+});
+test("source projection inherits optional facts and SKU links without inventing assets or changing source", () => {
+  const original = {
+    data: {
+      item_code: "test",
+      item_name: "真实来源",
+      selectionRationale: "理由",
+      skus: [
+        {
+          key: "draft1",
+          attributeValues: { 颜色: "蓝" },
+          supplierImageUrl: "https://example.com/a.jpg",
+        },
+        { key: "draft2", selected: false },
+      ],
+      skuSourceFiles: [{ base64: "private-original" }],
+    },
+    assessments: {
+      market: { required: false, advantages: ["功能优势"] },
+      sample: { required: true, result: "通过", issues: "原结论" },
+    },
+  };
+  const before = structuredClone(original),
+    facts = imageSourceFacts(original);
+  assert.deepEqual(original, before);
+  assert.equal(facts.skus.length, 1);
+  assert.equal(facts.sample.result, "通过");
+  assert.equal(facts.market.required, false);
+  assert.equal(JSON.stringify(facts).includes("private-original"), false);
+  const html = imageSourceMarkup(facts, [{ id: "stable-id", name: "蓝" }]);
+  assert.match(html, /供应商SKU参考图片/);
+  assert.match(html, /stable-id/);
+  assert.match(html, /原结论/);
+  const empty = imageSourceFacts({ data: {} });
+  assert.equal(empty.market.required, false);
+  assert.equal(empty.skus.length, 0);
+});
+test("source display escapes facts and unsafe supplier URLs are not linked", () => {
+  const facts = imageSourceFacts({
+    data: {
+      selectionRationale: "<script>alert(1)</script>",
+      skus: [{ supplierImageUrl: "javascript:alert(1)" }],
+    },
+  });
+  const html = imageSourceMarkup(facts);
+  assert.equal(html.includes("<script>"), false);
+  assert.equal(html.includes("javascript:"), false);
+});
 test("simple and historical naming coexist; verified ERP classification wins", () => {
   for (const [name, kind] of [
     ["zjl275_01.jpg", "main"],
