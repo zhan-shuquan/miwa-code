@@ -21,5 +21,6 @@ app.get('/login',(_req,res)=>res.type('html').send(`<!doctype html><html lang="z
 app.get('/preview-login.js',(_req,res)=>res.type('js').send(`import {resolveEmployeeLogin} from '/js/auth/employee-login.js';const app=document.getElementById('app');try{const identity=await resolveEmployeeLogin();app.textContent='隔离身份已登录：'+identity.personId+'。业务权限没有增加。';}catch(e){app.textContent=e.message;}`));
 for(const directory of ['js','css','components','assets'])app.use('/'+directory,express.static(root+'/'+directory,{maxAge:0}));
 const timer=setInterval(()=>f.sync().catch(()=>{}),30000); // Synthetic snapshot only.
-const server=app.listen(8897,'127.0.0.1',()=>console.log('Restricted synthetic preview: '+origin));
+const server=app.listen({port:8897,host:'127.0.0.1',exclusive:true},()=>console.log('Restricted synthetic preview: '+origin));
+server.on('error',async()=>{clearInterval(timer);await f.pool.end();console.error('Preview listener unavailable; stop the existing preview before restarting.');process.exit(1);});
 process.on('SIGINT',()=>{clearInterval(timer);server.close(()=>f.pool.end().then(()=>process.exit(0)));});
