@@ -72,7 +72,7 @@ export async function initImageProduction(host) {
     ["manual", "automatic", "finished"]
       .map(
         (k) =>
-          `<a href="${href(k, id)}" ${k === scope ? 'aria-current="page"' : ""}>${modes[k]}</a>`,
+          `<button type="button" data-image-scope="${k}" aria-pressed="${k === scope}">${modes[k]}</button>`,
       )
       .join("");
   const api = (path, method = "GET", body) =>
@@ -125,6 +125,11 @@ export async function initImageProduction(host) {
     on(base.pageHeader.querySelector("[data-refresh]"), "click", () =>
       location.reload(),
     );
+    base.pageHeader.querySelectorAll("[data-image-scope]").forEach((button) =>
+      on(button, "click", () => {
+        location.hash = href(button.dataset.imageScope, id);
+      }),
+    );
   };
   if (!id) {
     header("图片制作", "商品资料直接引用，成品统一管理。", "", "正在读取");
@@ -176,9 +181,20 @@ export async function initImageProduction(host) {
         body.innerHTML = r.items
           .map(
             (p) =>
-              `<tr><td><strong>${esc(p.name)}</strong><br>${esc(p.itemCode || "正式货号待分配")} · ${esc(p.selectionNo || "ERP历史商品")}</td><td>${esc(p.owner || "未关联")}</td><td>${modes[p.production.mode]}</td><td>${progress[p.production.progress]}</td><td>${p.production.scan?.assets.length || 0}</td><td>${p.production.readiness.generic.ready ? (p.production.readiness.stale ? "上次已就绪" : "已就绪") : "未就绪"}</td><td><a href="${href(scope, p.subjectId)}">${scope === "finished" ? "查看成品" : "进入制作"}</a></td></tr>`,
+              `<tr><td><div class="miwa-selection-list-product"><span class="miwa-selection-list-thumb" data-list-image="${esc(p.subjectId)}">◇</span><span><strong>${esc(p.name)}</strong><small>${esc(p.itemCode || "正式货号待分配")} · ${esc(p.selectionNo || "ERP历史商品")}</small></span></div></td><td>${esc(p.owner || "未关联")}</td><td>${modes[p.production.mode]}</td><td>${progress[p.production.progress]}</td><td>${p.production.scan?.assets.length || 0}</td><td>${p.production.readiness.generic.ready ? (p.production.readiness.stale ? "上次已就绪" : "已就绪") : "未就绪"}</td><td><a href="${href(scope, p.subjectId)}">${scope === "finished" ? "查看成品" : "进入制作"}</a></td></tr>`,
           )
           .join("");
+        if (r.sync.connection === "online" && !r.sync.stale)
+          void images.loadThumbs(
+            r.items.flatMap((p, i) => {
+              const a =
+                p.production.scan?.assets.find((a) => a.imageType === "main") ||
+                p.production.scan?.assets[0];
+              return a
+                ? [{ p, a, el: body.querySelectorAll("[data-list-image]")[i] }]
+                : [];
+            }),
+          );
         if (!r.items.length)
           s.query || s.filter
             ? ws.showNoResults()

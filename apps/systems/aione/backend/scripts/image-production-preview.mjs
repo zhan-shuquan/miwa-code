@@ -294,5 +294,8 @@ async function tick() {
   const count = await cycle();
   setTimeout(tick, count ? 100 : 3000).unref();
 }
-void tick();
+// Explicit isolated fault injection, never changes the production Connector or ERP.
+if (process.env.AIONE_IMAGE_PREVIEW_OFFLINE === "1")
+  await api("/connector/artwork/heartbeat", { state: "erp_unavailable" });
+else void tick();
 console.log(`Isolated artwork Preview: ${origin}/preview`);
