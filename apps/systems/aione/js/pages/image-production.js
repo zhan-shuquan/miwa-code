@@ -62,7 +62,7 @@ export async function initImageProduction(host) {
     pageKind: "image-production",
   });
   if (signal.aborted) return;
-  base.root.classList.add("artwork-read", "sw");
+  base.root.classList.add("artwork-read", "sw", "sw-entry");
   const params = new URLSearchParams(location.hash.split("?")[1]),
     scope = ["manual", "automatic", "finished"].includes(params.get("scope"))
       ? params.get("scope")
