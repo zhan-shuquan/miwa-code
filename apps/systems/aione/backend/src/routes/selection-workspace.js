@@ -33,6 +33,8 @@ import {
 } from "../services/selection-pool-service.js";
 import { uploadPolicy } from "../services/selection-upload-policy.js";
 import { imageDerivative } from "../services/selection-image-preview.js";
+import { mountArtworkConnector, mountArtworkReader } from './artwork-read.js';
+import {mountImageProduction,mountImageProductionConnector} from './image-production.js';
 import {
   reconcileCosts,
   assertReconciled,
@@ -330,6 +332,8 @@ export function createSelectionWorkspaceRouter(
     "/connector/commands",
     createSelectionERPCommands({ pool, tx, integration }),
   );
+  if(process.env.AIONE_ARTWORK_READ_ENABLED==='true'||process.env.AIONE_IMAGE_PRODUCTION_ENABLED==='true') mountArtworkConnector(router,{pool,tx,integration});
+  if(process.env.AIONE_IMAGE_PRODUCTION_ENABLED==='true')mountImageProductionConnector(router,{pool,tx,integration,config});
   router.use(auth);
   router.get('/employees/me',run(async(req,res)=>res.json(await employees.profile(person(req)))));
   router.use(async(req,res,next)=>{try{await employees.requireActive(req);next();}catch(e){next(e);}});
@@ -343,6 +347,8 @@ export function createSelectionWorkspaceRouter(
       next(e);
     }
   });
+  if(process.env.AIONE_IMAGE_PRODUCTION_ENABLED==='true')mountImageProduction(router,{pool,tx,person,config});
+  if(process.env.AIONE_ARTWORK_READ_ENABLED==='true'||process.env.AIONE_IMAGE_PRODUCTION_ENABLED==='true') mountArtworkReader(router,{pool,tx,person,config,production:process.env.AIONE_IMAGE_PRODUCTION_ENABLED==='true'});
   router.get('/employees',run(async(req,res)=>{
     if (!admin(req.aioneIdentity) && !req.selectionManager) fail('需要人员关联查看权限',403);
     const directory=await config('erp-employees');

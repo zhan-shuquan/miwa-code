@@ -285,6 +285,7 @@ export function createUniversalWorkspace(parent, options = {}) {
     setFilter,
     resetQueryState,
     setCount,
+    setServerPage: (total, count) => { setCount(total); updatePagination(total, count ? (state.page - 1) * pageSize + 1 : 0, count ? (state.page - 1) * pageSize + count : 0, Math.max(1, Math.ceil(total / pageSize))); },
     paginateItems,
     showState,
     showEmpty,
