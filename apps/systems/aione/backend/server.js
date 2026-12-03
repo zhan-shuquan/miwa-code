@@ -103,13 +103,14 @@ if (designCenterPreviewEnabled) {
 }
 
 const employeeAuthEnabled=process.env.AIONE_EMPLOYEE_AUTH_ENABLED==='true';
-const employeeAuth=employeeAuthEnabled?createEmployeeAuthHttp(pool,{googleClientId:process.env.AIONE_GOOGLE_CLIENT_ID}):null;
+const activationEnabled=process.env.AIONE_EMPLOYEE_ACTIVATION_ENABLED==='true';
+const employeeAuth=employeeAuthEnabled?createEmployeeAuthHttp(pool,{googleClientId:process.env.AIONE_GOOGLE_CLIENT_ID,activationEnabled}):null;
 if(employeeAuth) {
   app.use('/api/v1/auth',employeeAuth.router);
 }
 if(process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY) {
   app.use('/api/v1/employee-auth-admin',createEmployeeAuthAdminRouter(pool,{
-    managementToken:process.env.AIONE_CONNECTOR_TOKEN,privatePem:process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY
+    managementToken:process.env.AIONE_CONNECTOR_TOKEN,privatePem:process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY,activationEnabled
   }));
 }
 // Production requests resolve a canonical employee, never caller-supplied actor IDs.

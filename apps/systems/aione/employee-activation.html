@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+  <title>设置您的AIONE密码</title>
+  <link rel="stylesheet" href="/css/components/preview-auth.css">
+</head>
+<body>
+  <main class="aione-preview-auth">
+    <section class="aione-preview-auth__card employee-login-card">
+      <div class="employee-login-brand">AIONE</div>
+      <h1>设置您的登录密码</h1>
+      <p data-intro>正在检查邀请…</p>
+      <form class="employee-login-form" hidden>
+        <label>员工编号<input name="memberId" readonly></label>
+        <label>已核验的本人邮箱<input name="email" type="email" autocomplete="username" required maxlength="254"></label>
+        <label>设置密码<input name="newPassword" type="password" autocomplete="new-password" required minlength="15" maxlength="128"></label>
+        <label>再次输入密码<input name="confirmation" type="password" autocomplete="new-password" required minlength="15" maxlength="128"></label>
+        <small>15至128个字符。请勿向管理员或其他人提供密码。</small>
+        <button class="employee-login-submit" type="submit">设置密码</button>
+      </form>
+      <p role="status" aria-live="polite"></p>
+      <a href="/" hidden data-login>前往AIONE登录</a>
+      <p class="aione-preview-auth__footnote">账号激活不会增加业务权限。登记资料审核与账号激活分别管理。</p>
+    </section>
+  </main>
+  <script type="module" src="/js/auth/employee-activation.js"></script>
+</body>
+</html>
