@@ -8,6 +8,16 @@
   },
   "routes": [
     {
+      "src": "/employee-activation(?:\\.html)?/?",
+      "headers": {
+        "Content-Security-Policy": "frame-ancestors 'none'",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Cache-Control": "no-store"
+      },
+      "continue": true
+    },
+    {
       "src": "/backend(?:/.*)?",
       "status": 404
     },

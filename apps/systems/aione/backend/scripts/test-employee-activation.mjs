@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import express from 'express';
+import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {activationFixture} from './activation-test-fixture.mjs';
 import {createEmployeeAuthService} from '../src/auth/employee-auth-service.js';
 import {createEmployeeAuthHttp} from '../src/http/employee-auth.js';
 import {createEmployeeAuthAdminRouter} from '../src/routes/employee-auth-admin.js';
 import {createEmployeeMaster} from '../src/services/employee-master.js';
+import {installRequestBodyParsers} from '../src/http/request-body.js';
 const f=await activationFixture(),{pool}=f,s=createEmployeeAuthService(pool);
 const password='Synthetic employee chooses this password!';
 const cases=[];
@@ -14,6 +16,15 @@ const complete=(e,i,extra={})=>s.activate({token:i.token,memberId:e.memberId,ema
 async function test(name,fn){await fn();cases.push(name);}
 let server;
 try{
+  await test('deployed activation page forbids framing and caching',async()=>{
+    const config=JSON.parse(await readFile(new URL('../../vercel.json',import.meta.url),'utf8'));
+    for(const path of ['/employee-activation.html','/employee-activation','/employee-activation.html/']){
+      const headers=config.routes.find(route=>route.headers && new RegExp('^'+route.src+'$').test(path))?.headers;
+      assert.equal(headers?.['X-Frame-Options'],'DENY');
+      assert.equal(headers?.['Content-Security-Policy'],"frame-ancestors 'none'");
+      assert.equal(headers?.['Cache-Control'],'no-store');
+    }
+  });
   await test('first activation reuses identity and credentials without permissions or automatic session',async()=>{
     const e=await f.add(),i=await issue(e),before=(await pool.query('SELECT count(*)::int n FROM people')).rows[0].n;
     assert.equal((await s.activationInfo({token:i.token,address:'info-test'})).memberId,e.memberId);
@@ -59,22 +70,25 @@ try{
   });
   await test('HTTP origin, administrator boundary, disabled feature, request size and success',async()=>{
     const e=await f.add(),origin='https://activation.example.invalid',adminToken='isolated-activation-management-token-000000';
-    const app=express();app.use(express.json({limit:'8kb'}));
-    app.use('/auth',createEmployeeAuthHttp(pool,{origins:[origin],activationEnabled:true}).router);
+    const app=express();installRequestBodyParsers(app);
+    app.post('/asset-parser-regression',(req,res)=>res.json({length:req.body.data.length}));
+    app.use('/api/v1/auth',createEmployeeAuthHttp(pool,{origins:[origin],activationEnabled:true}).router);
     app.use('/off',createEmployeeAuthHttp(pool,{origins:[origin]}).router);
-    app.use('/admin',createEmployeeAuthAdminRouter(pool,{managementToken:adminToken,activationEnabled:true}));
+    app.use('/api/v1/employee-auth-admin',createEmployeeAuthAdminRouter(pool,{managementToken:adminToken,activationEnabled:true}));
     app.use((err,_req,res,_next)=>res.status(err.status||500).json({message:'Rejected request'}));
     server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const url='http://127.0.0.1:'+server.address().port;
     const post=(path,body,headers={})=>fetch(url+path,{method:'POST',headers:{'content-type':'application/json',origin,'x-aione-request':'1',...headers},body:JSON.stringify(body)});
     const request={personId:e.memberId,email:e.loginEmail,actor:'isolated-hr',requestId:randomUUID()};
-    assert.equal((await post('/admin/activation/issue',request)).status,403);
-    const issued=await post('/admin/activation/issue',request,{'x-aione-connector-token':adminToken});assert.equal(issued.status,200);assert.equal(issued.headers.get('cache-control'),'no-store');const i=await issued.json();
-    assert.equal((await post('/auth/activation/info',{token:i.token},{origin:'https://evil.invalid'})).status,403);
+    assert.equal((await post('/api/v1/employee-auth-admin/activation/issue',request)).status,403);
+    const issued=await post('/api/v1/employee-auth-admin/activation/issue',request,{'x-aione-connector-token':adminToken});assert.equal(issued.status,200);assert.equal(issued.headers.get('cache-control'),'no-store');const i=await issued.json();
+    assert.equal((await post('/api/v1/auth/activation/info',{token:i.token},{origin:'https://evil.invalid'})).status,403);
     assert.equal((await post('/off/activation/info',{token:i.token})).status,404);
-    assert.equal((await post('/auth/activation/info',{token:'x'.repeat(10000)})).status,413);
-    assert.equal((await post('/auth/activation/info',{token:i.token})).status,200);
-    const done=await post('/auth/activation/complete',{token:i.token,memberId:e.memberId,email:e.loginEmail,newPassword:password});assert.equal(done.status,200);assert.equal(done.headers.get('set-cookie'),null);
-    assert.equal((await post('/auth/activation/complete',{token:i.token,memberId:e.memberId,email:e.loginEmail,newPassword:password})).status,403);
+    assert.equal((await post('/api/v1/auth/activation/info',{token:'x'.repeat(10000)})).status,413);
+    assert.equal((await post('/api/v1/employee-auth-admin/activation/issue',{data:'x'.repeat(10000)},{'x-aione-connector-token':adminToken})).status,413);
+    assert.equal((await post('/asset-parser-regression',{data:'x'.repeat(10000)})).status,200);
+    assert.equal((await post('/api/v1/auth/activation/info',{token:i.token})).status,200);
+    const done=await post('/api/v1/auth/activation/complete',{token:i.token,memberId:e.memberId,email:e.loginEmail,newPassword:password});assert.equal(done.status,200);assert.equal(done.headers.get('set-cookie'),null);
+    assert.equal((await post('/api/v1/auth/activation/complete',{token:i.token,memberId:e.memberId,email:e.loginEmail,newPassword:password})).status,403);
     await new Promise(r=>server.close(r));server=null;
   });
   await test('audit and persisted invitations exclude plaintext passwords and bearer tokens',async()=>{
