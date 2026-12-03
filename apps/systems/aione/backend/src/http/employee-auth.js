@@ -7,7 +7,7 @@ export function sessionCookie(header) {
   const values=String(header||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(SESSION_COOKIE+'='));
   return values.length===1?values[0].slice(SESSION_COOKIE.length+1):'';
 }
-export function createEmployeeAuthHttp(pool,{origins,googleClientId,verifyGoogle}={}) {
+export function createEmployeeAuthHttp(pool,{origins,googleClientId,verifyGoogle,activationEnabled=false}={}) {
   const service=createEmployeeAuthService(pool), router=Router();
   const allowed=new Set(origins||['https://aione.miwa-happyhouse.com']);
   const google=new OAuth2Client();
@@ -27,6 +27,12 @@ export function createEmployeeAuthHttp(pool,{origins,googleClientId,verifyGoogle
   router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
   router.use(sameOrigin);
   const handle=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){res.status(e.status||503).json({message:e.status?e.message:'认证服务暂时不可用，请稍后重试'});}};
+  const activationAddress=req=>req.get('x-aione-proxy')==='vercel-wif-v1'?req.get('x-aione-client-address')||req.socket.remoteAddress:req.socket.remoteAddress;
+  if(activationEnabled){
+    // Token stays in the URL fragment and POST body, never query/access logs.
+    router.post('/activation/info',handle(async(req,res)=>res.json(await service.activationInfo({token:req.body?.token,address:activationAddress(req)}))));
+    router.post('/activation/complete',handle(async(req,res)=>res.json(await service.activate({...req.body,address:activationAddress(req)}))));
+  }
   router.post('/login',handle(async(req,res)=>{
     // Address must be set by the trusted reverse proxy; never accept arbitrary XFF.
     const proxyAddress=req.get('x-aione-proxy')==='vercel-wif-v1'?req.get('x-aione-client-address'):null;

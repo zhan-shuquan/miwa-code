@@ -156,5 +156,101 @@ export function createEmployeeAuthService(pool) {
       await audit(c,current.person_id,current.person_id,'google-bind','success');
     });
   }
-  return {login,googleLogin,bindGoogle,session,changePassword,resetPassword,revokeAll,logout};
+  // First-password invitations reuse the same identity, hashing, credential,
+  // revocation, throttle and audit mechanisms as ordinary authentication.
+  const invitationDenied=()=>error('邀请无效、已失效或账号暂不允许激活，请联系管理员',403);
+  const validToken=t=>typeof t==='string'&&/^[A-Za-z0-9_-]{43}$/.test(t);
+  const normalizeEmail=value=>typeof value==='string'?value.trim().toLowerCase():'';
+  async function activationEmployee(c,id) {
+    const e=await employee(c,id);
+    const rows=(await c.query("SELECT key,value FROM selection_workspace_config WHERE key IN ('erp-employees','pool-grants','connector-health')")).rows;
+    const config=Object.fromEntries(rows.map(r=>[r.key,r.value]));
+    const snap=config['erp-employees'],health=config['connector-health'];
+    const fresh=t=>Number.isFinite(Date.parse(t))&&Date.now()-Date.parse(t)>=-60000&&Date.now()-Date.parse(t)<180000;
+    const keys=['research','collect','assign','manage','manageGrants'];
+    const identity=(await c.query('SELECT metadata FROM people WHERE id=$1',[id])).rows[0];
+    if(!e||!e.loginEmailVerified||!e.loginEmail||!e.employeeId||!e.permissionsManaged
+      ||identity?.metadata?.erpEmployeeId!==e.employeeId
+      ||snap?.authSchemaVersion!==1||snap?.permissionsSchemaVersion!==1
+      ||!fresh(snap.receivedAt)||!fresh(health?.lastSuccessAt)||health?.state==='failed'
+      ||keys.some(k=>typeof e.businessPermissions?.[k]!=='boolean'||config['pool-grants']?.[id]?.[k]!==e.businessPermissions[k]))throw invitationDenied();
+    return e;
+  }
+  async function issueActivation({personId,email,actor,requestId,expiresHours=24}) {
+    if(typeof personId!=='string'||!personId||personId.length>100||typeof actor!=='string'||!actor||actor.length>254
+      ||typeof requestId!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)
+      ||!Number.isInteger(expiresHours)||expiresHours<1||expiresHours>72)throw error('邀请参数无效');
+    return transaction(async c=>{
+      await c.query("SELECT pg_advisory_xact_lock(hashtext('employee-master-cache'))");
+      const e=await activationEmployee(c,personId);
+      if(normalizeEmail(email)!==normalizeEmail(e.loginEmail))throw invitationDenied();
+      const cred=await credential(c,personId);
+      if(cred.password_hash||cred.activated_at)throw error('账号已有凭证，不能使用首次激活邀请重置密码',409);
+      const prior=(await c.query('SELECT * FROM aione_activation_invitations WHERE request_id=$1',[requestId])).rows[0];
+      if(prior){
+        if(prior.person_id!==personId||prior.email!==normalizeEmail(email)||prior.authorized_by!==actor)throw error('邀请请求标识冲突',409);
+        // Never recover plaintext tokens. Lost delivery is handled by a new
+        // request ID, which invalidates the previous invitation atomically.
+        return {id:prior.id,alreadyIssued:true,expiresAt:prior.expires_at,used:!!prior.used_at,revoked:!!prior.revoked_at};
+      }
+      await c.query('UPDATE aione_activation_invitations SET revoked_at=now() WHERE person_id=$1 AND used_at IS NULL AND revoked_at IS NULL',[personId]);
+      const token=newSessionToken(),id=newSessionToken();
+      const row=(await c.query(`INSERT INTO aione_activation_invitations(id,request_id,person_id,employee_id,email,token_hash,auth_epoch,authorized_by,expires_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,now()+make_interval(hours=>$9)) RETURNING expires_at`,
+        [id,requestId,personId,e.employeeId,normalizeEmail(email),tokenDigest(token),cred.auth_epoch,actor,expiresHours])).rows[0];
+      await audit(c,personId,actor,'activation-invite','issued-or-replaced');
+      return {id,token,expiresAt:row.expires_at};
+    });
+  }
+  async function revokeActivation({personId,id,actor}) {
+    if(typeof personId!=='string'||typeof id!=='string'||typeof actor!=='string'||!actor)throw error('撤销参数无效');
+    return transaction(async c=>{
+      await c.query("SELECT pg_advisory_xact_lock(hashtext('employee-master-cache'))");
+      const row=(await c.query('SELECT id FROM aione_activation_invitations WHERE id=$1 AND person_id=$2 FOR UPDATE',[id,personId])).rows[0];
+      if(!row)throw invitationDenied();
+      await c.query('UPDATE aione_activation_invitations SET revoked_at=COALESCE(revoked_at,now()) WHERE id=$1 AND used_at IS NULL',[id]);
+      await audit(c,personId,actor,'activation-invite','revoked');
+      return {ok:true};
+    });
+  }
+  async function activationProof(c,token) {
+    if(!validToken(token))throw invitationDenied();
+    const proof=(await c.query('SELECT * FROM aione_activation_invitations WHERE token_hash=$1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now()',[tokenDigest(token)])).rows[0];
+    if(!proof)throw invitationDenied();
+    const e=await activationEmployee(c,proof.person_id);
+    const cred=(await c.query('SELECT * FROM aione_auth_credentials WHERE person_id=$1',[proof.person_id])).rows[0];
+    if(e.employeeId!==proof.employee_id||normalizeEmail(e.loginEmail)!==proof.email||!cred||cred.password_hash||cred.activated_at||String(cred.auth_epoch)!==String(proof.auth_epoch))throw invitationDenied();
+    return {proof,e};
+  }
+  async function activationInfo({token,address='unknown'}) {
+    if(await throttle('activation-info:'+tokenDigest(token),'activation:'+address))throw error('请求过于频繁，请稍后重试',429);
+    const {proof}=await activationProof(pool,token);
+    const [local,domain]=proof.email.split('@');
+    return {memberId:proof.person_id,emailHint:local.slice(0,1)+'***@'+domain,expiresAt:proof.expires_at};
+  }
+  async function activate({token,memberId,email,newPassword,address='unknown'}) {
+    if(!validToken(token)||await throttle('activation:'+tokenDigest(token),'activation:'+address))throw invitationDenied();
+    try {
+      // Reject bad/expired invitations before expensive password work. Recheck
+      // under the same lock as employee sync immediately before the write.
+      await activationProof(pool,token);
+      const hashed=await hashPassword(newPassword);
+      return await transaction(async c=>{
+        await c.query("SELECT pg_advisory_xact_lock(hashtext('employee-master-cache'))");
+        const {proof}=await activationProof(c,token);
+        if(memberId!==proof.person_id||normalizeEmail(email)!==proof.email)throw invitationDenied();
+        const cred=await credential(c,proof.person_id);
+        if(cred.password_hash||cred.activated_at||String(cred.auth_epoch)!==String(proof.auth_epoch))throw invitationDenied();
+        await c.query('UPDATE aione_auth_credentials SET password_hash=$2,must_change=false,temporary_expires_at=NULL,activated_at=now(),updated_at=now() WHERE person_id=$1',[proof.person_id,hashed]);
+        await revoke(c,proof.person_id);
+        await c.query('UPDATE aione_activation_invitations SET used_at=now() WHERE id=$1',[proof.id]);
+        await audit(c,proof.person_id,proof.person_id,'self-activation','success');
+        return {ok:true,message:'密码已设置，请使用员工编号或已核验邮箱登录'};
+      });
+    } catch(e) {
+      await audit(pool,null,null,'self-activation',e.status?'rejected':'unavailable');
+      throw e;
+    }
+  }
+  return {login,googleLogin,bindGoogle,session,changePassword,resetPassword,revokeAll,logout,issueActivation,revokeActivation,activationInfo,activate};
 }

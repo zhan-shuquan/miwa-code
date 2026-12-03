@@ -6,7 +6,7 @@ import {tokenDigest} from '../auth/password-credentials.js';
 
 // Existing outbound connector carries encrypted ERP management commands.
 // No passwords or hashes enter normal employee snapshots or connector logs.
-export function createEmployeeAuthAdminRouter(pool,{managementToken,privatePem}={}) {
+export function createEmployeeAuthAdminRouter(pool,{managementToken,privatePem,activationEnabled=false}={}) {
   const router=Router(), service=createEmployeeAuthService(pool);
   const envelope=privatePem?createAdminEnvelope(privatePem):null;
   router.use((req,res,next)=>{
@@ -19,6 +19,11 @@ export function createEmployeeAuthAdminRouter(pool,{managementToken,privatePem}=
     if(!envelope)return res.status(503).json({message:'员工认证管理尚未配置'});
     res.json({publicPem:envelope.publicPem,keyId:envelope.keyId});
   });
+  if(activationEnabled){
+    const activationRoute=fn=>async(req,res)=>{try{res.json(await fn(req.body||{}));}catch(e){res.status(e.status||503).json({message:e.status?e.message:'邀请操作暂时不可用，请核查后重试'});}};
+    router.post('/activation/issue',activationRoute(body=>service.issueActivation(body)));
+    router.post('/activation/revoke',activationRoute(body=>service.revokeActivation(body)));
+  }
   router.post('/status',async(req,res)=>{
     const ids=req.body?.personIds;
     if(!Array.isArray(ids)||ids.length>1000||ids.some(x=>typeof x!=='string'||x.length>100))return res.status(400).json({message:'人员请求无效'});

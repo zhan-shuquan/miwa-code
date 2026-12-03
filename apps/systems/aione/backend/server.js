@@ -1,4 +1,4 @@
-import { uploadJsonLimit } from "./src/services/selection-upload-policy.js";
+import {installRequestBodyParsers} from './src/http/request-body.js';
 import express from "express";
 import pool from "./db.js";
 import coreRouter from "./src/routes/core.js";
@@ -27,7 +27,7 @@ import {createEmployeeAuthAdminRouter} from './src/routes/employee-auth-admin.js
 const app = express();
 
 app.disable("x-powered-by");
-app.use(express.json({ limit: uploadJsonLimit })); // Asset cap includes base64 overhead; workbook limits remain separately validated.
+installRequestBodyParsers(app);
 
 // Local Preview may run the static frontend on :5500 and Backend on :8080.
 const corsOrigins = new Set(String(process.env.AIONE_CORS_ORIGINS || "http://127.0.0.1:5500,http://localhost:5500").split(",").map((item) => item.trim()).filter(Boolean));
@@ -103,13 +103,14 @@ if (designCenterPreviewEnabled) {
 }
 
 const employeeAuthEnabled=process.env.AIONE_EMPLOYEE_AUTH_ENABLED==='true';
-const employeeAuth=employeeAuthEnabled?createEmployeeAuthHttp(pool,{googleClientId:process.env.AIONE_GOOGLE_CLIENT_ID}):null;
+const activationEnabled=process.env.AIONE_EMPLOYEE_ACTIVATION_ENABLED==='true';
+const employeeAuth=employeeAuthEnabled?createEmployeeAuthHttp(pool,{googleClientId:process.env.AIONE_GOOGLE_CLIENT_ID,activationEnabled}):null;
 if(employeeAuth) {
   app.use('/api/v1/auth',employeeAuth.router);
 }
 if(process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY) {
   app.use('/api/v1/employee-auth-admin',createEmployeeAuthAdminRouter(pool,{
-    managementToken:process.env.AIONE_CONNECTOR_TOKEN,privatePem:process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY
+    managementToken:process.env.AIONE_CONNECTOR_TOKEN,privatePem:process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY,activationEnabled
   }));
 }
 // Production requests resolve a canonical employee, never caller-supplied actor IDs.
