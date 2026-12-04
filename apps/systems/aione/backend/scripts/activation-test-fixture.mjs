@@ -15,13 +15,13 @@ export async function activationFixture(){
   const zero={research:false,collect:false,assign:false,manage:false,manageGrants:false};
   const put=(key,value)=>pool.query('INSERT INTO selection_workspace_config(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value',[key,value]);
   async function sync(){
-    await put('erp-employees',{authSchemaVersion:1,permissionsSchemaVersion:1,receivedAt:new Date().toISOString(),employees});
+    await put('erp-employees',{authSchemaVersion:1,permissionsSchemaVersion:1,platformPermissionsSchemaVersion:1,receivedAt:new Date().toISOString(),employees});
     await put('pool-grants',Object.fromEntries(employees.map(e=>[e.memberId,e.businessPermissions])));
     await put('connector-health',{state:'succeeded',lastSuccessAt:new Date().toISOString()});
   }
   async function add(){
     const id='TEST-ACT-'+randomUUID();
-    const e={memberId:id,employeeId:'HR-'+id,name:'隔离激活测试员工',status:'Active',loginEnabled:true,loginEmail:id.toLowerCase()+'@example.invalid',loginEmailVerified:true,permissionsManaged:true,businessPermissions:{...zero}};
+    const e={memberId:id,employeeId:'HR-'+id,name:'隔离激活测试员工',status:'Active',loginEnabled:true,loginEmail:id.toLowerCase()+'@example.invalid',loginEmailVerified:true,platformPermissions:{manageInvitations:false},permissionsManaged:true,businessPermissions:{...zero}};
     await pool.query("INSERT INTO people(id,display_name,status,metadata) VALUES($1,'隔离激活测试员工','active',$2)",[id,{erpEmployeeId:e.employeeId}]);
     employees.push(e);await sync();return e;
   }

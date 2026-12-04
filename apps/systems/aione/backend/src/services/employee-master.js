@@ -29,11 +29,16 @@ export function validateEmployeeSnapshot(input) {
       if(typeof value!=='object'||Array.isArray(value)||Object.entries(value).some(([k,v])=>!keys.includes(k)||typeof v!=='boolean'))fail('ERP业务权限无效');
       row.businessPermissions=Object.fromEntries(keys.map(k=>[k,value[k]===true]));
     }
+    if(input.platformPermissionsSchemaVersion===1){
+      const value=source.platformPermissions;
+      if(!value || typeof value!=='object' || Array.isArray(value) || typeof value.manageInvitations!=='boolean' || Object.keys(value).some(k=>k!=='manageInvitations'))fail('ERP平台权限无效');
+      row.platformPermissions={manageInvitations:value.manageInvitations};
+    }
     return row;
   });
   const verifiedEmails=employees.filter(e=>e.loginEmailVerified).map(e=>e.loginEmail);
   if(new Set(verifiedEmails).size!==verifiedEmails.length)fail('ERP登录邮箱重复');
-  return {schemaVersion:1, authSchemaVersion:input.authSchemaVersion===1?1:0, identitySchemaVersion:input.identitySchemaVersion===1?1:0, permissionsSchemaVersion:input.permissionsSchemaVersion===1?1:0, capturedAt:input.capturedAt, version:String(input.version || ''), receivedAt:new Date().toISOString(), employees};
+  return {schemaVersion:1, platformPermissionsSchemaVersion:input.platformPermissionsSchemaVersion===1?1:0, authSchemaVersion:input.authSchemaVersion===1?1:0, identitySchemaVersion:input.identitySchemaVersion===1?1:0, permissionsSchemaVersion:input.permissionsSchemaVersion===1?1:0, capturedAt:input.capturedAt, version:String(input.version || ''), receivedAt:new Date().toISOString(), employees};
 }
 export function createEmployeeMaster({pool,config,putConfig,allowTestIdentities=false}) {
   async function receive(input,c=pool) {
@@ -44,6 +49,7 @@ export function createEmployeeMaster({pool,config,putConfig,allowTestIdentities=
     if(previous?.identitySchemaVersion===1 && snapshot.identitySchemaVersion!==1)fail('拒绝降级人员登录授权快照',409);
     if(previous?.permissionsSchemaVersion===1 && snapshot.permissionsSchemaVersion!==1)fail('拒绝降级人员权限快照',409);
     if(previous?.authSchemaVersion===1 && snapshot.authSchemaVersion!==1)fail('拒绝降级人员登录控制快照',409);
+    if(previous?.platformPermissionsSchemaVersion===1 && snapshot.platformPermissionsSchemaVersion!==1)fail('拒绝降级平台权限快照',409);
     if(snapshot.authSchemaVersion===1) {
       // Revoke permanently before committing a disabled/departed/removed projection.
       const disabled=(previous?.employees||[]).filter(old=>{
