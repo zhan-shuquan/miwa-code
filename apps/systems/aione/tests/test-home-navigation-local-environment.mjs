@@ -24,20 +24,30 @@ const homes=Object.keys(HOME_REGISTRY);assert.equal(homes.length,12);
 globalThis.window={AIONE_SELECTION_WORKSPACE_ENABLED:true,location:{hostname:'example.test'}};
 const elements=[...homes,'calendar','ai-office','unregistered'].map(route=>({dataset:{headerRoute:route},hidden:false}));
 globalThis.document={querySelectorAll:selector=>selector==='[data-header-route]'?elements:elements.filter(e=>e.dataset.headerRoute==='work')};
-let manage=true;
+const calls=[];
+for (const [profile, invite] of [['86000',true],['86004',false],['86009',false],['no-selection',false]]) {
+  globalThis.fetch=async path=>{calls.push(path);return {ok:true,json:async()=>({manageInvitations:invite})};};
+  await configureSelectionNavigation();
+  for (const home of homes) {
+    assert.equal(elements.find(e=>e.dataset.headerRoute===home).hidden,false,`${profile}: ${home}`);
+    assert.equal(selectionRouteAllowed(home),true);
+  }
+  assert.equal(window.AIONE_MANAGE_INVITATIONS,invite);
+  assert.equal(selectionRouteAllowed('work-mine'),true);
+  assert.equal(selectionRouteAllowed('company-positioning'),true);
+  assert.equal(selectionRouteAllowed('unregistered'),false);
+  assert.equal(selectionRouteAllowed('work-batch'),false);
+}
+assert(calls.every(path=>path.endsWith('/employee-invitations/capabilities')),'Navigation must not query selection grants');
 let release;
 globalThis.fetch=()=>new Promise(resolve=>{release=resolve;});
 const pending=configureSelectionNavigation();
-assert.equal(elements.find(e=>e.dataset.headerRoute==='finance-home').hidden,true);
-release({ok:true,json:async()=>({permissions:{manage:true}})});await pending;
-globalThis.fetch=async()=>({ok:true,json:async()=>({permissions:{manage}})});
+assert.equal(elements.find(e=>e.dataset.headerRoute==='finance-home').hidden,false);
+assert.equal(window.AIONE_MANAGE_INVITATIONS,false);
+release({ok:true,json:async()=>({manageInvitations:false})});await pending;
+globalThis.fetch=async()=>{throw Error('offline')};
 await configureSelectionNavigation();
-for (const home of homes) {assert.equal(elements.find(e=>e.dataset.headerRoute===home).hidden,false);assert.equal(selectionRouteAllowed(home),true);}
-assert.equal(selectionRouteAllowed('unregistered'),false);
-manage=false;await configureSelectionNavigation();
-for(const home of ['business-home','relations-home','finance-home','analysis','shared-home']) {
-  assert.equal(elements.find(e=>e.dataset.headerRoute===home).hidden,true);assert.equal(selectionRouteAllowed(home),false);
-}
-for(const route of ['work','calendar','product-home','ai-office']) assert.equal(elements.find(e=>e.dataset.headerRoute===route).hidden,false);
-globalThis.fetch=async()=>{throw Error('offline')};await configureSelectionNavigation();assert.equal(selectionRouteAllowed('finance-home'),false);
-console.log('PASS: 12 original homes, ERP admin/ordinary/offline navigation, JP/CN local clocks, unknown/missing coordinates');
+assert.equal(window.AIONE_MANAGE_INVITATIONS,false);
+for(const home of homes)assert.equal(elements.find(e=>e.dataset.headerRoute===home).hidden,false);
+assert.equal(elements.find(e=>e.dataset.headerRoute==='work').href,'#/work');
+console.log('PASS: all 12 homes for four profiles, nested routes, offline navigation, independent invitation authorization, JP/CN local clocks');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {applyDefaults,fieldsFor,validateData,stockFor} from '../src/services/selection-workspace-contract.js';
-const snapshot=JSON.parse(await readFile(new URL('../../../../../.local/erp8081-production-snapshot.json',import.meta.url),'utf8'));
+const snapshot=JSON.parse(await readFile(process.env.AIONE_TEST_SNAPSHOT_PATH || new URL('../../../../../.local/erp8081-production-snapshot.json',import.meta.url),'utf8'));
 // Use ERP metadata; exercise configured alternatives rather than duplicating runtime defaults.
 const defaults=Object.fromEntries(snapshot.fields.map(f=>[f.id,f.default]));
 const fresh=applyDefaults({},snapshot);

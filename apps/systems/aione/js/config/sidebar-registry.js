@@ -93,7 +93,6 @@ function buildWorkItems() {
     { id:"work-home", label:"工作概览", route:"work", icon:"work", children:[] },
     { id:"work-mine", label:"我的工作", route:"work-mine", icon:"work", children:[] },
     { id:"work-assigned", label:"我安排的", route:"work-assigned", icon:"work", children:[] },
-    { id:"work-batch", label:"批量安排工作", route:"work-batch", icon:"file", children:[] },
     { id:"work-following", label:"我的关注", route:"work-following", icon:"notification", children:[], sectionGapBefore:true },
     { id:"work-favorites", label:"我的收藏", route:"work?view=favorites", icon:"brand", children:[] },
     { id:"work-learning", label:"我的学习", route:"work?view=learning", icon:"knowledge", children:[] },
@@ -155,7 +154,6 @@ function buildPlatformItems(rootId) {
   if(selectionWorkspaceEnabled()) {
     const definitions={
       'product-home':[['选品池','product-home?view=pool'],['选品录入','product-home?view=entry'],['选品一览','product-home?view=list']],
-      work:[['工作台','work']],
       'talent-home':[['我的档案','talent-home?section=my-profile'],...(window.AIONE_MANAGE_INVITATIONS?[['员工账号邀请','talent-home?section=account-invitations']]:[])],
       settings:[['ERP连接与同步','settings?section=selection-sync'],['表单布局','settings?section=selection-layout']]
     };

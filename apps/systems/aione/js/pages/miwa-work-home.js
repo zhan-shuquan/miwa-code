@@ -1,5 +1,4 @@
 import { aioneApi } from "../services/aione-api-client.js";
-import { getCollaborationData } from "../data/collaboration-store.js";
 import { announceWorkItemsChanged, computeWorkAttention } from "../services/work-attention-service.js?v=20260826-v1.9.30.2-work-attention";
 import { renderSemanticIcons } from "../config/semantic-icons.js?v=20260824-v1.9.5-sidebar-aside-lock-candidate";
 import { MIWA_BUSINESSES } from "../data/miwa-business-home-content.js";
@@ -48,7 +47,7 @@ const ROUTE_TITLES=Object.freeze({
   ...Object.fromEntries(MIWA_BUSINESSES.map((item)=>[`work-business-${item.id}`,`${item.name}工作`]))
 });
 const ROUTE_SUBTITLES=Object.freeze({
-  work:"理解工作之家为什么存在、怎样运行以及每个章节怎么使用。",
+  work:"查看与我相关的工作、待办与协作事项。",
   "work-mine":"从过去未完、当前应办到未来安排，连续管理当前用户自己的工作。",
   "work-assigned":"查看由当前用户安排给他人的工作；与负责人的“我的工作”读取同一个工作编号。",
   "work-batch":"导入极简工作种子，由美和AI补全为待确认方案，再由管理者批量批准并派发。",
@@ -128,7 +127,6 @@ function normalizeRemote(item,personId){
   const moneySummary=Array.isArray(item.moneySummary)?item.moneySummary:[];
   return {...item,responsiblePersonId:responsible,ownerPersonId:responsible,assignedByPersonId:assignedBy,participants,moneySummary,relation:responsible===String(personId)?"mine":assignedBy===String(personId)&&responsible!==String(personId)?"assigned":creator===String(personId)?"created":item.isFollowing?"following":item.isParticipant?"participant":"shared",status:String(item.status||"pending").toLowerCase(),priority:String(item.priority||"normal").toLowerCase(),sourceSystem:item.sourceSystem||"aione",metadata:item.metadata&&typeof item.metadata==="object"?item.metadata:{},createdAt:item.createdAt||"",updatedAt:item.updatedAt||item.createdAt||"",isFollowing:Boolean(item.isFollowing),isLiked:Boolean(item.isLiked),likeCount:Number(item.likeCount||0)||0,activeSeconds:Number(item.activeSeconds||0)||0,isParticipant:Boolean(item.isParticipant),participantRole:item.participantRole||""};
 }
-function normalizeLocal(t,personId){return {id:t.id,title:t.title,description:t.description||"",goalSummary:t.goalSummary||"",expectedResult:t.expectedResult||"",status:t.status==="done"?"completed":t.status==="active"?"in_progress":String(t.status||"pending"),priority:t.priority||"normal",ownerPersonId:t.assigneeId||personId,createdByPersonId:t.creatorId||personId,workbenchCode:t.workbench||"",relatedObjectId:t.businessObjectId||"",sourceSystem:t.source||"local-preview",createdAt:t.createdAt||"",updatedAt:t.completedAt||t.createdAt||"",completedAt:t.completedAt||"",dueAt:t.dueDate||"",metadata:{sourceHash:t.route||"",...(t.metadata||{})},participants:[],moneySummary:Array.isArray(t.moneySummary)?t.moneySummary:[],activeSeconds:Number(t.activeSeconds||0)||0,relation:String(t.assigneeId||personId)===String(personId)?"mine":String(t.creatorId||"")===String(personId)?"created":"shared",isFollowing:localFollowingIds().has(String(t.id)),isLiked:localLikedIds().has(String(t.id)),likeCount:Number(t.likeCount||0)||0,isParticipant:false,participantRole:""};}
 function localFollowingIds(){try{return new Set(JSON.parse(localStorage.getItem("aione.work.following.v1")||"[]").map(String));}catch(_){return new Set();}}
 function saveLocalFollowing(ids){try{localStorage.setItem("aione.work.following.v1",JSON.stringify([...ids]));}catch(_){}}
 function localLikedIds(){try{return new Set(JSON.parse(localStorage.getItem("aione.work.liked.v1")||"[]").map(String));}catch(_){return new Set();}}
@@ -182,8 +180,8 @@ function mineTimeBucket(item,now=new Date()){
   return "current";
 }
 function mineRangeMatches(item,range="current"){return range==="all"||mineTimeBucket(item)===range;}
-function scopeEndpoint(interactionView="following"){const id=routeId();if(id==="work-following")return interactionView==="liked"?LIKED_WORK_ENDPOINT:FOLLOWING_WORK_ENDPOINT;if(id==="work-today"||id==="work-mine"||id==="work-summaries"||id==="work-pending"||id==="work-active"||id==="work-completed")return RELATED_WORK_ENDPOINT;return ALL_WORK_ENDPOINT;}
-function routeMatches(item,allItems,interactionView="following"){const id=routeId();if(id==="work-today"||id==="work-mine")return item.relation==="mine"&&!isCompleted(item);if(id==="work-assigned")return isAssignedByMe(item);if(id==="work-following")return interactionView==="liked"?item.isLiked:item.isFollowing;if(id==="work-summaries")return hasWorkSummary(item)&&summaryBelongsToMe(item);if(BUSINESS_ROUTE_MAP[id])return inferBusinessCode(item)===BUSINESS_ROUTE_MAP[id];if(id==="work-team")return true;if(id==="work-waiting")return hasWaitingSignal(item)&&item.status!=="waiting"&&item.status!=="blocked"&&!isCompleted(item);if(id==="work-blocked")return item.status==="blocked"||Boolean(item.metadata?.exceptionReason||item.metadata?.errorCode||item.metadata?.executionState==="error");if(id==="work-review")return item.status==="waiting";if(id==="work-records")return ["completed","cancelled","archived"].includes(item.status);if(id==="work-pending")return item.status==="pending";if(id==="work-active")return ["in_progress","active"].includes(item.status);if(id==="work-completed")return item.status==="completed";return true;}
+function scopeEndpoint(interactionView="following"){const id=routeId();if(id==="work-following")return interactionView==="liked"?LIKED_WORK_ENDPOINT:FOLLOWING_WORK_ENDPOINT;if(id==="work"||id==="work-today"||id==="work-mine"||id==="work-summaries"||id==="work-pending"||id==="work-active"||id==="work-completed")return RELATED_WORK_ENDPOINT;return ALL_WORK_ENDPOINT;}
+function routeMatches(item,allItems,interactionView="following"){const id=routeId();if(id==="work"||id==="work-today"||id==="work-mine")return item.relation==="mine"&&!isCompleted(item);if(id==="work-assigned")return isAssignedByMe(item);if(id==="work-following")return interactionView==="liked"?item.isLiked:item.isFollowing;if(id==="work-summaries")return hasWorkSummary(item)&&summaryBelongsToMe(item);if(BUSINESS_ROUTE_MAP[id])return inferBusinessCode(item)===BUSINESS_ROUTE_MAP[id];if(id==="work-team")return true;if(id==="work-waiting")return hasWaitingSignal(item)&&item.status!=="waiting"&&item.status!=="blocked"&&!isCompleted(item);if(id==="work-blocked")return item.status==="blocked"||Boolean(item.metadata?.exceptionReason||item.metadata?.errorCode||item.metadata?.executionState==="error");if(id==="work-review")return item.status==="waiting";if(id==="work-records")return ["completed","cancelled","archived"].includes(item.status);if(id==="work-pending")return item.status==="pending";if(id==="work-active")return ["in_progress","active"].includes(item.status);if(id==="work-completed")return item.status==="completed";return true;}
 function searchMatches(item,q){if(!q)return true;return [item.title,item.description,item.goalSummary,item.expectedResult,item.workbenchCode,item.relatedObjectType,item.relatedObjectId,item.metadata?.sourcePage,item.metadata?.nextAction,item.metadata?.workReason,sourceLabel(item),businessLabel(item),projectLabel(item),teamLabel(item),ownerLabel(item)].join(" ").toLowerCase().includes(q.toLowerCase());}
 function relationMatches(item,v){if(!v||v==="all")return true;if(v==="mine")return item.relation==="mine";if(v==="assigned")return isAssignedByMe(item);if(v==="created")return String(item.createdByPersonId||"")===String(identity().subjectId||"");if(v==="following")return item.isFollowing;if(v==="participant")return item.isParticipant&&!item.isFollowing;return true;}
 function memberMatches(item,v){if(!v||v==="all")return true;return String(item.ownerPersonId||"")===String(v);}
@@ -200,7 +198,7 @@ function moneyMatches(item,mode="all",minAmount=""){const rows=moneyRows(item),h
 function sortItems(items,sort){const arr=[...items];if(sort==="due")return arr.sort((a,b)=>(dateObject(a.dueAt)?.getTime()||Number.MAX_SAFE_INTEGER)-(dateObject(b.dueAt)?.getTime()||Number.MAX_SAFE_INTEGER));if(sort==="updated")return arr.sort((a,b)=>(dateObject(b.updatedAt)?.getTime()||0)-(dateObject(a.updatedAt)?.getTime()||0));if(sort==="created")return arr.sort((a,b)=>(dateObject(b.createdAt)?.getTime()||0)-(dateObject(a.createdAt)?.getTime()||0));if(sort==="priority")return arr.sort((a,b)=>({urgent:4,high:3,normal:2,low:1}[b.priority]||0)-({urgent:4,high:3,normal:2,low:1}[a.priority]||0));return arr.sort((a,b)=>todayScore(b)-todayScore(a));}
 
 function routeNote(id){
-  if(id==="work-mine"||id==="work-today")return "我的工作不是“日期=今天”：过去未完、当前应办和未来安排连续存在，工作不会因为跨过午夜就消失。";
+  if(id==="work"||id==="work-mine"||id==="work-today")return "我的工作不是“日期=今天”：过去未完、当前应办和未来安排连续存在，工作不会因为跨过午夜就消失。";
   if(id==="work-all")return "全部工作是统一工作事项入口：需要查、找、比较、筛选大量工作时使用同一Work Item Browser。";
   if(id==="work-following")return "关注是个人选择：用于持续跟踪和快速定位重要对象，不等于接手、不改变负责人，也不自动生成待办。";
   if(id==="work-summaries")return "我的总结只保留本人主动形成的高价值工作成果；普通工作不强制总结，正式总结可继续关联Google Docs与A4 PDF。";
@@ -228,7 +226,7 @@ function aside(items){
     [{label:"当前可见",value:`${items.length}项`},{label:"需要关注",value:`${m.attention}项`},{label:"原则",value:"看得到 ≠ 要处理 ≠ 能操作"}];
   window.dispatchEvent(new CustomEvent("aione:page-aside-context",{detail:{state:"standard",kicker:"工作之家 V2.0",title:ROUTE_TITLES[id]||"工作之家",text:routeNote(id),items:contextItems}}));
 }
-async function loadItems(interactionView="following"){const personId=identity().subjectId||"";try{const r=await aioneApi(scopeEndpoint(interactionView));return {items:(r.items||[]).map(x=>normalizeRemote(x,r.personId||personId)),mode:"database"};}catch(error){const local=getCollaborationData();return {items:(local.tasks||[]).map(x=>normalizeLocal(x,personId)),mode:"local",error};}}
+async function loadItems(interactionView="following"){const personId=identity().subjectId||"";try{const r=await aioneApi(scopeEndpoint(interactionView));return {items:(r.items||[]).map(x=>normalizeRemote(x,r.personId||personId)),mode:"database"};}catch(error){return {items:[],mode:"unavailable",error};}}
 
 function followButton(item,compact=false){return `<button class="miwa-work-follow${item.isFollowing?" is-following":""}" type="button" data-work-follow="${esc(item.id)}" aria-pressed="${item.isFollowing?"true":"false"}" title="${item.isFollowing?"取消关注":"关注工作动态"}">${item.isFollowing?"★ 已关注":"☆ 关注"}${compact?"":""}</button>`;}
 function likeButton(item){const count=Number(item.likeCount||0)||0;return `<button class="miwa-work-like${item.isLiked?" is-liked":""}" type="button" data-work-like="${esc(item.id)}" aria-pressed="${item.isLiked?"true":"false"}" title="${item.isLiked?"取消点赞":"点赞表示认可，不等于关注"}">👍${count?` <span>${count}</span>`:""}</button>`;}
@@ -257,7 +255,7 @@ function workProcessHtml(){return `<section class="miwa-work-process-strip" aria
 function paginationHtml(total,page){const pages=Math.max(1,Math.ceil(total/WORK_PAGE_SIZE)),safe=Math.min(Math.max(1,page),pages),start=total?(safe-1)*WORK_PAGE_SIZE+1:0,end=Math.min(total,safe*WORK_PAGE_SIZE);return `<footer class="miwa-work-pagination" data-work-pagination><span>当前显示 ${start}-${end} / ${total} 项 · 每页${WORK_PAGE_SIZE}项</span><nav aria-label="工作事项分页"><button type="button" data-work-page="prev" ${safe<=1?"disabled":""}>上一页</button><span>${safe} / ${pages}</span><button type="button" data-work-page="next" ${safe>=pages?"disabled":""}>下一页</button></nav></footer>`;}
 function openAIWorkCreate(){window.MIWAAI?.open?.("work-create");window.setTimeout(()=>{const input=document.getElementById("ai-secretary-command-input");if(!input)return;if(!input.value.trim())input.value="我要创建/交代一项工作：";input.focus();input.setSelectionRange?.(input.value.length,input.value.length);},80);}
 function browserShellHtml(){
-  const id=routeId(),presentation=pagePresentation(id),isMine=id==="work-mine"||id==="work-today",isFollowing=id==="work-following",isTeam=id==="work-team";
+  const id=routeId(),presentation=pagePresentation(id),isMine=id==="work"||id==="work-mine"||id==="work-today",isFollowing=id==="work-following",isTeam=id==="work-team";
   const relationSelect=`<select data-work-relation aria-label="关系"><option value="all">全部关系</option><option value="mine">我负责</option><option value="assigned">我布置</option><option value="participant">我参与</option><option value="created">我创建</option><option value="following">我关注</option></select>`;
   const me=identity(),memberSelect=isMine?`<select data-work-member aria-label="成员" disabled><option value="${esc(me.subjectId||"me")}">${esc(me.displayName||"当前用户")}</option></select>`:`<select data-work-member aria-label="成员"><option value="all">全部成员</option></select>`;
   const fullToolbar=presentation==="browser"?`${workSearchHtml()}${relationSelect}<select data-work-business aria-label="事业">${businessOptionsHtml()}</select>${memberSelect}<select data-work-status aria-label="状态">${STATUS_FILTERS.map(([v,l])=>`<option value="${v}">${v==="all"?"全部状态":l}</option>`).join("")}</select><select data-work-priority aria-label="优先级">${PRIORITY_FILTERS.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select>${timeFilterHtml()}<div class="miwa-work-filter-actions"><button class="miwa-work-more-filter" type="button" data-work-more-filter>更多筛选 <span data-work-more-count></span></button><button class="miwa-work-reset" type="button" data-work-reset hidden>重置</button></div>${toolbarActionsHtml({sort:true})}`:"";
@@ -334,7 +332,7 @@ function overviewHtml(items,mode){
   const page16=publicationPage({pageNumber:16,manualSection:"work-blocked",section:"PART 02｜状态说明02 异常处理",title:"异常处理｜集中解决真正阻止工作继续推进的问题",lead:"后台可以保留BLOCKED、errorCode等精确事实；前台统一用“异常处理”告诉员工：这里需要解决问题。",content:`${guideStepsHtml([["确认异常事实","区分业务阻塞、数据问题、系统错误、权限问题等。",""],["找到解决路径","美和AI可以给方案，但重大风险和最终责任仍由人承担。",""],["异常解除后继续原工作","恢复执行，不把异常处理变成第二套工作系统。",guideLink("work-all","进入全部工作筛选")]])}`,conclusion:"异常必须有人处理，也必须能够回到原工作继续推进。",bookLabel:"美和工作手册",version:"V2.0"});
   const page17=publicationPage({pageNumber:17,manualSection:"work-review",section:"PART 02｜状态说明03 待验收",title:"待验收｜“我做完了”只是提交结果，验收通过才真正闭环",lead:"待验收集中处理执行者已经提交结果、但业务责任尚未最终确认的工作。",content:`${guideStepsHtml([["查看执行结果","确认工作目标、结果摘要和实际证据。",""],["按美和工作9问检查","特别确认“怎样才算真正完成”是否满足。",""],["验收或退回继续处理","验收通过后形成闭环事实；不足则继续推进。",guideLink("work-all","进入全部工作筛选")]])}`,conclusion:"完成率和闭环率不是一回事；管理更应该关注后者。",bookLabel:"美和工作手册",version:"V2.0"});
   const page18=publicationPage({pageNumber:18,manualSection:"work-records",section:"PART 02｜第17章 工作记录与工作总结",title:"工作记录｜保存真实事实；有价值的工作再主动形成总结",lead:"所有闭环工作都可以留下真实事实，但普通工作不要求总结。只有少数有意义、有复用价值的成果，由本人主动发起，美和AI起草，人阅读判断、适当修改并确认。",content:`${guideStepsHtml([["先查真实事实","用本周 / 本月 / 本年、成员、事业等条件回看已闭环工作。",""],["有价值再总结","不是每项工作都写报告。值得留下的成果才形成总结，并继续关联Google Docs可编辑稿与A4 PDF归档稿。",""],["需要时再推广","上级可以洞察哪些总结值得团队或集团推广；推广范围和渠道属于后续正式组织能力，不在本版伪造数据。",guideLink("work-summaries","进入我的总结")]])}`,conclusion:"工作记录是事实账本；工作总结是少数高价值事实上的可选成果层。",bookLabel:"美和工作手册",version:"V2.0 · 验证中"});
-  const page19=publicationPage({pageNumber:19,section:"附录｜当前工作动态",title:"让组织自己保持同步，而不是靠反复开会广播信息",lead:`${mode==="database"?"当前读取AIONE正式工作事实。":"正式Backend暂未连接，当前使用本地预览工作记录。"} 工作动态帮助成员快速知道公司正在推进什么、哪里异常、最近有什么成果。`,content:`<div class="miwa-work-publication-kpis"><div><span>当前可见</span><strong>${m.total}</strong></div><div><span>今日建议</span><strong>${m.today}</strong></div><div><span>我的关注</span><strong>${m.following}</strong></div><div class="${m.blocked?"is-risk":""}"><span>异常</span><strong>${m.blocked}</strong></div><div><span>待验收</span><strong>${m.review}</strong></div><div><span>已闭环</span><strong>${m.completed}</strong></div></div><div class="miwa-publication-editorial-grid cols-2 compact">${businessHtml}</div>`,conclusion:"概览负责理解，我的工作负责个人连续执行，事业负责经营聚焦，团队负责协同，工作记录负责历史事实与总结关联。",bookLabel:"美和工作手册",version:"V2.0"});
+  const page19=publicationPage({pageNumber:19,section:"附录｜当前工作动态",title:"让组织自己保持同步，而不是靠反复开会广播信息",lead:`${mode==="database"?"当前读取AIONE正式工作事实。":"工作数据暂时无法读取，未显示工作记录。"} 工作动态帮助成员快速知道公司正在推进什么、哪里异常、最近有什么成果。`,content:`<div class="miwa-work-publication-kpis"><div><span>当前可见</span><strong>${m.total}</strong></div><div><span>今日建议</span><strong>${m.today}</strong></div><div><span>我的关注</span><strong>${m.following}</strong></div><div class="${m.blocked?"is-risk":""}"><span>异常</span><strong>${m.blocked}</strong></div><div><span>待验收</span><strong>${m.review}</strong></div><div><span>已闭环</span><strong>${m.completed}</strong></div></div><div class="miwa-publication-editorial-grid cols-2 compact">${businessHtml}</div>`,conclusion:"概览负责理解，我的工作负责个人连续执行，事业负责经营聚焦，团队负责协同，工作记录负责历史事实与总结关联。",bookLabel:"美和工作手册",version:"V2.0"});
   const page20=publicationPage({pageNumber:20,manualSection:"work-overview",section:"附录｜场景手册深链",title:"从哪里需要帮助，就直接定位到工作手册对应主标题",lead:"页面副标题负责马上理解；“查看工作手册”负责深入理解。用户不再先回到封面再翻目录。",content:`<div class="miwa-publication-editorial-grid cols-2"><article class="miwa-publication-editorial-card tone-green"><span>页面</span><h3>当前工作现场</h3><p>我的工作、全部工作、事业工作、团队工作、关注、总结和工作记录都拥有明确的一句话职责。</p></article><article class="miwa-publication-editorial-card tone-red"><span>手册</span><h3>对应章节主标题</h3><p>点击“查看工作手册”直接滚动到这一页对应章节；知识之家、电子出版中心和帮助中心的最终定位等后续正式开发时再统一梳理。</p></article></div>`,conclusion:"帮助不脱离业务现场；本版本只锁定工作之家场景深链，不扩展知识之家工程。",bookLabel:"美和工作手册",version:"V2.0"});
   return `<article class="miwa-work-manual miwa-publication-book" data-publication-book="work-home">${publicationCoverSpread(cover,back)}${publicationSpread(page2,page3,"work-chapters-01-02")}${publicationSpread(page4,page5,"work-chapters-03-04")}${publicationSpread(page6,page7,"work-chapters-05-06")}${publicationSpread(page8,page9,"work-chapters-07-08")}${publicationSpread(page10,page11,"work-chapters-09-10")}${publicationSpread(page12,page13,"work-chapters-11-12")}${publicationSpread(page14,page15,"work-chapters-13-14")}${publicationSpread(page16,page17,"work-chapters-15-16")}${publicationSpread(page18,page19,"work-chapter-17-appendix")}${publicationSingle(page20)}</article>`;
 
@@ -362,7 +360,7 @@ export async function initMiwaWorkHome(){
   publishWorkContext(null);
 
   const id=routeId();
-  const isOverview=id==="work";
+  const isOverview=id==="work"&&new URLSearchParams(window.location.hash.split("?")[1]).has("section");
   const isRecords=id==="work-records";
   const isSummary=id==="work-summaries";
   const isBatch=id==="work-batch";
@@ -475,7 +473,7 @@ export async function initMiwaWorkHome(){
 
   function rows(){
     let result=applyBrowserFilters(allItems,{useRoute:true});
-    if(id==="work-mine"||id==="work-today")result=result.filter(item=>mineRangeMatches(item,mineTimeRange));
+    if(id==="work"||id==="work-mine"||id==="work-today")result=result.filter(item=>mineRangeMatches(item,mineTimeRange));
     return result;
   }
 
@@ -514,7 +512,7 @@ export async function initMiwaWorkHome(){
   }
 
   function syncMineRange(){
-    if(id!=="work-mine"&&id!=="work-today")return;
+    if(id!=="work"&&id!=="work-mine"&&id!=="work-today")return;
     const base=applyBrowserFilters(allItems,{useRoute:true,ignoreStatus:true});
     const counts={before:0,current:0,future:0};
     for(const item of base){const bucket=mineTimeBucket(item);if(bucket in counts)counts[bucket]+=1;}
@@ -524,7 +522,7 @@ export async function initMiwaWorkHome(){
 
   function kpiBaseRows(){
     let base=applyBrowserFilters(allItems,{useRoute:true,ignoreStatus:true});
-    if(id==="work-mine"||id==="work-today")base=base.filter(item=>mineRangeMatches(item,mineTimeRange));
+    if(id==="work"||id==="work-mine"||id==="work-today")base=base.filter(item=>mineRangeMatches(item,mineTimeRange));
     return base;
   }
 
@@ -575,7 +573,7 @@ export async function initMiwaWorkHome(){
 
     window.MIWAHeader?.setWorkCount?.(m.attention);
     aside(allItems);
-    if(refs.error)refs.error.innerHTML=mode==="local"?`<div class="miwa-work-error">正式数据库暂时未连接，当前显示本地预览工作记录；正式关注与执行闭环需要AIONE Backend。</div>`:"";
+    if(refs.error)refs.error.innerHTML=mode==="unavailable"?`<div class="miwa-work-error" role="alert">工作数据暂时无法读取，请点击刷新重试。</div>`:"";
   }
 
   function renderRecords(){
@@ -597,7 +595,7 @@ export async function initMiwaWorkHome(){
     if(reset)reset.hidden=!(advancedCount||filters.relation!=="all"||filters.member!=="all"||filters.business!=="all"||summaryFilter!=="all"||(refs.search?.value||"").trim());
     window.MIWAHeader?.setWorkCount?.(metrics(allItems).attention);
     aside(allItems);
-    if(refs.error)refs.error.innerHTML=mode==="local"?`<div class="miwa-work-error">当前为本地预览事实；正式工作记录需要AIONE Backend工作数据。总结列只显示真实存在的总结信息，不生成假链接。</div>`:"";
+    if(refs.error)refs.error.innerHTML=mode==="unavailable"?`<div class="miwa-work-error" role="alert">工作数据暂时无法读取，请点击刷新重试。</div>`:"";
   }
 
   function renderSummaries(){
@@ -610,7 +608,7 @@ export async function initMiwaWorkHome(){
     syncViewControls();
     window.MIWAHeader?.setWorkCount?.(metrics(allItems).attention);
     aside(allItems);
-    if(refs.error)refs.error.innerHTML=mode==="local"?`<div class="miwa-work-error">当前为本地预览事实；只有后端真实存在总结字段时才会进入“我的总结”。Google Docs、PDF与推广能力将在正式总结对象接入后继续实现。</div>`:"";
+    if(refs.error)refs.error.innerHTML=mode==="unavailable"?`<div class="miwa-work-error" role="alert">工作数据暂时无法读取，请点击刷新重试。</div>`:"";
   }
 
   async function refresh(){
