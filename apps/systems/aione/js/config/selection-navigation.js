@@ -13,6 +13,8 @@ export function selectionWorkspaceEnabled() {
 }
 export async function configureSelectionNavigation() {
   if (!selectionWorkspaceEnabled()) return;
+  window.AIONE_MANAGE_INVITATIONS=false;
+  try {window.AIONE_MANAGE_INVITATIONS=(await aioneApi('/api/v1/employee-invitations/capabilities',{signal:AbortSignal.timeout(8000)})).manageInvitations===true;}catch{}
   // Reuse ERP-derived grants. This controls navigation only, never API authorization.
   fullHomeNavigation = false;
   const allowed = new Set([

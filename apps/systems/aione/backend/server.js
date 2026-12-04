@@ -102,6 +102,9 @@ if (designCenterPreviewEnabled) {
   app.use(express.static(previewRoot, { index: false, fallthrough: true, maxAge: 0 }));
 }
 
+import {createEmployeeInvitationsRouter} from './src/routes/employee-invitations.js';
+import {createInvitationMailer} from './src/integrations/invitation-mail.js';
+
 const employeeAuthEnabled=process.env.AIONE_EMPLOYEE_AUTH_ENABLED==='true';
 const activationEnabled=process.env.AIONE_EMPLOYEE_ACTIVATION_ENABLED==='true';
 const invitationMemberIds=process.env.AIONE_EMPLOYEE_INVITATION_MEMBER_IDS===undefined?null:process.env.AIONE_EMPLOYEE_INVITATION_MEMBER_IDS.split(',').map(x=>x.trim()).filter(Boolean);
@@ -129,6 +132,8 @@ if(process.env.AIONE_SELECTION_WORKSPACE_ENABLED==='true') {
   }));
   app.use(['/api/v1/product-lifecycle','/api/v1/design','/api/v1/design-center','/api/v1/rakuten-canonical','/api/v1/product-entry'],(_req,res)=>res.status(403).json({error:'此选品模式由ERP承接正式商品与自动化任务；旧入口未开放'}));
 }
+
+if(employeeAuth && activationEnabled)app.use('/api/v1/employee-invitations',createEmployeeInvitationsRouter(pool,{adminIds:(process.env.AIONE_EMPLOYEE_INVITATION_ADMIN_IDS||'').split(',').map(x=>x.trim()).filter(Boolean),memberIds:invitationMemberIds||[],mailer:createInvitationMailer()}));
 
 app.use("/api/v1/me", currentUserRouter);
 app.use("/api/v1/ai-secretary", aiSecretaryRouter);
