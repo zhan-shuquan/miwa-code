@@ -165,6 +165,13 @@ async function once() {
   }
 }
 let consecutiveFailures=0,lastSuccessAt=null;
+// Opt-in code only: existing task configuration and business cadence stay unchanged.
+if((process.env.AIONE_ARTWORK_READ_ENABLED==='true'||process.env.AIONE_IMAGE_PRODUCTION_ENABLED==='true') && process.env.AIONE_CONNECTOR_ONCE!=='1') {
+  const {createArtworkReadCycle}=await import('./artwork-read-connector.mjs');
+  const artworkCycle=createArtworkReadCycle({erp,api,production:process.env.AIONE_IMAGE_PRODUCTION_ENABLED==='true'});
+  const tick=async()=>{let count=0;try{count=await artworkCycle();}finally{setTimeout(tick,count?100:3000).unref();}};
+  void tick();
+}
 do {
   try {
     await audit({type:'cycle',state:'started',lastSuccessAt,consecutiveFailures});

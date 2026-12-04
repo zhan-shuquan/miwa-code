@@ -154,7 +154,7 @@ function buildRegistryHomeItems(rootId) {
 function buildPlatformItems(rootId) {
   if(selectionWorkspaceEnabled()) {
     const definitions={
-      'product-home':[['选品池','product-home?view=pool'],['选品录入','product-home?view=entry'],['选品一览','product-home?view=list']],
+      'product-home':[['选品池','product-home?view=pool'],['选品录入','product-home?view=entry'],['选品一览','product-home?view=list'],['图片制作','product-home?view=artwork']],
       work:[['工作台','work']],
       'talent-home':[['我的档案','talent-home?section=my-profile'],...(window.AIONE_MANAGE_INVITATIONS?[['员工账号邀请','talent-home?section=account-invitations']]:[])],
       settings:[['ERP连接与同步','settings?section=selection-sync'],['表单布局','settings?section=selection-layout']]

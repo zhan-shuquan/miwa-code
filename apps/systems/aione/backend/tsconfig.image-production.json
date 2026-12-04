@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strictNullChecks": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "files": [
+    "src/services/image-production.js",
+    "src/services/image-production-types.d.ts",
+    "src/routes/image-production.js",
+    "scripts/artwork-read-connector.mjs"
+  ]
+}

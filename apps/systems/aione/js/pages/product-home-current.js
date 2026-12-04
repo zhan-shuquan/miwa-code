@@ -139,6 +139,11 @@ function renderRoot(host,view){
 export async function initProductHomeCurrent(){
   const {selectionWorkspaceEnabled}=await import('../config/selection-navigation.js');
   if(selectionWorkspaceEnabled()){
+    if(new URLSearchParams(location.hash.split('?')[1]).get('view')==='artwork'){
+      const {initArtworkRead}=await import('./artwork-read.js');
+      await initArtworkRead(document.getElementById('app-main-host'));
+      window.dispatchEvent(new CustomEvent('aione:page-aside-context',{detail:{state:'hidden'}}));return true;
+    }
     const {initSelectionWorkspace}=await import('./selection-workspace.js');
     await initSelectionWorkspace(document.getElementById('app-main-host'));
     window.dispatchEvent(new CustomEvent('aione:page-aside-context',{detail:{state:'hidden'}}));return true;
