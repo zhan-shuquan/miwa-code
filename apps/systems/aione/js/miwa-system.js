@@ -148,6 +148,10 @@ function renderReservedRoute(route) {
 }
 
 async function renderCurrentRoute() {
+  if(getRouteId()==='talent-home' && new URLSearchParams(location.hash.split('?')[1]).get('section')==='account-invitations'){
+    const {initEmployeeInvitations}=await import('./pages/employee-invitations.js');
+    await initEmployeeInvitations(document.getElementById('app-main-host'));return;
+  }
   if(window.AIONE_EMPLOYEE_AUTH_ENABLED===true && getRouteId()==='employee-profile') {
     const {initEmployeeAccount}=await import('./auth/employee-account.js');
     await initEmployeeAccount(document.getElementById('app-main-host'));return;

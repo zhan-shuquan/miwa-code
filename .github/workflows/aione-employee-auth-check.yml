@@ -42,4 +42,5 @@ jobs:
           node --input-type=module -e "import pg from 'pg';const c=new pg.Client({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/postgres'});await c.connect();await c.query('CREATE DATABASE aione_activation_test');await c.end();"
           node scripts/test-employee-activation.mjs
           node scripts/test-invitation-email.mjs
+          node scripts/test-invitation-delivery.mjs
           python3 scripts/test-invitation-email-receipt.py

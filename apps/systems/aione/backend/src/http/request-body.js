@@ -4,6 +4,6 @@ import {uploadJsonLimit} from '../services/selection-upload-policy.js';
 // Authentication bodies must not inherit the much larger asset upload allowance.
 // Install before any general parser so rejected requests never reach auth handlers.
 export function installRequestBodyParsers(app) {
-  app.use(['/api/v1/auth/activation', '/api/v1/employee-auth-admin/activation'], express.json({limit:'8kb'}));
+  app.use(['/api/v1/auth/activation', '/api/v1/employee-auth-admin/activation', '/api/v1/employee-invitations'], express.json({limit:'8kb'}));
   app.use(express.json({limit:uploadJsonLimit}));
 }
