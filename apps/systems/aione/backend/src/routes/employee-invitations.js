@@ -1,7 +1,7 @@
 import {Router} from 'express';
 import {createEmployeeInvitationDelivery} from '../services/employee-invitation-delivery.js';
-export function createEmployeeInvitationsRouter(pool,{adminIds=[],memberIds=[],mailer}) {
-  const router=Router(),admins=new Set(adminIds),service=createEmployeeInvitationDelivery(pool,{memberIds,mailer});
+export function createEmployeeInvitationsRouter(pool,{adminIds=[],memberIds=[],allowActiveEmployees=false,mailer}) {
+  const router=Router(),admins=new Set(adminIds),service=createEmployeeInvitationDelivery(pool,{memberIds,allowActiveEmployees,mailer});
   const allowed=req=>req.aioneIdentity?.identitySource==='canonical_database'&&admins.has(req.aioneIdentity.personId);
   router.get('/capabilities',(req,res)=>{res.set('Cache-Control','no-store');res.json({manageInvitations:allowed(req)});});
   router.use((req,res,next)=>{res.set('Cache-Control','no-store');if(!allowed(req))return res.status(403).json({message:'仅平台账号管理员可以发送员工邀请'});next();});

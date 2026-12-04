@@ -1,19 +1,20 @@
 import {createEmployeeAuthService} from '../auth/employee-auth-service.js';
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
 const publicReceipt=r=>({requestId:r.request_id,memberId:r.person_id,email:r.email,state:r.state,updatedAt:r.updated_at});
-export function createEmployeeInvitationDelivery(pool,{memberIds=[],mailer,auth=createEmployeeAuthService(pool,{invitationMemberIds:memberIds})}) {
+export function createEmployeeInvitationDelivery(pool,{memberIds=[],allowActiveEmployees=false,mailer,auth=createEmployeeAuthService(pool,{invitationMemberIds:memberIds,allowActiveEmployees})}) {
   const scope=new Set(memberIds);
   async function employees(){return (await pool.query("SELECT value FROM selection_workspace_config WHERE key='erp-employees'")).rows[0]?.value?.employees||[];}
   async function list(){
     const rows=(await pool.query(`SELECT DISTINCT ON (person_id) * FROM aione_invitation_deliveries ORDER BY person_id,created_at DESC`)).rows;
-    const credentials=(await pool.query('SELECT person_id,password_hash IS NOT NULL AS password_set,activated_at,last_login_at FROM aione_auth_credentials WHERE person_id=ANY($1::text[])',[[...scope]])).rows;
-    return {mailReady:mailer.ready,employees:(await employees()).filter(e=>scope.has(e.memberId)).map(e=>{
+    const visible=(await employees()).filter(e=>allowActiveEmployees?e.status==='Active'&&e.memberId:scope.has(e.memberId));
+    const credentials=(await pool.query('SELECT person_id,password_hash IS NOT NULL AS password_set,activated_at,last_login_at FROM aione_auth_credentials WHERE person_id=ANY($1::text[])',[visible.map(e=>e.memberId)])).rows;
+    return {mailReady:mailer.ready,employees:visible.map(e=>{
       const c=credentials.find(c=>c.person_id===e.memberId),d=rows.find(r=>r.person_id===e.memberId);
-      return {memberId:e.memberId,name:e.name,email:e.loginEmail||'',loginEnabled:e.loginEnabled,status:e.status,passwordSet:!!c?.password_set,activatedAt:c?.activated_at,lastLoginAt:c?.last_login_at,delivery:d?publicReceipt(d):null};
+      return {memberId:e.memberId,name:e.name,email:e.loginEmail||'',loginEnabled:e.loginEnabled,status:e.status,accountOpened:!!(c?.password_set||c?.activated_at||c?.last_login_at),passwordSet:!!c?.password_set,activatedAt:c?.activated_at,lastLoginAt:c?.last_login_at,delivery:d?publicReceipt(d):null};
     })};
   }
   async function send({memberId,requestId,resend=false},actor){
-    if(!scope.has(memberId))throw fail('该员工尚未开放邀请',403);
+    if(!allowActiveEmployees&&!scope.has(memberId))throw fail('该员工尚未开放邀请',403);
     if(!/^[a-f0-9-]{36}$/.test(requestId||'')||typeof resend!=='boolean')throw fail('邀请请求无效');
     const c=await pool.connect();let locked=false;
     try{

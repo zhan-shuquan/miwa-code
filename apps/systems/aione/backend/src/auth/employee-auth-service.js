@@ -3,8 +3,8 @@ import { hashPassword, verifyPassword, validatePassword, newSessionToken, tokenD
 
 const denied = () => Object.assign(new Error('账号或密码错误，或暂时无法登录'), {status:401});
 const error = (message, status=400) => Object.assign(new Error(message), {status});
-export function createEmployeeAuthService(pool,{invitationMemberIds=null}={}) {
-  const invitationScope=invitationMemberIds===null?null:new Set(invitationMemberIds);
+export function createEmployeeAuthService(pool,{invitationMemberIds=null,allowActiveEmployees=false}={}) {
+  const invitationScope=allowActiveEmployees||invitationMemberIds===null?null:new Set(invitationMemberIds);
   async function transaction(fn) {
     const c = await pool.connect();
     try { await c.query('BEGIN'); const value = await fn(c); await c.query('COMMIT'); return value; }
@@ -173,7 +173,7 @@ export function createEmployeeAuthService(pool,{invitationMemberIds=null}={}) {
   const normalizeEmail=value=>typeof value==='string'?value.trim().toLowerCase():'';
   async function activationEmployee(c,id,{verifiesEmail=false,provision=false}={}) {
     if(invitationScope&&!invitationScope.has(id))throw invitationDenied();
-    if(verifiesEmail&&(!invitationScope||!invitationScope.has(id)))throw invitationDenied();
+    if(verifiesEmail&&!allowActiveEmployees&&(!invitationScope||!invitationScope.has(id)))throw invitationDenied();
     if(provision)await provisionInviteIdentity(c,id);
     const e=await employee(c,id);
     const rows=(await c.query("SELECT key,value FROM selection_workspace_config WHERE key IN ('erp-employees','pool-grants','connector-health')")).rows;
@@ -220,7 +220,7 @@ export function createEmployeeAuthService(pool,{invitationMemberIds=null}={}) {
       const e=await activationEmployee(c,personId,{verifiesEmail:verifyEmail,provision:verifyEmail});
       if(normalizeEmail(email)!==normalizeEmail(e.loginEmail))throw invitationDenied();
       const cred=await credential(c,personId);
-      if(cred.password_hash||cred.activated_at)throw error('账号已有凭证，不能使用首次激活邀请重置密码',409);
+      if(cred.password_hash||cred.activated_at||cred.last_login_at)throw error('账号已有凭证，不能使用首次激活邀请重置密码',409);
       const prior=(await c.query('SELECT * FROM aione_activation_invitations WHERE request_id=$1',[requestId])).rows[0];
       if(prior){
         if(prior.person_id!==personId||prior.email!==normalizeEmail(email)||prior.authorized_by!==actor||prior.verifies_email!==verifyEmail)throw error('邀请请求标识冲突',409);

@@ -107,14 +107,15 @@ import {createInvitationMailer} from './src/integrations/invitation-mail.js';
 
 const employeeAuthEnabled=process.env.AIONE_EMPLOYEE_AUTH_ENABLED==='true';
 const activationEnabled=process.env.AIONE_EMPLOYEE_ACTIVATION_ENABLED==='true';
-const invitationMemberIds=process.env.AIONE_EMPLOYEE_INVITATION_MEMBER_IDS===undefined?null:process.env.AIONE_EMPLOYEE_INVITATION_MEMBER_IDS.split(',').map(x=>x.trim()).filter(Boolean);
-const employeeAuth=employeeAuthEnabled?createEmployeeAuthHttp(pool,{googleClientId:process.env.AIONE_GOOGLE_CLIENT_ID,activationEnabled,invitationMemberIds}):null;
+// ERP employment state is the invitation scope; no per-employee deployment allowlist.
+const allowActiveEmployees=true;
+const employeeAuth=employeeAuthEnabled?createEmployeeAuthHttp(pool,{googleClientId:process.env.AIONE_GOOGLE_CLIENT_ID,activationEnabled,allowActiveEmployees}):null;
 if(employeeAuth) {
   app.use('/api/v1/auth',employeeAuth.router);
 }
 if(process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY) {
   app.use('/api/v1/employee-auth-admin',createEmployeeAuthAdminRouter(pool,{
-    managementToken:process.env.AIONE_CONNECTOR_TOKEN,privatePem:process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY,activationEnabled,invitationMemberIds
+    managementToken:process.env.AIONE_CONNECTOR_TOKEN,privatePem:process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY,activationEnabled,allowActiveEmployees
   }));
 }
 // Production requests resolve a canonical employee, never caller-supplied actor IDs.
@@ -133,7 +134,7 @@ if(process.env.AIONE_SELECTION_WORKSPACE_ENABLED==='true') {
   app.use(['/api/v1/product-lifecycle','/api/v1/design','/api/v1/design-center','/api/v1/rakuten-canonical','/api/v1/product-entry'],(_req,res)=>res.status(403).json({error:'此选品模式由ERP承接正式商品与自动化任务；旧入口未开放'}));
 }
 
-if(employeeAuth && activationEnabled)app.use('/api/v1/employee-invitations',createEmployeeInvitationsRouter(pool,{adminIds:(process.env.AIONE_EMPLOYEE_INVITATION_ADMIN_IDS||'').split(',').map(x=>x.trim()).filter(Boolean),memberIds:invitationMemberIds||[],mailer:createInvitationMailer()}));
+if(employeeAuth && activationEnabled)app.use('/api/v1/employee-invitations',createEmployeeInvitationsRouter(pool,{adminIds:(process.env.AIONE_EMPLOYEE_INVITATION_ADMIN_IDS||'').split(',').map(x=>x.trim()).filter(Boolean),allowActiveEmployees,mailer:createInvitationMailer()}));
 
 app.use("/api/v1/me", currentUserRouter);
 app.use("/api/v1/ai-secretary", aiSecretaryRouter);
