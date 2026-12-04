@@ -337,9 +337,9 @@ async function startMiwaSystem() {
       ...previewHeaderConfig,
       user: { ...systemConfig.header.user, ...resolveLocalEnvironment(previewHeaderConfig.user, systemConfig.header.user) }
     }));
-    initShellModule("Primary Navigation", () => initPrimaryNavigation());
     const {configureSelectionNavigation}=await import('./config/selection-navigation.js');
     await configureSelectionNavigation();
+    initShellModule("Primary Navigation", () => initPrimaryNavigation());
     initShellModule("Aside", () => initAside(systemConfig.aside));
     initShellModule("美和AI", () => initMiwaAILayer());
     initShellModule("Footer", () => initFooter(systemConfig.footer));
