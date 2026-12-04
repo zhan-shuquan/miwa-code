@@ -1,5 +1,7 @@
 # AI原生组织与人才管理 V1.0｜Product Freeze CURRENT
 
+> 2026-12-04 CURRENT 更新：账号开通以[公司邀请流程](../product-freeze/employee-company-invitation-current.md)为准。下文 2026-12-03 的先降权、人工核验后邀请及待授权限制为历史阶段记录，不再作为 86009 本次开通前置条件。
+
 状态：CURRENT 产品原则；2026-12-03 负责人确认。实现状态以现状调查为准，本文件不代表生产已配置或员工已验收。
 
 ## 原则与事实源

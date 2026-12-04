@@ -1,3 +1,4 @@
+import {invitationEmailProof} from '../auth/invitation-email-proof.js';
 import {Router} from 'express';
 import {timingSafeEqual,createHash} from 'node:crypto';
 import {createEmployeeAuthService} from '../auth/employee-auth-service.js';
@@ -6,8 +7,8 @@ import {tokenDigest} from '../auth/password-credentials.js';
 
 // Existing outbound connector carries encrypted ERP management commands.
 // No passwords or hashes enter normal employee snapshots or connector logs.
-export function createEmployeeAuthAdminRouter(pool,{managementToken,privatePem,activationEnabled=false}={}) {
-  const router=Router(), service=createEmployeeAuthService(pool);
+export function createEmployeeAuthAdminRouter(pool,{managementToken,privatePem,activationEnabled=false,invitationMemberIds=null}={}) {
+  const router=Router(), service=createEmployeeAuthService(pool,{invitationMemberIds});
   const envelope=privatePem?createAdminEnvelope(privatePem):null;
   router.use((req,res,next)=>{
     const supplied=Buffer.from(String(req.get('x-aione-connector-token')||''));
@@ -32,6 +33,12 @@ export function createEmployeeAuthAdminRouter(pool,{managementToken,privatePem,a
       FROM people p LEFT JOIN aione_auth_credentials c ON c.person_id=p.id WHERE p.id=ANY($1::text[])`,[ids])).rows;
     const bindings=(await pool.query("SELECT person_id,email_snapshot FROM external_identities WHERE provider='google' AND status='active' AND person_id=ANY($1::text[])",[ids])).rows;
     for(const row of rows)row.googleBindings=bindings.filter(b=>b.person_id===row.person_id).map(b=>b.email_snapshot);
+    const snap=(await pool.query("SELECT value FROM selection_workspace_config WHERE key='erp-employees'")).rows[0]?.value;
+    for(const row of rows) {
+      const e=snap?.employees?.find(e=>e.memberId===row.person_id);
+      const p=(await pool.query('SELECT metadata FROM people WHERE id=$1',[row.person_id])).rows[0];
+      if(p?.metadata?.invitationEmailVerification&&e)row.emailVerification=await invitationEmailProof(pool,e);
+    }
     res.json({employees:rows});
   });
   router.post('/commands',async(req,res)=>{

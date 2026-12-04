@@ -1,0 +1,3 @@
+BEGIN;
+ALTER TABLE aione_activation_invitations ADD COLUMN IF NOT EXISTS verifies_email BOOLEAN NOT NULL DEFAULT FALSE;
+COMMIT;

@@ -1,3 +1,4 @@
+import {applyInvitationEmailProof} from './invitation-email-proof.js';
 // ERP projections authorize existing identity tables; no independent employee registry.
 export async function synchronizeEmployeeIdentities(c, snapshot) {
   const activeIds=[];
@@ -5,6 +6,7 @@ export async function synchronizeEmployeeIdentities(c, snapshot) {
     if(!e.memberId)continue;
     const current=(await c.query('SELECT id,metadata FROM people WHERE id=$1',[e.memberId])).rows[0];
     if(current?.metadata?.erpEmployeeId && current.metadata.erpEmployeeId!==e.employeeId)throw Error('ERP员工编号与已有会员关联冲突：'+e.memberId);
+    await applyInvitationEmailProof(c,e,current);
     if(!current && !e.loginEmails?.length)continue;
     for(const email of e.loginEmails||[]) {
       const conflicts=await c.query(`SELECT person_id FROM person_login_emails WHERE LOWER(email)=$1 AND person_id<>$2
