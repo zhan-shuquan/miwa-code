@@ -52,12 +52,13 @@ def directory():
     items=[projection(row) for row in rows]
     for item in items:
         item['businessPermissions']=business_permissions(item['employeeId'])
+        item['platformPermissions']=platform_permissions(item['employeeId'])
         from miwa_ai.employee_auth import projection as auth_projection
         auth=auth_projection(frappe.get_doc('Employee',item['employeeId']))
         item.update(auth)
         item['loginEmails']=[auth['loginEmail']] if auth['loginEmailVerified'] else []
         item['version']=hashlib.sha256(json.dumps(item,sort_keys=True,default=str).encode()).hexdigest()
-    return {'schemaVersion':1,'identitySchemaVersion':1,'authSchemaVersion':1,'permissionsSchemaVersion':1,'memberCorrections':__import__('miwa_ai.member_correction',fromlist=['outgoing']).outgoing(),'employees':items,'capturedAt':frappe.utils.now_datetime().isoformat(),
+    return {'schemaVersion':1,'identitySchemaVersion':1,'authSchemaVersion':1,'permissionsSchemaVersion':1,'platformPermissionsSchemaVersion':1,'memberCorrections':__import__('miwa_ai.member_correction',fromlist=['outgoing']).outgoing(),'employees':items,'capturedAt':frappe.utils.now_datetime().isoformat(),
             'version':hashlib.sha256(json.dumps(items,sort_keys=True,default=str).encode()).hexdigest()}
 
 @frappe.whitelist()
@@ -89,6 +90,9 @@ def validate_identity(doc, method=None):
     if (previous and previous.get(ROLE_PROFILE_FIELD)!=doc.get(ROLE_PROFILE_FIELD)) or (not previous and doc.get(ROLE_PROFILE_FIELD)):
         if 'System Manager' not in frappe.get_roles():
             frappe.throw('仅系统管理员可调整AIONE业务角色配置',frappe.PermissionError)
+    if (previous and previous.get(PLATFORM_ROLE_PROFILE_FIELD)!=doc.get(PLATFORM_ROLE_PROFILE_FIELD)) or (not previous and doc.get(PLATFORM_ROLE_PROFILE_FIELD)):
+        if 'System Manager' not in frappe.get_roles():
+            frappe.throw('仅系统管理员可调整AIONE平台管理角色配置',frappe.PermissionError)
     if previous and previous.get(MEMBER_FIELD) and previous.get(MEMBER_FIELD)!=doc.get(MEMBER_FIELD):
         frappe.throw('已建立的美和会员号属于稳定业务身份；请使用经过审核的身份纠错流程，不能直接替换。')
     if previous and previous.get(PREFIX_FIELD)!=doc.get(PREFIX_FIELD) and previous.get(PREFIX_FIELD):
@@ -100,6 +104,7 @@ def install():
     from miwa_ai.selection_numbering_schema import install as install_numbering
     install_numbering()
     install_business_permissions()
+    install_platform_permissions()
     from miwa_ai.member_correction import install as install_corrections
     install_corrections()
 
@@ -140,3 +145,28 @@ def install_business_permissions():
         create_custom_fields({'Employee':[dict(fieldname=ROLE_PROFILE_FIELD,label='AIONE业务角色配置',fieldtype='Link',options='Role Profile',permlevel=9,insert_after=PREFIX_FIELD,
             description='由系统管理员维护并自动同步AIONE。普通员工选择AIONE-普通选品员工；撤销选择AIONE-无选品权限。未接管的历史授权保持不变；接管后清空同样撤销。')]})
 
+
+
+# Platform capabilities reuse native Role Profile / Has Role independently of business roles.
+PLATFORM_ROLE_PROFILE_FIELD = 'custom_miwa_aione_platform_role_profile'
+PLATFORM_ROLES = {'manageInvitations': 'AIONE-员工邀请管理'}
+
+def platform_permissions(employee_id):
+    meta=frappe.get_meta('Employee')
+    profile=frappe.db.get_value('Employee',employee_id,PLATFORM_ROLE_PROFILE_FIELD) if meta.has_field(PLATFORM_ROLE_PROFILE_FIELD) else None
+    roles={r.role for r in frappe.get_doc('Role Profile',profile).roles} if profile else set()
+    enabled=set(frappe.get_all('Role',filters={'name':['in',list(roles)],'disabled':0},pluck='name')) if roles else set()
+    return {key:role in enabled for key,role in PLATFORM_ROLES.items()}
+
+def install_platform_permissions():
+    """Additive schema only: no employee assignment and no business role changes."""
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+    for name in PLATFORM_ROLES.values():
+        if not frappe.db.exists('Role',name):
+            frappe.get_doc({'doctype':'Role','role_name':name,'desk_access':0,'is_custom':1}).insert(ignore_permissions=True)
+    profile='AIONE-员工邀请管理员'
+    if not frappe.db.exists('Role Profile',profile):
+        frappe.get_doc({'doctype':'Role Profile','role_profile':profile,'roles':[{'role':PLATFORM_ROLES['manageInvitations']}]}).insert(ignore_permissions=True)
+    if not frappe.get_meta('Employee').has_field(PLATFORM_ROLE_PROFILE_FIELD):
+        create_custom_fields({'Employee':[dict(fieldname=PLATFORM_ROLE_PROFILE_FIELD,label='AIONE平台管理角色配置',fieldtype='Link',options='Role Profile',permlevel=9,insert_after=ROLE_PROFILE_FIELD,
+            description='仅系统管理员维护。员工邀请管理员可发送账号邀请；清空撤销。自动同步AIONE，不改变业务角色、密码或登录权限。')]})

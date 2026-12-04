@@ -134,7 +134,7 @@ if(process.env.AIONE_SELECTION_WORKSPACE_ENABLED==='true') {
   app.use(['/api/v1/product-lifecycle','/api/v1/design','/api/v1/design-center','/api/v1/rakuten-canonical','/api/v1/product-entry'],(_req,res)=>res.status(403).json({error:'此选品模式由ERP承接正式商品与自动化任务；旧入口未开放'}));
 }
 
-if(employeeAuth && activationEnabled)app.use('/api/v1/employee-invitations',createEmployeeInvitationsRouter(pool,{adminIds:(process.env.AIONE_EMPLOYEE_INVITATION_ADMIN_IDS||'').split(',').map(x=>x.trim()).filter(Boolean),allowActiveEmployees,mailer:createInvitationMailer()}));
+if(employeeAuth && activationEnabled)app.use('/api/v1/employee-invitations',createEmployeeInvitationsRouter(pool,{allowActiveEmployees,mailer:createInvitationMailer()}));
 
 app.use("/api/v1/me", currentUserRouter);
 app.use("/api/v1/ai-secretary", aiSecretaryRouter);

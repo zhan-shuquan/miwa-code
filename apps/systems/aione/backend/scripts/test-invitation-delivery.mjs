@@ -61,14 +61,31 @@ try{
   assert.throws(()=>invitationMessage({...data,email:'a@b.com\r\nBcc: other@b.com'},{from:'info@miwa-happyhouse.com',origin:'https://aione.miwa-happyhouse.com'}));
   assert.equal(createInvitationMailer({credentials:'{}'}).ready,false);
  });
- await test('HTTP denies nonadmin and forged identity source; only configured administrator can list',async()=>{
-  const e=await f.add(),app=express();app.use(express.json());
+ await test('ERP platform role controls HTTP without deployment; revocation, disabled role, departed actor and stale snapshots deny sends',async()=>{
+  const e=await f.add(),admin=await f.add(),app=express();app.use(express.json());
   app.use((req,res,next)=>{req.aioneIdentity={personId:req.get('test-person'),identitySource:req.get('test-source')};next();});
-  app.use('/invites',createEmployeeInvitationsRouter(pool,{adminIds:['admin'],memberIds:[e.memberId],mailer}));
+  app.use('/invites',createEmployeeInvitationsRouter(pool,{memberIds:[e.memberId],mailer}));
   server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const url='http://127.0.0.1:'+server.address().port+'/invites';
-  assert.equal((await fetch(url)).status,403);
-  assert.equal((await fetch(url,{headers:{'test-person':'admin','test-source':'preview'}})).status,403);
-  const res=await fetch(url,{headers:{'test-person':'admin','test-source':'canonical_database'}});assert.equal(res.status,200);assert.equal((await res.json()).employees.length,1);
+  const headers={'test-person':admin.memberId,'test-source':'canonical_database','content-type':'application/json'};
+  const caps=async()=>(await (await fetch(url+'/capabilities',{headers})).json()).manageInvitations;
+  const rejectSend=async()=>assert.equal((await fetch(url+'/send',{method:'POST',headers,body:JSON.stringify(body(e))})).status,403);
+  assert.equal((await fetch(url)).status,403);assert.equal(await caps(),false);await rejectSend();
+  admin.platformPermissions.manageInvitations=true;await f.sync();
+  assert.equal((await fetch(url,{headers:{...headers,'test-source':'preview'}})).status,403);
+  assert.equal(await caps(),true);assert.equal((await fetch(url,{headers})).status,200);
+  // Grant and revoke use the same running router, no config change or session reset.
+  const originalGrants=JSON.stringify((await pool.query("SELECT value FROM selection_workspace_config WHERE key='pool-grants'")).rows);
+  const n=mails.length;
+  assert.equal((await fetch(url+'/send',{method:'POST',headers,body:JSON.stringify(body(e))})).status,200);assert.equal(mails.length,n+1);
+  admin.platformPermissions.manageInvitations=false;await f.sync();assert.equal(await caps(),false);await rejectSend();
+  assert.equal(JSON.stringify((await pool.query("SELECT value FROM selection_workspace_config WHERE key='pool-grants'")).rows),originalGrants);
+  admin.platformPermissions.manageInvitations=true;admin.status='Left';await f.sync();await rejectSend();
+  admin.status='Active';admin.loginEnabled=false;await f.sync();await rejectSend();
+  admin.loginEnabled=true;await f.sync();
+  await pool.query("UPDATE selection_workspace_config SET value=jsonb_set(value,'{receivedAt}',to_jsonb('2000-01-01T00:00:00Z'::text)) WHERE key='erp-employees'");await rejectSend();
+  await f.sync();await f.put('connector-health',{state:'failed',lastSuccessAt:new Date().toISOString()});await rejectSend();
+  await f.sync();await pool.query("UPDATE selection_workspace_config SET value=value-'platformPermissionsSchemaVersion' WHERE key='erp-employees'");await rejectSend();
+  assert.equal(mails.length,n+1);await f.sync();
  });
 
  await test('active employee scope discovers newly synced members without configuration and completes login',async()=>{

@@ -44,3 +44,4 @@ jobs:
           node scripts/test-invitation-email.mjs
           node scripts/test-invitation-delivery.mjs
           python3 scripts/test-invitation-email-receipt.py
+          python3 scripts/test-erp-platform-permissions.py
