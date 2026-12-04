@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+const source=await readFile(new URL('../js/pages/miwa-work-home.js',import.meta.url),'utf8');
+const index=await readFile(new URL('../index.html',import.meta.url),'utf8');
+assert(!index.includes('miwa-work-home-v3-bridge'),'Legacy observer must not replace shared routes');
+const system=await readFile(new URL('../js/miwa-system.js',import.meta.url),'utf8');
+const sidebar=await readFile(new URL('../js/config/sidebar-registry.js',import.meta.url),'utf8');
+assert(!system.includes('initSelectionWorkHome'),'Shared work route must not render selection workbench');
+assert(!sidebar.includes("work:[['工作台'"),'Shared sidebar must not be replaced');
+assert(!source.includes('getCollaborationData'),'Unavailable real data must not become local sample work');
+const context=vm.createContext({URLSearchParams,window:{location:{hash:'#/work'}},identity:()=>({subjectId:'86009'}),normalizeRemote:x=>x});
+const lines=source.split('\n').filter(line=>/^const (RELATED|ALL|FOLLOWING|LIKED)_WORK_ENDPOINT=/.test(line)||/^function routeId\(/.test(line)||/^function scopeEndpoint\(/.test(line)||/^async function loadItems\(/.test(line));
+vm.runInContext(lines.join('\n'),context);
+for(const id of ['work','work-mine','work-today','work-summaries']){
+  context.window.location.hash='#/'+id;
+  assert.equal(vm.runInContext('scopeEndpoint()',context),'/api/v1/work-home?limit=200');
+}
+context.window.location.hash='#/work-all';assert.match(vm.runInContext('scopeEndpoint()',context),/scope=all/);
+context.window.location.hash='#/work';
+context.aioneApi=async()=>({items:[{id:'mine'}]});
+let result=await vm.runInContext('loadItems()',context);assert.equal(result.items[0].id,'mine');assert.equal(result.mode,'database');
+context.aioneApi=async()=>{throw Error('unavailable')};
+result=await vm.runInContext('loadItems()',context);assert.equal(result.items.length,0);assert.equal(result.mode,'unavailable');
+console.log('PASS: shared work renderer/sidebar, personal default scope, real data and fail-closed error state');
+
+const host={children:[],replaceChildren(...children){this.children=children;}};
+const document={getElementById:()=>host,querySelector:()=>null,createElement:tag=>({tag,children:[],setAttribute(){},addEventListener(){},append(...children){this.children.push(...children);}})};
+const routeContext=vm.createContext({document,window:{location:{hash:'#/product-home'}},routeHasManualSection:()=>false,resetRouteScrollPosition(){},showStartupError(){throw Error('A route denial must not become a startup failure');},renderCurrentRoute:async()=>{throw Object.assign(Error('No selection permission'),{status:403});}});
+vm.runInContext(system.slice(system.indexOf('async function safeRenderCurrentRoute()'),system.indexOf('async function startMiwaSystem()')),routeContext);
+await vm.runInContext('safeRenderCurrentRoute()',routeContext);
+assert.equal(host.children[0].children[0].textContent,'当前页面暂无访问权限');
+assert.equal(host.children[0].children[1].textContent,'No selection permission');
+assert.equal(host.children[0].children[3].href,'#/work');
+const previousPanel=host.children[0];
+routeContext.renderCurrentRoute=async()=>{routeContext.window.location.hash='#/work';throw Error('stale request');};
+await vm.runInContext('safeRenderCurrentRoute()',routeContext);
+assert.equal(host.children[0],previousPanel,'An obsolete route error must not replace the new route');
+assert(system.includes('await initProductHomeCurrent();'),'Route error handling must await business loading');
+console.log('PASS: permission denial replaces stale content, preserves shell, and ignores obsolete route errors');

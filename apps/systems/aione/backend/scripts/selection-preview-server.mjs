@@ -130,11 +130,11 @@ const accounts = {
     displayName: "测试管理员",
   },
 };
-app.post("/__preview/login", (req, res) => {
+app.post("/__preview/login", async (req, res) => {
   const i = accounts[req.body.account];
   if (!i) return res.sendStatus(400);
   const token = randomBytes(32).toString("hex");
-  sessions.set(token, { ...i, identitySource: "isolated_test" });
+  sessions.set(token, i.authenticate ? await i.authenticate() : { ...i, identitySource: "isolated_test" });
   res.cookie("selection_preview", token, {
     httpOnly: true,
     sameSite: "strict",
@@ -157,6 +157,10 @@ app.get("/__preview/identity", (req, res) =>
 app.get("/api/v1/me", (req, res) =>
   req.aioneIdentity ? res.json(req.aioneIdentity) : res.sendStatus(401),
 );
+if(process.env.AIONE_PLATFORM_PREVIEW==='1'){
+  const {installPlatformPreview}=await import('./platform-preview-fixtures.mjs');
+  await installPlatformPreview(app,pool,accounts,connectionString);
+}
 app.use(
   "/api/v1/selection-workspace",
   createSelectionWorkspaceRouter(pool, {
@@ -173,7 +177,7 @@ app.use("/api", (req, res) =>
 );
 app.get("/preview", (_req, res) =>
   res.type("html").send(
-    `<!doctype html><html lang="zh"><meta charset="utf-8"><title>AIONE 商品之家开发预览</title><style>body{font:16px system-ui;background:#f7f8f6;color:#234738;margin:8vh auto;max-width:650px}button{padding:14px 20px;margin:8px;border:1px solid #b9cbbf;border-radius:8px;background:white;cursor:pointer}h1{font-size:26px}</style><h1>美和AIONE · 商品之家开发预览</h1><p>独立测试数据；ERP历史参数待验证。正式发布与付费AI入口已在服务端关闭。</p><p>选择测试身份，验证个人数据隔离：</p>${Object.entries(
+    `<!doctype html><html lang="zh"><meta charset="utf-8"><title>AIONE 商品之家开发预览</title><style>body{font:16px system-ui;background:#f7f8f6;color:#234738;margin:8vh auto;max-width:650px}button{padding:14px 20px;margin:8px;border:1px solid #b9cbbf;border-radius:8px;background:white;cursor:pointer}h1{font-size:26px}</style><h1>美和AIONE · 隔离开发预览</h1><p>独立测试数据；ERP历史参数待验证。正式发布与付费AI入口已在服务端关闭。</p><p>选择测试身份，验证个人数据隔离：</p>${Object.entries(
       accounts,
     )
       .map(
@@ -181,7 +185,7 @@ app.get("/preview", (_req, res) =>
       )
       .join(
         "",
-      )}<script>document.onclick=async e=>{if(!e.target.dataset.account)return;await fetch('/__preview/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:e.target.dataset.account})});location.href='/#/product-home';}</script></html>`,
+      )}<script>document.onclick=async e=>{if(!e.target.dataset.account)return;await fetch('/__preview/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:e.target.dataset.account})});location.href='/#/${process.env.AIONE_PLATFORM_PREVIEW==='1'?'work':'product-home'}';}</script></html>`,
   ),
 );
 app.get("/", async (req, res) => {

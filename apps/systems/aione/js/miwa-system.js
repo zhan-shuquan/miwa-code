@@ -163,10 +163,6 @@ async function renderCurrentRoute() {
       const {initSelectionPeople}=await import('./pages/selection-people.js');
       await initSelectionPeople(document.getElementById('app-main-host'));return;
     }
-    if(id==='work'){
-      const {initSelectionWorkHome}=await import('./pages/selection-work-home.js');
-      await initSelectionWorkHome(document.getElementById('app-main-host'));return;
-    }
     if(id==='settings'&&new URLSearchParams(location.hash.split('?')[1]).get('section')?.startsWith('selection-')){
       const {initSelectionWorkspace}=await import('./pages/selection-workspace.js');
       const section=new URLSearchParams(location.hash.split('?')[1]).get('section');
@@ -230,7 +226,7 @@ async function renderCurrentRoute() {
     return;
   }
 
-  if (WORK_HOME_ROUTES.has(routeId)) {
+  if (WORK_HOME_ROUTES.has(routeId) || routeId === "work-assigned" || routeId === "work-team") {
     await loadComponents([["app-main-host", route.page || ROUTE_REGISTRY.work.page]]);
     await initMiwaWorkHome();
     return;
@@ -254,7 +250,7 @@ async function renderCurrentRoute() {
   }
 
   if (routeId === "product-home") {
-    initProductHomeCurrent();
+    await initProductHomeCurrent();
     return;
   }
 
@@ -290,6 +286,7 @@ function showStartupError(error) {
 }
 
 async function safeRenderCurrentRoute() {
+  const requestedHash = window.location.hash;
   try {
     const preserveManualSection = routeHasManualSection();
     if (!preserveManualSection) resetRouteScrollPosition({ settle: false });
@@ -298,7 +295,23 @@ async function safeRenderCurrentRoute() {
     document.querySelector(".miwa-system-error")?.remove();
     return true;
   } catch (error) {
-    showStartupError(error);
+    if (window.location.hash !== requestedHash) return false;
+    const host = document.getElementById('app-main-host');
+    if (!host) { showStartupError(error); return false; }
+    const panel = document.createElement('section');
+    panel.className = 'miwa-work-error';
+    panel.setAttribute('role', 'alert');
+    const heading = document.createElement('h1');
+    heading.textContent = error.status === 403 ? '当前页面暂无访问权限' : '页面暂时无法读取';
+    const message = document.createElement('p');
+    message.textContent = error.status === 403 ? error.message : '请稍后重试，或返回工作之家继续处理其他工作。';
+    const retry = document.createElement('button');
+    retry.type = 'button'; retry.textContent = '重试';
+    retry.addEventListener('click', () => safeRenderCurrentRoute());
+    const back = document.createElement('a');
+    back.href = '#/work'; back.textContent = '返回工作之家';
+    panel.append(heading, message, retry, back);
+    host.replaceChildren(panel);
     return false;
   }
 }

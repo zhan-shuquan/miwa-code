@@ -9,7 +9,7 @@ import {hashPassword} from '../src/auth/password-credentials.js';
 // Existing disposable business regression database only; no production URL accepted.
 const pool=new pg.Pool({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/aione_selection'});
 assert.equal((await pool.query('SELECT current_database() db')).rows[0].db,'aione_selection');
-await pool.query("ALTER TABLE people ADD COLUMN IF NOT EXISTS status text DEFAULT 'active', ADD COLUMN IF NOT EXISTS archived_at timestamptz, ADD COLUMN IF NOT EXISTS primary_email text");
+await pool.query("ALTER TABLE people ADD COLUMN IF NOT EXISTS status text DEFAULT 'active', ADD COLUMN IF NOT EXISTS archived_at timestamptz, ADD COLUMN IF NOT EXISTS primary_email text, ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb");
 await pool.query(await readFile(new URL('../../../../../data-code/migrations/0206_employee_auth.sql',import.meta.url),'utf8'));
 const old=(await pool.query("SELECT key,value FROM selection_workspace_config WHERE key IN ('erp-employees','pool-grants')")).rows;
 const suffix=randomUUID(), ordinary='auth-ordinary-'+suffix, manager='auth-manager-'+suffix;
