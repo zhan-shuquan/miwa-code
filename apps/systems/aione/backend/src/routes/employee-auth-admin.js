@@ -7,8 +7,8 @@ import {tokenDigest} from '../auth/password-credentials.js';
 
 // Existing outbound connector carries encrypted ERP management commands.
 // No passwords or hashes enter normal employee snapshots or connector logs.
-export function createEmployeeAuthAdminRouter(pool,{managementToken,privatePem,activationEnabled=false,invitationMemberIds=null}={}) {
-  const router=Router(), service=createEmployeeAuthService(pool,{invitationMemberIds});
+export function createEmployeeAuthAdminRouter(pool,{managementToken,privatePem,activationEnabled=false,invitationMemberIds=null,allowActiveEmployees=false}={}) {
+  const router=Router(), service=createEmployeeAuthService(pool,{invitationMemberIds,allowActiveEmployees});
   const envelope=privatePem?createAdminEnvelope(privatePem):null;
   router.use((req,res,next)=>{
     const supplied=Buffer.from(String(req.get('x-aione-connector-token')||''));

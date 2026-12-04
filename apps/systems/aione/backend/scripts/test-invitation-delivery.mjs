@@ -70,5 +70,38 @@ try{
   assert.equal((await fetch(url,{headers:{'test-person':'admin','test-source':'preview'}})).status,403);
   const res=await fetch(url,{headers:{'test-person':'admin','test-source':'canonical_database'}});assert.equal(res.status,200);assert.equal((await res.json()).employees.length,1);
  });
+
+ await test('active employee scope discovers newly synced members without configuration and completes login',async()=>{
+  const s=createEmployeeInvitationDelivery(pool,{allowActiveEmployees:true,mailer});
+  const e=await f.add();e.loginEmailVerified=false;await f.sync();
+  assert.ok((await s.list()).employees.some(x=>x.memberId===e.memberId));
+  await s.send(body(e),'admin');
+  const mail=mails.at(-1),auth=createEmployeeAuthService(pool,{allowActiveEmployees:true});
+  const result=await auth.activate({token:mail.token,memberId:e.memberId,email:e.loginEmail,newPassword:'New actual scoped synthetic password!',address:randomUUID()});
+  assert.equal((await auth.session(result.session.token)).identity.personId,e.memberId);
+  assert.equal((await s.list()).employees.find(x=>x.memberId===e.memberId).accountOpened,true);
+ });
+ await test('all-active mode does not authorize absent, departed or login-disabled members',async()=>{
+  const s=createEmployeeInvitationDelivery(pool,{allowActiveEmployees:true,mailer}),e=await f.add(),n=mails.length;
+  await assert.rejects(s.send({memberId:'NOT-IN-ERP',requestId:randomUUID()},'admin'));
+  e.status='Left';await f.sync();assert.ok(!(await s.list()).employees.some(x=>x.memberId===e.memberId));await assert.rejects(s.send(body(e),'admin'));
+  e.status='Active';e.loginEnabled=false;await f.sync();await assert.rejects(s.send(body(e),'admin'));
+  assert.equal(mails.length,n);
+ });
+ await test('Google-only successful login is already opened: invite cannot revoke sessions or change identity and grants',async()=>{
+  const e=await f.add(),s=createEmployeeInvitationDelivery(pool,{allowActiveEmployees:true,mailer});
+  await pool.query('INSERT INTO aione_auth_credentials(person_id,last_login_at) VALUES($1,now())',[e.memberId]);
+  const take=async()=>JSON.stringify({people:(await pool.query('SELECT * FROM people WHERE id=$1',[e.memberId])).rows,credentials:(await pool.query('SELECT * FROM aione_auth_credentials WHERE person_id=$1',[e.memberId])).rows,identities:(await pool.query('SELECT * FROM external_identities WHERE person_id=$1',[e.memberId])).rows,grants:(await pool.query("SELECT value FROM selection_workspace_config WHERE key='pool-grants'")).rows[0].value[e.memberId]});
+  const before=await take(),n=mails.length;
+  assert.equal((await s.list()).employees.find(x=>x.memberId===e.memberId).accountOpened,true);
+  await assert.rejects(s.send(body(e),'admin'),/已有凭证/);
+  assert.equal(mails.length,n);assert.equal(await take(),before);
+ });
+ await test('old scoped invitation remains usable under ERP-active policy; duplicate email still rejected',async()=>{
+  const e=await f.add();await make(e).send(body(e),'admin');const mail=mails.at(-1),auth=createEmployeeAuthService(pool,{allowActiveEmployees:true});
+  assert.equal((await auth.activationInfo({token:mail.token,address:randomUUID()})).memberId,e.memberId);
+  const other=await f.add();other.loginEmail=e.loginEmail;await f.sync();
+  await assert.rejects(createEmployeeInvitationDelivery(pool,{allowActiveEmployees:true,mailer}).send(body(other),'admin'),/邮箱/);
+ });
  console.log(JSON.stringify({passed:done.length,cases:done,scope:'isolated database and fake mail transport; no real invitations sent'},null,2));
 }finally{if(server)await new Promise(r=>server.close(r));await pool.end();}

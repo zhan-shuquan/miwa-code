@@ -7,8 +7,8 @@ export function sessionCookie(header) {
   const values=String(header||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(SESSION_COOKIE+'='));
   return values.length===1?values[0].slice(SESSION_COOKIE.length+1):'';
 }
-export function createEmployeeAuthHttp(pool,{origins,googleClientId,verifyGoogle,activationEnabled=false,invitationMemberIds=null}={}) {
-  const service=createEmployeeAuthService(pool,{invitationMemberIds}), router=Router();
+export function createEmployeeAuthHttp(pool,{origins,googleClientId,verifyGoogle,activationEnabled=false,invitationMemberIds=null,allowActiveEmployees=false}={}) {
+  const service=createEmployeeAuthService(pool,{invitationMemberIds,allowActiveEmployees}), router=Router();
   const allowed=new Set(origins||['https://aione.miwa-happyhouse.com']);
   const google=new OAuth2Client();
   const verify=verifyGoogle||async function(token) {
