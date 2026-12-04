@@ -1,8 +1,10 @@
+import {applyInvitationEmailProof} from './invitation-email-proof.js';
 import { hashPassword, verifyPassword, validatePassword, newSessionToken, tokenDigest } from './password-credentials.js';
 
 const denied = () => Object.assign(new Error('账号或密码错误，或暂时无法登录'), {status:401});
 const error = (message, status=400) => Object.assign(new Error(message), {status});
-export function createEmployeeAuthService(pool) {
+export function createEmployeeAuthService(pool,{invitationMemberIds=null}={}) {
+  const invitationScope=invitationMemberIds===null?null:new Set(invitationMemberIds);
   async function transaction(fn) {
     const c = await pool.connect();
     try { await c.query('BEGIN'); const value = await fn(c); await c.query('COMMIT'); return value; }
@@ -12,8 +14,10 @@ export function createEmployeeAuthService(pool) {
     const snapshot = (await c.query("SELECT value FROM selection_workspace_config WHERE key='erp-employees'")).rows[0]?.value;
     const found = snapshot?.employees?.filter(e=>e.memberId===personId) || [];
     if(found.length!==1 || found[0].status!=='Active' || found[0].loginEnabled!==true) return null;
-    const person=(await c.query("SELECT id,display_name,primary_email FROM people WHERE id=$1 AND status='active' AND archived_at IS NULL",[personId])).rows[0];
-    return person ? {...found[0],person} : null;
+    const person=(await c.query("SELECT id,display_name,primary_email,metadata FROM people WHERE id=$1 AND status='active' AND archived_at IS NULL",[personId])).rows[0];
+    if(!person)return null;
+    const e=await applyInvitationEmailProof(c,{...found[0]},person);
+    return {...e,person};
   }
   async function audit(c,personId,actor,action,result) {
     await c.query('INSERT INTO aione_auth_audit(person_id,actor_id,action,result) VALUES($1,$2,$3,$4)',[personId,actor,action,result]);
@@ -56,6 +60,12 @@ export function createEmployeeAuthService(pool) {
     if(normalized.length>254 || await throttle(normalized,address)) throw denied();
     // Exact canonical employee ID or explicitly verified login email only.
     const snap=(await pool.query("SELECT value FROM selection_workspace_config WHERE key='erp-employees'")).rows[0]?.value;
+    if(normalized.includes('@'))for(const e of snap?.employees||[]) {
+      if(!e.loginEmailVerified&&String(e.loginEmail||'').toLowerCase()===normalized) {
+        const p=(await pool.query('SELECT metadata FROM people WHERE id=$1',[e.memberId])).rows[0];
+        await applyInvitationEmailProof(pool,e,p);
+      }
+    }
     const matches=(snap?.employees||[]).filter(e=>normalized.includes('@')
       ? e.loginEmailVerified===true && String(e.loginEmail||'').toLowerCase()===normalized
       : String(e.memberId||'').toLowerCase()===normalized);
@@ -161,7 +171,10 @@ export function createEmployeeAuthService(pool) {
   const invitationDenied=()=>error('邀请无效、已失效或账号暂不允许激活，请联系管理员',403);
   const validToken=t=>typeof t==='string'&&/^[A-Za-z0-9_-]{43}$/.test(t);
   const normalizeEmail=value=>typeof value==='string'?value.trim().toLowerCase():'';
-  async function activationEmployee(c,id) {
+  async function activationEmployee(c,id,{verifiesEmail=false,provision=false}={}) {
+    if(invitationScope&&!invitationScope.has(id))throw invitationDenied();
+    if(verifiesEmail&&(!invitationScope||!invitationScope.has(id)))throw invitationDenied();
+    if(provision)await provisionInviteIdentity(c,id);
     const e=await employee(c,id);
     const rows=(await c.query("SELECT key,value FROM selection_workspace_config WHERE key IN ('erp-employees','pool-grants','connector-health')")).rows;
     const config=Object.fromEntries(rows.map(r=>[r.key,r.value]));
@@ -169,35 +182,57 @@ export function createEmployeeAuthService(pool) {
     const fresh=t=>Number.isFinite(Date.parse(t))&&Date.now()-Date.parse(t)>=-60000&&Date.now()-Date.parse(t)<180000;
     const keys=['research','collect','assign','manage','manageGrants'];
     const identity=(await c.query('SELECT metadata FROM people WHERE id=$1',[id])).rows[0];
-    if(!e||!e.loginEmailVerified||!e.loginEmail||!e.employeeId||!e.permissionsManaged
+    if(!e||(!e.loginEmailVerified&&!verifiesEmail)||!e.loginEmail||!e.employeeId||!e.permissionsManaged
       ||identity?.metadata?.erpEmployeeId!==e.employeeId
       ||snap?.authSchemaVersion!==1||snap?.permissionsSchemaVersion!==1
       ||!fresh(snap.receivedAt)||!fresh(health?.lastSuccessAt)||health?.state==='failed'
       ||keys.some(k=>typeof e.businessPermissions?.[k]!=='boolean'||config['pool-grants']?.[id]?.[k]!==e.businessPermissions[k]))throw invitationDenied();
+    if(verifiesEmail)await assertEmailAvailable(c,e);
     return e;
   }
-  async function issueActivation({personId,email,actor,requestId,expiresHours=24}) {
+  async function assertEmailAvailable(c,e) {
+    const snap=(await c.query("SELECT value FROM selection_workspace_config WHERE key='erp-employees'")).rows[0]?.value;
+    if((snap?.employees||[]).some(other=>other.memberId!==e.memberId&&normalizeEmail(other.loginEmail)===normalizeEmail(e.loginEmail)))throw error('邮箱已属于其他员工',409);
+    const conflicts=await c.query(`SELECT person_id FROM person_login_emails WHERE LOWER(email)=$1 AND person_id<>$2
+      UNION SELECT id FROM people WHERE LOWER(primary_email)=$1 AND id<>$2
+      UNION SELECT person_id FROM external_identities WHERE LOWER(email_snapshot)=$1 AND person_id<>$2`,[normalizeEmail(e.loginEmail),e.memberId]);
+    if(conflicts.rowCount)throw error('邮箱已有其他身份，请管理员核对',409);
+  }
+  async function provisionInviteIdentity(c,id) {
+    const snap=(await c.query("SELECT value FROM selection_workspace_config WHERE key='erp-employees'")).rows[0]?.value;
+    const matches=(snap?.employees||[]).filter(e=>e.memberId===id);
+    const e=matches.length===1?matches[0]:null;
+    if(!e||e.status!=='Active'||!e.loginEnabled||!e.employeeId||!e.loginEmail)throw invitationDenied();
+    await assertEmailAvailable(c,e);
+    const existing=(await c.query('SELECT metadata,status,archived_at FROM people WHERE id=$1',[id])).rows[0];
+    if(existing&&(existing.metadata?.erpEmployeeId!==e.employeeId||existing.status!=='active'||existing.archived_at))throw invitationDenied();
+    await c.query(`INSERT INTO people(id,display_name,status,source_system,metadata)
+      VALUES($1,$2,'active','erp-employee',$3) ON CONFLICT(id) DO UPDATE
+      SET metadata=people.metadata||jsonb_build_object('invitationEmailVerification',true)`,
+      [id,e.name,{erpEmployeeId:e.employeeId,erpLoginManaged:true,invitationEmailVerification:true}]);
+  }
+  async function issueActivation({personId,email,actor,requestId,expiresHours=24,verifyEmail=false}) {
     if(typeof personId!=='string'||!personId||personId.length>100||typeof actor!=='string'||!actor||actor.length>254
       ||typeof requestId!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)
-      ||!Number.isInteger(expiresHours)||expiresHours<1||expiresHours>72)throw error('邀请参数无效');
+      ||typeof verifyEmail!=='boolean'||!Number.isInteger(expiresHours)||expiresHours<1||expiresHours>72)throw error('邀请参数无效');
     return transaction(async c=>{
       await c.query("SELECT pg_advisory_xact_lock(hashtext('employee-master-cache'))");
-      const e=await activationEmployee(c,personId);
+      const e=await activationEmployee(c,personId,{verifiesEmail:verifyEmail,provision:verifyEmail});
       if(normalizeEmail(email)!==normalizeEmail(e.loginEmail))throw invitationDenied();
       const cred=await credential(c,personId);
       if(cred.password_hash||cred.activated_at)throw error('账号已有凭证，不能使用首次激活邀请重置密码',409);
       const prior=(await c.query('SELECT * FROM aione_activation_invitations WHERE request_id=$1',[requestId])).rows[0];
       if(prior){
-        if(prior.person_id!==personId||prior.email!==normalizeEmail(email)||prior.authorized_by!==actor)throw error('邀请请求标识冲突',409);
+        if(prior.person_id!==personId||prior.email!==normalizeEmail(email)||prior.authorized_by!==actor||prior.verifies_email!==verifyEmail)throw error('邀请请求标识冲突',409);
         // Never recover plaintext tokens. Lost delivery is handled by a new
         // request ID, which invalidates the previous invitation atomically.
         return {id:prior.id,alreadyIssued:true,expiresAt:prior.expires_at,used:!!prior.used_at,revoked:!!prior.revoked_at};
       }
       await c.query('UPDATE aione_activation_invitations SET revoked_at=now() WHERE person_id=$1 AND used_at IS NULL AND revoked_at IS NULL',[personId]);
       const token=newSessionToken(),id=newSessionToken();
-      const row=(await c.query(`INSERT INTO aione_activation_invitations(id,request_id,person_id,employee_id,email,token_hash,auth_epoch,authorized_by,expires_at)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,now()+make_interval(hours=>$9)) RETURNING expires_at`,
-        [id,requestId,personId,e.employeeId,normalizeEmail(email),tokenDigest(token),cred.auth_epoch,actor,expiresHours])).rows[0];
+      const row=(await c.query(`INSERT INTO aione_activation_invitations(id,request_id,person_id,employee_id,email,token_hash,auth_epoch,authorized_by,expires_at,verifies_email)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,now()+make_interval(hours=>$9),$10) RETURNING expires_at`,
+        [id,requestId,personId,e.employeeId,normalizeEmail(email),tokenDigest(token),cred.auth_epoch,actor,expiresHours,verifyEmail])).rows[0];
       await audit(c,personId,actor,'activation-invite','issued-or-replaced');
       return {id,token,expiresAt:row.expires_at};
     });
@@ -217,7 +252,7 @@ export function createEmployeeAuthService(pool) {
     if(!validToken(token))throw invitationDenied();
     const proof=(await c.query('SELECT * FROM aione_activation_invitations WHERE token_hash=$1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now()',[tokenDigest(token)])).rows[0];
     if(!proof)throw invitationDenied();
-    const e=await activationEmployee(c,proof.person_id);
+    const e=await activationEmployee(c,proof.person_id,{verifiesEmail:proof.verifies_email});
     const cred=(await c.query('SELECT * FROM aione_auth_credentials WHERE person_id=$1',[proof.person_id])).rows[0];
     if(e.employeeId!==proof.employee_id||normalizeEmail(e.loginEmail)!==proof.email||!cred||cred.password_hash||cred.activated_at||String(cred.auth_epoch)!==String(proof.auth_epoch))throw invitationDenied();
     return {proof,e};
@@ -226,7 +261,7 @@ export function createEmployeeAuthService(pool) {
     if(await throttle('activation-info:'+tokenDigest(token),'activation:'+address))throw error('请求过于频繁，请稍后重试',429);
     const {proof}=await activationProof(pool,token);
     const [local,domain]=proof.email.split('@');
-    return {memberId:proof.person_id,emailHint:local.slice(0,1)+'***@'+domain,expiresAt:proof.expires_at};
+    return {memberId:proof.person_id,email:proof.email,emailHint:local.slice(0,1)+'***@'+domain,expiresAt:proof.expires_at,verifiesEmail:proof.verifies_email};
   }
   async function activate({token,memberId,email,newPassword,address='unknown'}) {
     if(!validToken(token)||await throttle('activation:'+tokenDigest(token),'activation:'+address))throw invitationDenied();
@@ -237,7 +272,7 @@ export function createEmployeeAuthService(pool) {
       const hashed=await hashPassword(newPassword);
       return await transaction(async c=>{
         await c.query("SELECT pg_advisory_xact_lock(hashtext('employee-master-cache'))");
-        const {proof}=await activationProof(c,token);
+        const {proof,e}=await activationProof(c,token);
         if(memberId!==proof.person_id||normalizeEmail(email)!==proof.email)throw invitationDenied();
         const cred=await credential(c,proof.person_id);
         if(cred.password_hash||cred.activated_at||String(cred.auth_epoch)!==String(proof.auth_epoch))throw invitationDenied();
@@ -245,6 +280,13 @@ export function createEmployeeAuthService(pool) {
         await revoke(c,proof.person_id);
         await c.query('UPDATE aione_activation_invitations SET used_at=now() WHERE id=$1',[proof.id]);
         await audit(c,proof.person_id,proof.person_id,'self-activation','success');
+        if(proof.verifies_email) {
+          await audit(c,proof.person_id,proof.person_id,'email-verification','invitation-consumed');
+          const current=await credential(c,proof.person_id);
+          const session=await issue(c,e,current,'password',false);
+          await audit(c,proof.person_id,proof.person_id,'login','success');
+          return {ok:true,session};
+        }
         return {ok:true,message:'密码已设置，请使用员工编号或已核验邮箱登录'};
       });
     } catch(e) {

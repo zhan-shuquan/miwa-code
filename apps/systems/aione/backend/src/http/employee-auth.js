@@ -7,8 +7,8 @@ export function sessionCookie(header) {
   const values=String(header||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(SESSION_COOKIE+'='));
   return values.length===1?values[0].slice(SESSION_COOKIE.length+1):'';
 }
-export function createEmployeeAuthHttp(pool,{origins,googleClientId,verifyGoogle,activationEnabled=false}={}) {
-  const service=createEmployeeAuthService(pool), router=Router();
+export function createEmployeeAuthHttp(pool,{origins,googleClientId,verifyGoogle,activationEnabled=false,invitationMemberIds=null}={}) {
+  const service=createEmployeeAuthService(pool,{invitationMemberIds}), router=Router();
   const allowed=new Set(origins||['https://aione.miwa-happyhouse.com']);
   const google=new OAuth2Client();
   const verify=verifyGoogle||async function(token) {
@@ -31,7 +31,11 @@ export function createEmployeeAuthHttp(pool,{origins,googleClientId,verifyGoogle
   if(activationEnabled){
     // Token stays in the URL fragment and POST body, never query/access logs.
     router.post('/activation/info',handle(async(req,res)=>res.json(await service.activationInfo({token:req.body?.token,address:activationAddress(req)}))));
-    router.post('/activation/complete',handle(async(req,res)=>res.json(await service.activate({...req.body,address:activationAddress(req)}))));
+    router.post('/activation/complete',handle(async(req,res)=>{
+      const result=await service.activate({...req.body,address:activationAddress(req)});
+      if(result.session){writeCookie(res,result.session);res.json({ok:true,signedIn:true});}
+      else res.json(result);
+    }));
   }
   router.post('/login',handle(async(req,res)=>{
     // Address must be set by the trusted reverse proxy; never accept arbitrary XFF.

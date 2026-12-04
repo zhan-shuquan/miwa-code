@@ -1,5 +1,7 @@
 # 组织与人才管理 V1.0｜Architecture CURRENT
 
+> 2026-12-04 CURRENT 更新：账号开通以[公司邀请流程](../product-freeze/employee-company-invitation-current.md)为准。下文 2026-12-03 的先降权、人工核验后邀请及待授权限制为历史阶段记录，不再作为 86009 本次开通前置条件。
+
 2026-12-03。CURRENT 为正式架构约束；下列待开发适配尚未实施。产品原则见 [Product Freeze](../product-freeze/organization-talent-v1-current.md)。
 
 ## 复用映射
