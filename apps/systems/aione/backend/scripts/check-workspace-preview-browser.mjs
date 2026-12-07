@@ -40,7 +40,7 @@ try {
   await page.screenshot({ path: out + "/import-preview.png", fullPage: true });
   await page.click("[data-commit]");
   await page.waitForSelector("[data-open]");
-  await page.click("[data-claim]");
+  await page.click('[data-object-action="claim"]');
   await page.click("[data-open]");
   await page.waitForSelector("[data-stage]");
   await page.click('[data-sub="1"]');

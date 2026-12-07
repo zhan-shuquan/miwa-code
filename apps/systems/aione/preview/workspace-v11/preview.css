@@ -497,3 +497,19 @@ html {
 .pw-lifecycle-facts dt {
   overflow-wrap: anywhere;
 }
+.pw [hidden] { display: none !important; }
+.pw-source-logo { display: inline-flex; align-items: center; gap: 6px; }
+.pw-source-logo img { width: 24px; height: 24px; object-fit: contain; }
+.pw .pw-record-image { width: 100%; padding: 0; border: 0; background: transparent; }
+.pw .pw-record-image .pw-thumb { width: 100%; }
+.pw .pw-row-image { width: 64px; display: block; }
+.pw .pw-row-image .pw-thumb { height: 64px; min-height: 64px; }
+.pw .pw-record-title { border: 0; background: transparent; padding: 0; text-align: left; font: inherit; }
+.pw-object-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.pw [data-selection-bar]:not([hidden]) { padding: 12px; margin-bottom: 12px; background: #eef7f0; border-radius: 8px; }
+.pw .miwa-workspace-compact { overflow: visible; }
+.pw .miwa-workspace-compact .miwa-object-toolbar { overflow: visible; }
+@media (max-width: 760px) {
+  .pw-heading > [data-add] { min-height: 44px; }
+  .pw .miwa-workspace-popover button { min-height: 44px; }
+}

@@ -120,6 +120,52 @@ export function createUniversalWorkspace(parent, options = {}) {
     ${paginationEnabled ? `<footer class="miwa-workspace-pagination" data-workspace-pagination><span data-workspace-range>当前显示 0 / 0 项</span><nav aria-label="分页"><button type="button" data-workspace-page="prev">上一页</button><span data-workspace-page-label>1 / 1</span><button type="button" data-workspace-page="next">下一页</button></nav></footer>` : ""}`;
   parent.appendChild(section);
 
+  // Opt-in pilot: preserve existing page defaults and the same control/event nodes.
+  if (options.toolbarMode === "compact") {
+    section.classList.add("miwa-workspace-compact");
+    section.querySelector(".miwa-level2-block__head").hidden = true;
+    const toolbar = section.querySelector("[aria-label='统一对象工具栏']");
+    const disclosure = (label, attr) => {
+      const el = document.createElement("details");
+      el.dataset[attr] = "";
+      el.innerHTML = `<summary>${label}</summary><div class="miwa-workspace-popover"></div>`;
+      toolbar.append(el);
+      return el.lastElementChild;
+    };
+    const filters = disclosure("筛选", "workspaceFilters");
+    filters.append(section.querySelector("[data-workspace-filter-group]"));
+    const sort = section.querySelector("[data-workspace-sort]");
+    const sortLabel = document.createElement("label");
+    sortLabel.textContent = "排序";
+    sortLabel.append(sort);
+    filters.append(sortLabel);
+    const group = section.querySelector("[data-workspace-group]");
+    if (group) filters.append(group);
+    toolbar.append(section.querySelector("[data-workspace-view-switch]"));
+    const more = disclosure("更多操作", "workspaceMore");
+    more.append(section.querySelector("[data-card-column-switch]"));
+    const exportButton = section.querySelector("[data-workspace-export]");
+    exportButton.hidden = options.allowExport === false;
+    more.append(exportButton, section.querySelector("[data-workspace-reset]"));
+    section.querySelector("[data-workspace-import]").hidden = true;
+    // Filter labels remain visible inside the disclosure, not just accessible names.
+    filters.querySelectorAll("[data-workspace-filter-key]").forEach((node) => {
+      const label = document.createElement("label");
+      label.textContent = node.getAttribute("aria-label");
+      node.before(label);
+      label.append(node);
+    });
+    section.addEventListener("click", (event) => {
+      const active = event.target.closest("details");
+      section.querySelectorAll("details[open]").forEach(el => { if (el !== active) el.open = false; });
+    });
+    section.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const active = event.target.closest("details[open]");
+      if (active) { active.open = false; active.querySelector("summary")?.focus(); }
+    });
+  }
+
   const filterNodes = new Map([...section.querySelectorAll("[data-workspace-filter-key]")].map((node) => [node.dataset.workspaceFilterKey, node]));
   const nodes = {
     search: section.querySelector("[data-workspace-search]"),

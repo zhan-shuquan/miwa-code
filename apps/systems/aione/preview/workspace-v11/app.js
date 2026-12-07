@@ -1,4 +1,14 @@
 import {
+  discoveryState,
+  discoveryRows,
+  discoveryActions,
+  discoveryBulkActions,
+} from "./discovery-model.js";
+import {
+  objectActionControls,
+  selectionActionBar,
+} from "../../js/components/object-action-controls.js";
+import {
   PRODUCT_WORKSPACE_NAVIGATION,
   workspaceRoute,
 } from "../../js/config/product-workspace-navigation.js";
@@ -91,18 +101,7 @@ const name = (id) =>
 const current = () => records.find((r) => r.id === selectedId);
 const canEdit = (r) =>
   r && !r.archived && (role === "manager" || r.owner === role || !r.owner);
-const state = (r) =>
-  r.archived
-    ? "已归档"
-    : r.selectionId
-      ? "已入池"
-      : r.sourceConfirmed
-        ? "已找到"
-        : r.sourcing === "not-found"
-          ? "未找到"
-          : r.owner
-            ? "查找中"
-            : "待认领";
+const state = discoveryState;
 function event(r, action) {
   r.events.push({ action, actor: role, at: stamp() });
   save();
@@ -176,6 +175,11 @@ function message(text) {
   }
 }
 function aside(r) {
+  if (currentView === "discovery" && stage === 0) {
+    document.querySelector("#aside-host").innerHTML =
+      `<div class="pw-aside"><h3>商品发现 · 上下文</h3>${r ? `<dl><dt>当前状态</dt><dd>${state(r)}</dd><dt>发现人</dt><dd>${name(r.discoverer)}</dd><dt>当前负责人</dt><dd>${name(r.owner)}</dd><dt>原始发现渠道</dt><dd>${channelName(r.channelId)}</dd><dt>候选采购来源</dt><dd>${r.candidates?.length || 0} 个</dd><dt>采购来源确认</dt><dd>${r.sourceConfirmed ? "已确认" : "待确认"}</dd><dt>最近工作记录</dt><dd>${esc(r.events?.at(-1)?.action || "暂无记录")}</dd></dl>` : '<p class="pw-muted">选择商品后查看工作上下文。</p>'}</div>`;
+    return;
+  }
   document.querySelector("#aside-host").innerHTML =
     `<div class="pw-aside"><h3>${r ? stages[stage] : "商品发现"} · 上下文</h3><dl><dt>当前状态</dt><dd>${r ? state(r) : "暂无选中商品"}</dd><dt>负责人</dt><dd>${r ? name(r.owner) : "待认领"}</dd><dt>采购来源</dt><dd>${r?.sourceConfirmed ? "已在演示中确认" : "待确认"}</dd><dt>ERP连接</dt><dd>未连接</dd><dt>预计利润</dt><dd>暂无数据</dd>${stage === 2 ? "<dt>正式目录及成品</dt><dd>待Connector核验</dd>" : ""}${stage === 3 ? "<dt>发布授权</dt><dd>未授权</dd>" : ""}</dl></div>`;
 }
@@ -185,7 +189,7 @@ function top() {
 function render() {
   root.innerHTML = top();
   const r = current();
-  aside(r);
+  aside(r && visibleRecord(r, role) ? r : null);
   if (selectedId && (!r || !visibleRecord(r, role))) {
     root.insertAdjacentHTML(
       "beforeend",
@@ -256,7 +260,7 @@ function go(view, id = "", nextScope) {
 function renderDiscovery() {
   root.insertAdjacentHTML(
     "beforeend",
-    `<div class="pw-heading"><div><h1>商品发现</h1><p class="pw-muted">先记录商品机会，采购来源由后续工作确认。</p></div><button class="pw-primary" data-add>＋ 批量添加</button></div>${navTabs(["商品发现渠道", "待认领", "我的认领", "全部发现"], ["channels", "pending", "mine", "all"].indexOf(scope), "data-scope")}<div data-discovery-content></div>`,
+    `<div class="pw-heading" data-page-primary-header><div><h1>商品发现</h1></div><button class="pw-primary" data-add>＋ 添加商品</button></div>${navTabs(["商品发现渠道", `待认领 · ${discoveryRows(records, "pending", role).length}`, `我的认领 · ${discoveryRows(records, "mine", role).length}`, "全部发现"], ["channels", "pending", "mine", "all"].indexOf(scope), "data-scope")}<div data-discovery-content></div>`,
   );
   root.querySelectorAll("[data-scope]").forEach(
     (b) =>
@@ -305,15 +309,7 @@ function renderDiscovery() {
   } else
     mountList(
       root.querySelector("[data-discovery-content]"),
-      records.filter(
-        (r) =>
-          !r.archived &&
-          (scope === "pending"
-            ? !r.owner
-            : scope === "mine"
-              ? r.owner === role
-              : role === "manager" || r.owner === role || !r.owner),
-      ),
+      discoveryRows(records, scope, role),
     );
 }
 function renderList(view) {
@@ -377,14 +373,96 @@ function productFacts(r) {
     "</dl>"
   );
 }
+function discoveryLogo(r) {
+  const c = channels.find((c) => c.id === r.channelId);
+  return `<span class="pw-source-logo">${c?.logo ? `<img src="${esc(c.logo)}" alt="" onerror="this.hidden=true">` : ""}${esc(channelName(r.channelId))}</span>`;
+}
+function discoveryCard(r, checked) {
+  return `<article class="pw-card" data-discovery-record="${esc(r.id)}"><div class="pw-row"><input aria-label="选择 ${esc(r.title || "商品")}" type="checkbox" data-select="${esc(r.id)}" ${checked.has(r.id) ? "checked" : ""}>${discoveryLogo(r)}</div><button class="pw-record-image" data-open="${esc(r.id)}" aria-label="查看商品发现详情">${imageHtml(r)}</button><h3><button class="pw-record-title" data-open="${esc(r.id)}">${esc(r.title || r.rawShare || "图片商品发现")}</button></h3><span class="pw-status">${state(r)}</span><p class="pw-muted">发现人 ${name(r.discoverer)} · ${esc(r.createdAt)}<br>负责人 ${r.owner ? name(r.owner) : "待认领"}</p><div class="pw-object-actions">${objectActionControls(r.id, discoveryActions(r, role))}</div><div class="pw-row"><button data-open="${esc(r.id)}">详情</button>${safeUrl(r.rawUrl) ? link(r.rawUrl, "查看来源") : ""}</div></article>`;
+}
+function discoveryRow(r, checked) {
+  return `<tr data-discovery-record="${esc(r.id)}"><td><input aria-label="选择 ${esc(r.title || "商品")}" type="checkbox" data-select="${esc(r.id)}" ${checked.has(r.id) ? "checked" : ""}></td><td><button data-open="${esc(r.id)}" class="pw-record-image pw-row-image">${imageHtml(r)}</button><button data-open="${esc(r.id)}">${esc(r.title || r.rawShare || "图片商品发现")}</button><small>${esc(r.createdAt)}</small></td><td>${discoveryLogo(r)}</td><td>${name(r.discoverer)}</td><td>${r.owner ? name(r.owner) : "待认领"}</td><td>${state(r)}</td><td><div class="pw-object-actions">${objectActionControls(r.id, discoveryActions(r, role))}</div><button data-open="${esc(r.id)}">详情</button>${safeUrl(r.rawUrl) ? link(r.rawUrl, "查看来源") : ""}</td></tr>`;
+}
+function bindDiscoveryActions(host) {
+  host
+    .querySelectorAll("[data-object-action]")
+    .forEach(
+      (b) =>
+        (b.onclick = () =>
+          performDiscoveryAction(b.dataset.objectAction, [b.dataset.objectId])),
+    );
+}
+function joinSelectionPool(r) {
+  if (!canEdit(r) || !r.sourceConfirmed || r.selectionId) return false;
+  r.selectionId = "PREVIEW-SEL-" + r.id.slice(-8);
+  r.owner ??= role;
+  event(r, "关联演示选品池");
+  return true;
+}
+async function performDiscoveryAction(action, ids) {
+  const chosen = ids.map((id) => records.find((r) => r.id === id));
+  if (
+    chosen.some(
+      (r) => !r || !discoveryActions(r, role).some((a) => a.id === action),
+    )
+  )
+    return message("当前状态或权限不允许此操作");
+  const r = chosen[0];
+  if (action === "selection") return go("entry", r.id);
+  if (action === "source" || action === "detail") return go("discovery", r.id);
+  if (action === "copy") {
+    try {
+      await navigator.clipboard.writeText(r.rawUrl);
+      message("已复制来源链接");
+    } catch {
+      message("复制失败，请从查看来源打开链接后复制。");
+    }
+    return;
+  }
+  let owner;
+  if (action === "assign" || action === "transfer") {
+    owner = prompt(
+      action === "assign"
+        ? "分配未认领商品：输入 employee-a 或 employee-b"
+        : "转交已有负责人商品：输入 employee-a 或 employee-b",
+      "employee-b",
+    );
+    if (!["employee-a", "employee-b"].includes(owner)) return;
+  }
+  for (const item of chosen) {
+    // Recheck at execution time; hidden controls never substitute for permission checks.
+    if (!discoveryActions(item, role).some((a) => a.id === action)) continue;
+    if (action === "claim") {
+      item.owner = role;
+      event(item, "认领");
+    }
+    if (
+      (action === "assign" || action === "transfer") &&
+      owner !== item.owner
+    ) {
+      item.owner = owner;
+      event(item, action === "assign" ? "分配负责人" : "转交负责人");
+    }
+    if (action === "archive") {
+      item.archived = true;
+      event(item, "归档");
+    }
+    if (action === "pool") joinSelectionPool(item);
+  }
+  if (action === "pool") go("entry", r.id);
+  else render();
+}
 function mountList(host, items, view = "discovery") {
   const displayState = (r) =>
     view === "discovery" ? state(r) : listStatus(view, r);
   const collaborative = view === "discovery" || view === "entry";
   const checked = new Set();
-  host.innerHTML = collaborative
-    ? '<div class="pw-row"><button data-bulk="claim">批量认领</button><button data-bulk="assign">批量分配／转交</button><button data-bulk="archive">归档</button></div>'
-    : '<p class="pw-muted">选择商品后进入统一工作台处理业务。</p>';
+  host.innerHTML =
+    view === "discovery"
+      ? '<div class="pw-row" data-selection-bar hidden aria-live="polite"></div>'
+      : collaborative
+        ? '<div class="pw-row"><button data-bulk="claim">批量认领</button><button data-bulk="assign">批量分配／转交</button><button data-bulk="archive">归档</button></div>'
+        : '<p class="pw-muted">选择商品后进入统一工作台处理业务。</p>';
   let ws;
   const matchesQuery = (r) =>
     [
@@ -399,6 +477,48 @@ function mountList(host, items, view = "discovery") {
       .join(" ")
       .toLowerCase()
       .includes(ws.state.query.toLowerCase());
+  function matchesDiscovery(r) {
+    const f = ws.state.filters;
+    if (f.status && state(r) !== f.status) return false;
+    if (f.channel && r.channelId !== f.channel) return false;
+    if (f.discoverer && r.discoverer !== f.discoverer) return false;
+    if (f.owner && r.owner !== f.owner) return false;
+    if (f.date) {
+      const dateKey = (d) =>
+        new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(d);
+      const parsed = new Date(
+        String(r.createdAt).replace(/年|月/g, "/").replace("日", ""),
+      );
+      if (Number.isNaN(+parsed)) return false;
+      const today = dateKey(new Date());
+      const earliest =
+        f.date === "today"
+          ? today
+          : dateKey(new Date(Date.now() - 6 * 86400000));
+      if (dateKey(parsed) < earliest || dateKey(parsed) > today) return false;
+    }
+    return true;
+  }
+  function updateSelection() {
+    const bar = host.querySelector("[data-selection-bar]");
+    if (!bar) return;
+    const chosen = items.filter((r) => checked.has(r.id));
+    selectionActionBar(
+      bar,
+      chosen.length,
+      discoveryBulkActions(chosen, role),
+      (action) => {
+        performDiscoveryAction(
+          action,
+          chosen.map((r) => r.id),
+        );
+      },
+      () => {
+        checked.clear();
+        draw();
+      },
+    );
+  }
   function draw() {
     if (!ws) return;
     let rows = items.filter(
@@ -415,14 +535,31 @@ function mountList(host, items, view = "discovery") {
           .join(" ")
           .toLowerCase()
           .includes(ws.state.query.toLowerCase()) &&
-        (!ws.state.filter || displayState(r) === ws.state.filter),
+        (view === "discovery"
+          ? matchesDiscovery(r)
+          : !ws.state.filter || displayState(r) === ws.state.filter),
     );
+    if (view === "discovery") {
+      for (const id of checked)
+        if (!rows.some((r) => r.id === id)) checked.delete(id);
+      updateSelection();
+      if (ws.state.sort === "oldest")
+        rows.sort(
+          (a, b) =>
+            (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0),
+        );
+      if (ws.state.sort === "newest")
+        rows.sort(
+          (a, b) =>
+            (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0),
+        );
+    }
     ws.setCount(rows.length);
     if (!rows.length) {
       ws.showEmpty(
         "暂无符合条件的商品",
         view === "discovery"
-          ? "使用「＋ 批量添加」记录第一条商品机会。"
+          ? "使用「＋ 添加商品」记录第一条商品机会。"
           : view === "entry"
             ? "直接添加选品，或从商品发现确认采购来源后加入。"
             : "当前权限范围与业务状态下暂无商品，可切换横向导航查看。",
@@ -432,17 +569,19 @@ function mountList(host, items, view = "discovery") {
     ws.hideState();
     rows = ws.paginateItems(rows).rows;
     ws.getViewHost("card").innerHTML = rows
-      .map(
-        (r) =>
-          `<article class="pw-card"><label class="pw-row"><input type="checkbox" data-select="${r.id}" ${checked.has(r.id) ? "checked" : ""}>${esc(channelName(r.channelId))}</label>${imageHtml(r)}<h3>${esc(r.data?.item_name || r.title || r.rawUrl || "待整理商品")}</h3><p><span class="pw-status">${displayState(r)}</span></p><small>发现人 ${name(r.discoverer)} · ${esc(r.createdAt)}<br>负责人 ${name(r.owner)}</small>${view === "products" ? productFacts(r) : ""}<p><button data-open="${r.id}">打开工作台</button>${collaborative && !r.owner ? `<button data-claim="${r.id}">认领</button>` : ""}</p></article>`,
+      .map((r) =>
+        view === "discovery"
+          ? discoveryCard(r, checked)
+          : `<article class="pw-card"><label class="pw-row"><input type="checkbox" data-select="${r.id}" ${checked.has(r.id) ? "checked" : ""}>${esc(channelName(r.channelId))}</label>${imageHtml(r)}<h3>${esc(r.data?.item_name || r.title || r.rawUrl || "待整理商品")}</h3><p><span class="pw-status">${displayState(r)}</span></p><small>发现人 ${name(r.discoverer)} · ${esc(r.createdAt)}<br>负责人 ${name(r.owner)}</small>${view === "products" ? productFacts(r) : ""}<p><button data-open="${r.id}">打开工作台</button>${collaborative && !r.owner ? `<button data-claim="${r.id}">认领</button>` : ""}</p></article>`,
       )
       .join("");
     const t = ws.getTableNodes();
     t.head.innerHTML = `<tr><th>选择</th><th>商品</th><th>渠道</th><th>发现人</th><th>负责人</th><th>状态</th>${view === "products" ? "<th>生命周期与经营数据</th>" : ""}<th>操作</th></tr>`;
     t.body.innerHTML = rows
-      .map(
-        (r) =>
-          `<tr><td><input type="checkbox" data-select="${r.id}" ${checked.has(r.id) ? "checked" : ""}></td><td>${esc(r.data?.item_name || r.title || r.rawUrl || "待整理")}</td><td>${channelName(r.channelId)}</td><td>${name(r.discoverer)}</td><td>${name(r.owner)}</td><td>${displayState(r)}</td>${view === "products" ? `<td>${productFacts(r)}</td>` : ""}<td><button data-open="${r.id}">打开</button></td></tr>`,
+      .map((r) =>
+        view === "discovery"
+          ? discoveryRow(r, checked)
+          : `<tr><td><input type="checkbox" data-select="${r.id}" ${checked.has(r.id) ? "checked" : ""}></td><td>${esc(r.data?.item_name || r.title || r.rawUrl || "待整理")}</td><td>${channelName(r.channelId)}</td><td>${name(r.discoverer)}</td><td>${name(r.owner)}</td><td>${displayState(r)}</td>${view === "products" ? `<td>${productFacts(r)}</td>` : ""}<td><button data-open="${r.id}">打开</button></td></tr>`,
       )
       .join("");
     host.querySelectorAll("[data-select]").forEach(
@@ -451,8 +590,13 @@ function mountList(host, items, view = "discovery") {
           b.checked
             ? checked.add(b.dataset.select)
             : checked.delete(b.dataset.select);
+          if (view === "discovery") {
+            updateSelection();
+            draw();
+          }
         }),
     );
+    if (view === "discovery") bindDiscoveryActions(host);
     host.querySelectorAll("[data-open]").forEach(
       (b) =>
         (b.onclick = () => {
@@ -474,13 +618,73 @@ function mountList(host, items, view = "discovery") {
   }
   ws = createUniversalWorkspace(host, {
     pageId: "discovery-v11-" + currentView,
+    ...(view === "discovery"
+      ? {
+          toolbarMode: "compact",
+          filters: [
+            ...(scope === "pending"
+              ? []
+              : [
+                  {
+                    key: "status",
+                    label: "状态",
+                    options: [
+                      "查找中",
+                      "待确认采购来源",
+                      "采购来源已确认",
+                      "未找到",
+                      "已入池",
+                      ...(scope === "all" ? ["待认领"] : []),
+                    ],
+                  },
+                ]),
+            {
+              key: "channel",
+              label: "渠道",
+              options: channels.map((c) => ({ value: c.id, label: c.name })),
+            },
+            {
+              key: "discoverer",
+              label: "发现人",
+              options: ["employee-a", "employee-b", "manager"].map((value) => ({
+                value,
+                label: name(value),
+              })),
+            },
+            ...(scope === "all" && role === "manager"
+              ? [
+                  {
+                    key: "owner",
+                    label: "负责人",
+                    options: ["employee-a", "employee-b", "manager"].map(
+                      (value) => ({ value, label: name(value) }),
+                    ),
+                  },
+                ]
+              : []),
+            {
+              key: "date",
+              label: "发现日期",
+              options: [
+                { value: "today", label: "今天" },
+                { value: "week", label: "近7天" },
+              ],
+            },
+          ],
+          sortOptions: [
+            { value: "default", label: "默认排序" },
+            { value: "newest", label: "发现时间从新到旧" },
+            { value: "oldest", label: "发现时间从旧到新" },
+          ],
+        }
+      : {}),
     title: "商品工作列表",
     description: "发现、采购来源、选品与后续阶段保持关联。",
     views: ["card", "list"],
     pageSize: 12,
     pagination: true,
     allowImport: view === "entry",
-    allowExport: view === "entry" || view === "products",
+    allowExport: ["entry", "products", "discovery"].includes(view),
     onImportRequest: () => openImport("entry"),
     onExportRequest: () =>
       exportList(
@@ -488,7 +692,9 @@ function mountList(host, items, view = "discovery") {
           (r) =>
             matchesQuery(r) &&
             (!checked.size || checked.has(r.id)) &&
-            (!ws.state.filter || displayState(r) === ws.state.filter),
+            (view === "discovery"
+              ? matchesDiscovery(r)
+              : !ws.state.filter || displayState(r) === ws.state.filter),
         ),
       ),
     filterOptions: (view === "discovery"
@@ -531,13 +737,15 @@ function mountList(host, items, view = "discovery") {
   );
 }
 function renderProduct(r) {
+  const discovery = currentView === "discovery" && stage === 0;
   root.insertAdjacentHTML(
     "beforeend",
-    `<div class="pw-row"><button data-back>← 返回列表</button><span class="pw-status">${state(r)}</span></div><div class="pw-card pw-identity"><button class="pw-cover-button" data-cover aria-label="预览商品图片">${imageHtml(r, "pw-cover")}</button>${businessWorkspaceHeader({ title: r.data?.item_name || r.title || "待整理商品", identity: `<p>货号：${esc(r.erpItemCode || r.data?.item_code || "未建档")}　选品：${esc(r.selectionId || r.id)}　SKU：${r.skus?.length || 0}</p><small>原始选品人 ${name(r.discoverer)}　负责人 ${name(r.owner)}　ERP未建档 · 未连接</small>`, status: "", connection: "未连接ERP", actions: "", more: "", tabs: "" })}</div><div class="pw-row"><button data-edit-image>添加／更换图片</button><button data-image-url>图片网址</button><button data-save-image ${!r.images?.length ? "disabled" : ""}>保存图片</button><button data-delete-image ${!r.images?.length && !r.imageUrl ? "disabled" : ""}>删除识别图</button><small>识别图与正式成品分开管理</small></div><nav class="pw-stages" aria-label="商品业务阶段">${stages.map((s, i) => `${i ? '<span aria-hidden="true">→</span>' : ""}<button data-stage="${i}" ${stage === i ? 'aria-current="step"' : ""}>${i + 1}. ${s}</button>`).join("")}</nav>${navTabs(stageTabs[stage], sub, "data-sub")}<div data-stage-body></div>`,
+    `<div class="pw-row"><button data-back>← 返回列表</button><span class="pw-status">${state(r)}</span></div><div class="pw-card pw-identity"><button class="pw-cover-button" data-cover aria-label="预览商品图片">${imageHtml(r, "pw-cover")}</button>${businessWorkspaceHeader({ title: r.data?.item_name || r.title || "待整理商品", identity: discovery ? `<p>来源：${channelName(r.channelId)} · 发现人：${name(r.discoverer)} · 负责人：${name(r.owner)}</p>` : `<p>货号：${esc(r.erpItemCode || r.data?.item_code || "未建档")}　选品：${esc(r.selectionId || r.id)}　SKU：${r.skus?.length || 0}</p><small>原始选品人 ${name(r.discoverer)}　负责人 ${name(r.owner)}　ERP未建档 · 未连接</small>`, status: "", connection: discovery ? "" : "未连接ERP", actions: "", more: "", tabs: "" })}</div><div class="pw-row"><button data-edit-image>添加／更换图片</button><button data-image-url>图片网址</button><button data-save-image ${!r.images?.length ? "disabled" : ""}>保存图片</button><button data-delete-image ${!r.images?.length && !r.imageUrl ? "disabled" : ""}>删除识别图</button><small>识别图与正式成品分开管理</small></div><nav class="pw-stages" aria-label="商品业务阶段">${stages.map((s, i) => `${i ? '<span aria-hidden="true">→</span>' : ""}<button data-stage="${i}" ${stage === i ? 'aria-current="step"' : ""}>${i + 1}. ${s}</button>`).join("")}</nav>${navTabs(stageTabs[stage], sub, "data-sub")}<div data-stage-body></div>`,
   );
   const body = root.querySelector("[data-stage-body]");
   if (stage === 0) {
-    if (sub === 0) body.innerHTML = sourcePanel(r);
+    if (sub === 0)
+      body.innerHTML = sourcePanel(r) + (discovery ? candidatePanel(r) : "");
     if (sub === 1) body.innerHTML = sourcePanel(r) + candidatePanel(r);
     if (sub === 2) body.innerHTML = history(r);
   }
@@ -604,6 +812,17 @@ function renderProduct(r) {
     a.download = r.images[0].name;
     a.click();
   };
+  if (discovery) {
+    const controls = document.createElement("div");
+    controls.className = "pw-row pw-detail-next";
+    // Candidate confirmation remains an explicit choice in the sourcing workspace.
+    const next = discoveryActions(r, role).filter((a) =>
+      ["claim", "selection"].includes(a.id),
+    );
+    controls.innerHTML = objectActionControls(r.id, next);
+    body.prepend(controls);
+    bindDiscoveryActions(controls);
+  }
   bindCandidates(r);
   bindImageStage(r);
   const split = document.createElement("div");
@@ -629,15 +848,15 @@ function sourcePanel(r) {
   return `<details open class="pw-card"><summary>原始商品资料</summary><p>${link(r.rawUrl)}</p><p>来源渠道：${channelName(r.channelId)}　发现人：${name(r.discoverer)}　导入人：${name(r.importer)}</p><p>发现时间：${esc(r.createdAt)}</p><label>原始分享内容<textarea readonly>${esc(r.rawShare)}</textarea></label><label>选品想法<textarea data-note="idea">${esc(r.notes?.idea || r.note || "")}</textarea></label></details>`;
 }
 function candidatePanel(r) {
-  return `<details open class="pw-card"><summary>查找工具</summary><p>${link("https://www.1688.com/", "1688找同款")}　${link("https://www.taobao.com/", "淘宝")}　${link("https://www.google.com/", "外部搜索")}</p><p>员工手动查找；已有明确采购来源时可直接添加并确认。</p></details><details open class="pw-card"><summary>候选采购来源</summary><div class="pw-table-wrap"><table><thead><tr><th>商品／链接</th><th>供应商</th><th>参考价格</th><th>起订量</th><th>同款判断</th><th>操作</th></tr></thead><tbody>${r.candidates.map((c, i) => `<tr><td>${esc(c.title || "待补充")}<br>${link(c.url, "采购链接")}</td><td>${esc(c.supplier)}</td><td>${esc(c.price || "未提供")}</td><td>${esc(c.moq || "未提供")}</td><td>${esc(c.match)}</td><td><button data-adopt="${i}" ${c.match === "非同款" ? "disabled" : ""}>${r.confirmedCandidate === c.id ? "已采用" : "采用并确认"}</button><button data-edit-candidate="${i}">编辑</button><button data-remove-candidate="${i}">移除</button></td></tr>`).join("") || '<tr><td colspan="6">暂无候选采购来源</td></tr>'}</tbody></table></div><p><button data-new-candidate>＋ 添加候选采购来源</button><button data-not-found>标记未找到</button></p></details><div class="pw-row"><button data-to-pool class="pw-primary" ${!r.sourceConfirmed || r.selectionId ? "disabled" : ""}>${r.selectionId ? "已加入演示选品池" : "加入选品池（演示）"}</button><span>需先确认有效采购来源</span></div>${history(r)}`;
+  return `<details open class="pw-card"><summary>查找工具</summary><p>${link("https://www.1688.com/", "1688找同款")}　${link("https://www.taobao.com/", "淘宝")}　${link("https://www.google.com/", "外部搜索")}</p><p>员工手动查找；已有明确采购来源时可直接添加并确认。</p></details><details open class="pw-card"><summary>候选采购来源</summary><div class="pw-table-wrap"><table><thead><tr><th>商品／链接</th><th>供应商</th><th>参考价格</th><th>起订量</th><th>同款判断</th><th>操作</th></tr></thead><tbody>${r.candidates.map((c, i) => `<tr><td>${esc(c.title || "待补充")}<br>${link(c.url, "采购链接")}</td><td>${esc(c.supplier)}</td><td>${esc(c.price || "未提供")}</td><td>${esc(c.moq || "未提供")}</td><td>${esc(c.match)}</td><td><button data-adopt="${i}" ${c.match === "非同款" ? "disabled" : ""}>${r.confirmedCandidate === c.id ? "已采用" : "采用并确认"}</button><button data-edit-candidate="${i}">编辑</button><button data-remove-candidate="${i}">移除</button></td></tr>`).join("") || '<tr><td colspan="6">暂无候选采购来源</td></tr>'}</tbody></table></div><p><button data-new-candidate class="${!r.sourceConfirmed ? "pw-primary" : ""}">＋ 添加候选采购来源</button><button data-not-found>标记未找到</button></p></details><div class="pw-row"><button data-to-pool class="${r.sourceConfirmed && !r.selectionId ? "pw-primary" : ""}" ${!r.sourceConfirmed || r.selectionId ? "disabled" : ""}>${r.selectionId ? "已加入演示选品池" : "加入选品池（演示）"}</button><span>需先确认有效采购来源</span></div>${history(r)}`;
 }
 function history(r) {
   return `<details open class="pw-card"><summary>工作记录</summary>${r.events.map((e) => `<p>${esc(e.at)} · ${name(e.actor)} · ${esc(e.action)}</p>`).join("") || "<p>暂无工作记录</p>"}<small>演示操作记录不计入真实员工贡献。</small></details>`;
 }
 function bindCandidates(r) {
-  root
-    .querySelector("[data-new-candidate]")
-    ?.addEventListener("click", () => candidateDialog(r));
+  root.querySelector("[data-new-candidate]")?.addEventListener("click", () => {
+    if (canEdit(r)) candidateDialog(r);
+  });
   root
     .querySelectorAll("[data-edit-candidate]")
     .forEach(
@@ -646,7 +865,9 @@ function bindCandidates(r) {
   root.querySelectorAll("[data-adopt]").forEach(
     (b) =>
       (b.onclick = () => {
+        if (!canEdit(r) || r.selectionId) return;
         const c = r.candidates[+b.dataset.adopt];
+        if (!c || c.match === "非同款" || !safeUrl(c.url)) return;
         r.confirmedCandidate = c.id;
         r.sourceConfirmed = true;
         r.purchaseUrl = c.url;
@@ -678,10 +899,7 @@ function bindCandidates(r) {
     render();
   });
   root.querySelector("[data-to-pool]")?.addEventListener("click", () => {
-    if (!r.sourceConfirmed || r.selectionId) return;
-    r.selectionId = "PREVIEW-SEL-" + r.id.slice(-8);
-    r.owner ??= role;
-    event(r, "关联演示选品池");
+    if (!joinSelectionPool(r)) return;
     stage = 1;
     sub = 0;
     go("entry", r.id);
@@ -978,14 +1196,14 @@ function newRecord(row) {
 }
 function openImport(target = "discovery") {
   const dialog = modal(
-    target === "entry" ? "批量添加选品（演示）" : "批量添加商品发现",
+    target === "entry" ? "批量添加选品（演示）" : "添加商品",
   );
   const content = dialog.querySelector("[data-dialog-body]");
   let controller;
   function show() {
     controller?.abort();
     controller = new AbortController();
-    content.innerHTML = `${navTabs(["批量粘贴", "图片上传", "表格导入"], draft.tab, "data-import-tab")}<div data-intake-content></div><div class="pw-row"><label>商品发现人<select data-discoverer><option value="">未知／待确认</option>${["employee-a", "employee-b", "manager"].map((id) => `<option value="${id}" ${draft.discoverer === id ? "selected" : ""}>${name(id)}</option>`).join("")}</select></label><span>导入人：${name(role)}</span><button class="pw-primary" data-parse>识别并预览</button></div><p data-import-message role="status"></p><div data-preview-rows></div>`;
+    content.innerHTML = `${navTabs(target === "entry" ? ["批量粘贴", "图片上传", "表格导入"] : ["链接／分享文字", "图片上传", "Excel／CSV导入"], draft.tab, "data-import-tab")}<div data-intake-content></div><div class="pw-row"><label>商品发现人<select data-discoverer><option value="">未知／待确认</option>${["employee-a", "employee-b", "manager"].map((id) => `<option value="${id}" ${draft.discoverer === id ? "selected" : ""}>${name(id)}</option>`).join("")}</select></label><span>导入人：${name(role)}</span><button class="pw-primary" data-parse>识别并预览</button></div><p data-import-message role="status"></p><div data-preview-rows></div>`;
     content.querySelectorAll("[data-import-tab]").forEach(
       (b) =>
         (b.onclick = () => {

@@ -1,3 +1,17 @@
+# 商品发现交互补充｜CURRENT 2026-12-07
+
+本轮仅 Preview 与共享组件可选能力，不迁入正式业务服务。
+
+1. `universal-workspace.js` 新增 opt-in `toolbarMode: compact`，重组原控件节点到筛选/更多 disclosure，复用原筛选 state、视图、列数、排序、分页和状态渲染。默认模式不变。`level2-components.css` 承载精简控件和 opt-in `data-page-primary-header` 的移动吸顶规则。
+2. `object-action-controls.js` 只渲染对象主操作/更多及上下文选择栏，不决定业务权限。`discovery-model.js` 统一计算可见 Scope、状态、单项操作和批量操作交集；卡片/行使用同一配置。`performDiscoveryAction` 执行前重新核对对象可见性、状态和角色。
+3. 仍使用 `app.js` 的同一个 `mountList` 与同一 records 集合；只为发现提供字段、筛选及操作配置，无新数据库/API。先限可见范围，再筛选、统计、分页、导出。筛选变化时移除已不在结果内的勾选，避免隐藏选择误操作。
+4. 分配只适用于未认领对象，转交只适用于已有负责人对象，分别记录操作。保留当前管理者权限，不因新菜单授予员工转交权。正式后端权限没有任何修改；Preview 执行检查不是生产授权验证。
+5. 添加继续复用 `openImport`、`file-intake` 和原有解析/去重/草稿机制。商品发现详情继续复用 `renderProduct`、`sourcePanel`、`candidatePanel`、图片组件和工作记录；没有创建第二套工作台。
+6. 进入无权限 ID 时先清空上下文再显示拒绝页，避免 Aside 泄露。导航不改变业务状态；明确的认领、分配、转交、确认来源、归档、入池才更新演示记录。
+7. 手机只有一个主按钮，通过 opt-in 页面标题吸顶保持可触达；移动 overflow compatibility 只在存在该 opt-in 标记的页面启用，不修改 Shell 源码或底部导航。原生 dialog 位于顶层，避免按钮盖住弹窗。
+
+验证：`check-discovery-interactions.mjs` 使用隔离浏览器会话内的明确演示对象；原发现全流程、图片/去重、五项导航/旧路由回归继续执行。没有将测试数据写入经营者浏览器会话。
+
 # 统一商品工作台 Technical Design V1.1
 
 状态：技术方案候选，等待整体产品Preview确认；不是已上线能力。基线及证据见Phase 0报告。Product Truth以`docs/product-freeze/product-workspace-v1.1.md`为唯一当前范围定义。
