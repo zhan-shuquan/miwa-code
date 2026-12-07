@@ -1,5 +1,7 @@
 商品发现交互标准修订（2026-12-07）：以 Product Freeze 与 Technical Design 顶部“商品发现”补充为 CURRENT；旧“批量添加”和平铺工具栏定义被替代。五项导航保持有效。交付见 `docs/acceptance/discovery-interactions-20261207.md`。
 
+真实工作记录与贡献统计补充（2026-12-07）：Product Freeze与Technical Design顶部新增契约为CURRENT，细化此前工作事件定义；业务版本不作为重复计件理由。Preview能力核对见 `docs/acceptance/discovery-work-record-review-20261207.md`。真实实现及员工验收留待正式业务开发，本次未启用统计/积分或其他之家功能。
+
 # 商品上架闭环 V1.1 定义治理
 
 2026-12-07；本分支Product CURRENT：`docs/product-freeze/product-workspace-v1.1.md`。工程稳定基线仍为main；技术方案和Preview在验证中。

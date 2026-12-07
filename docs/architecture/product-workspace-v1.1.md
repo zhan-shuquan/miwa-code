@@ -1,3 +1,61 @@
+# 商品发现真实记录与贡献统计契约｜CURRENT 2026-12-07
+
+设计补充，尚未实现。优先于下文概括性的“对象+动作+业务版本唯一”：业务版本用于并发/审计，不能因为版本增加就重复计商品成果。本轮无数据库迁移、服务接入、计分或生产写入。
+
+## 已有工程复用证据
+
+| 来源 | 已有能力 | 适配限制 |
+|---|---|---|
+| `data-code/migrations/0020_work_time_money_result.sql` | work_items/参与关系、work_sessions、work_evidence；证据含 person_id、关联对象、action_code、result_code、happened_at、payload；时段含 active_seconds、来源与置信度 | 仓库定义不是线上部署证明；正式开发须只读核实部署版本及租户隔离 |
+| `backend/src/services/selection-workflow.js::recordSelectionWork` | 选品事实写入共享 work_evidence，稳定证据ID和冲突处理 | 新发现动作需要契约适配，不能直接复用所有旧动作的计数含义 |
+| `backend/src/routes/selection-workspace.js` | selection_workspace_events记录actor/version/detail；与工作证据关联 | 旧 source-found 在来源URL从空变为非空时产生，不证明主动找同款；历史记录须标记方式未知，禁止直接回填为找同款成果 |
+| `js/pages/miwa-work-home.js` | 从既有工作接口读取工作事实、结果/证据/时间 | 本轮不修改工作之家；后续读取同一事实投影，不复制统计记录 |
+| `docs/architecture/organization-talent-v1-current.md`、employee-master/employee-auth | ERP Employee、稳定member/person身份投影、现有权限键与业务授权 | 负责人、姓名、岗位标签不能替代真实actor；ERP User Permission并非自动同步生效 |
+
+上表 backend/js 路径均相对 `apps/systems/aione/`。现有审计与工作证据职责分离：审计保留尝试，贡献只读有效业务事实。
+
+## 统一事实契约（逻辑字段，不要求新表）
+
+复用统一 Work Record/证据适配器；发现对象以 `SubjectRef(discoveryId, selectionId?, erpItemCode?)` 关联同一商品身份。进入选品后沿用关联，不复制一份发现贡献；无需为每个动作新建 Work Item。
+
+- 身份：tenant/company边界、canonicalSubjectId、workItemId（已关联时）、actorPersonId（由已验证会话确定）、actorKind、discovererId（可空）、importerId、claimantId、actualFinderId（可空）、confirmerId、poolOperatorId，以及 ownerBefore/ownerAfter。角色字段是事件归属/投影，不是可被后一次操作覆盖的唯一贡献人字段。
+- 事件：eventId、actionCode、requestKey/payloadHash、objectVersionBefore/After、occurredAt（服务端可信UTC）、recordedAt、businessTimeZone、stateBefore/After、resultCode、resultSummary、candidateId、evidenceRefs、sourceMethod、causedByEventId、correctsEventId/supersedesEventId、validity及contractVersion。业务日期按Asia/Tokyo生成；补录时间及依据另存，禁止静默回填。
+- 候选：保留createdBy/createdAt，修订另存modifiedBy/modifiedAt和修订证据；sourceMethod为active_search / existing_source / unknown，actualFinderId基于真实操作/证据，不取当前owner。多人协作以多条贡献事实表达，不覆盖原作者。
+- 事件类型至少表达 imported、claimed、assigned、transferred、search_result_recorded、candidate_created/revised、match_validated、source_confirmed、pool_linked、archived、corrected。search_result含 found/not_found及依据；match_validated明确exact/similar/not_same。来源确认可采用相似款，但相似款不是“成功同款”。
+- 交互只增加必要信息：候选来源方式、查找结果/依据；其他actor、时间、前后状态自动采集。打开页面/外链不自动产生工作成功或工时证据。正式来源确认的操作者与候选实际查找人允许不同。
+
+## 写入、幂等、归属与纠正
+
+正式服务在同一事务内校验身份/租户/权限、锁定对象与版本、实施业务变更、写业务审计及共享工作证据。若既有 Work Record 存储跨服务，使用已有可靠事件投递机制和相同事实ID幂等消费；禁止双写半成功产生虚假成果。迁移前核实既有能力，不为统计另建权威数据库。
+
+1. 请求层：租户+调用者+requestKey唯一，相同payload返回既有结果，不重复事实；同key不同payload拒绝。无变化重复确认是no-op，不能通过新requestKey或新objectVersion重复计件。
+2. 对象层：导入复用规范化商品身份及导入幂等；短链/社交内容不确定时不强行合并。跨入口发现/选品关联共享canonicalSubjectId。确认重复商品后以受控合并/别名解析重算去重，保留原事实及人员贡献；疑似重复列待核验，不伪称已全量去重。
+3. 候选层：同商品+规范化采购商品身份去重；URL跟踪参数变化、候选编辑不产生新候选成果。无法确定身份时标待核验。保留规范化规则版本，不能让单商品多个链接变成多个完成商品。
+4. 里程碑层：source_confirmed、pool_linked、validated exact-match等商品成果使用稳定业务里程碑ID。重新确认同一内容只审计；真实更正或返工追加有因果关系的记录，默认商品指标仍按canonicalSubjectId去重。审计事件数不等于成果数。
+5. 转交：仅更新当前责任并追加ownerBefore/After、转交人、接收人、原因与时间；原员工的候选、查找结果及处理事实保持归属。不能通过转交将全部历史成果转给新owner，也不能将管理者分配计入被分配员工的主动认领。
+6. 更正：错误事实追加作废/更正引用及理由，不能删除审计；统计读取当前有效事实投影。未知历史身份、主动查找方式缺失、旧source-found仅有URL等情况均保留unknown，不倒推贡献。
+
+## 只读统计契约与去重
+
+正式统计查询输入：员工范围、业务日期区间、原始发现渠道、业务状态、stateBasis（event/asOf）、asOf、业务时区；服务端先限租户与授权对象/员工，再聚合。管理者身份标签不自行授予范围，普通员工不能篡改参数获得团队结果。贡献历史保留与当前详情访问权分离：转交不删除贡献，也不自动给原员工当前商品详情权限；只按既有授权返回可见事实或脱敏汇总。导出遵循同样权限。
+
+返回：指标口径版本、时间/状态依据、数据更新时间、来源完整性、未知/待核验数量、商品去重总数、个人贡献明细及有权限的证据链接。未接通返回“未接通”，不能伪装为零。可选缓存/视图只可由事实重建，不能人工维护第二份统计账本。
+
+- 认领、处理、未找到等期间指标：先过滤有效事件与时间，再按指标规定的canonicalSubjectId去重；个人维度加actor/actualFinder角色。跨日有真实新增工作可在不同期间体现参与，跨期间总数重新取并集，不累加每日去重数。重复重试/no-op从源头不进入有效事实。
+- 候选数按canonicalSubjectId+canonicalCandidateId，归属首次有效创建者；后续实质修改可留处理证据，不冒充新增候选。
+- 成功同款按有效match_validated且exact、sourceMethod=active_search、有真实actualFinder及证据筛选；归属实际查找人，不归属仅点击确认的人。直接确认现有来源只进入确认来源/处理指标；未知方式不进入主动找同款指标。
+- 确认来源与入池按商品去重，并展示实际事件贡献人。多人真正参与时可各保留参与事实；管理者总计取商品并集，禁止把个人参与数之和标为完成商品总数。
+- 未找到为有效查找结果，不等于当前无来源。后续找到保留早期真实结果；历史结果与当前状态分别展示。
+- 处理中是asOf的状态/责任快照：未归档、已有负责人、尚未确认来源或入池且仍在查找/待确认；未找到结果不默认当作持续工作，明确恢复查找后才重新进入。历史截止查询须从状态/责任事实重建；不能拿现在owner计算过去存量。
+
+实际耗时只读既有work_sessions的有效时段/经核验工时证据，记录来源、暂停/结束及重叠处理。按人消除重复/重叠，跨任务重叠不可双计；外部查找无时段证据显示未记录。`elapsed = resultAt - claimedAt`只能标“自然经过时间”，不能写入active_seconds或用来推算工资、积分。本轮不实现时间采集。
+
+## Preview核对与正式验收门槛
+
+当前 Preview 没有接通上述共享事实服务或统计查询。已有 `events[{action,actor,at}]`、候选actor及原始角色只能演示路径；缺少事件ID/幂等、状态快照、查找方式、不可变创建者及真实工时。统计入口也未实现。本轮仅记录缺口，不把演示事件迁入正式贡献。
+
+正式开发须通过 `docs/acceptance/discovery-work-record-review-20261207.md` 中真实员工、重复提交、并发认领、跨人转交、多候选、直接来源及权限验收后，才能声称真实记录/统计可用。工作之家、人才之家、美和AI、工作积分仅为未来共享消费者，本轮不新增其功能。
+
 # 商品发现交互补充｜CURRENT 2026-12-07
 
 本轮仅 Preview 与共享组件可选能力，不迁入正式业务服务。
@@ -62,7 +120,7 @@ xlsx复用ExcelJS；CSV先BOM/严格UTF-8，再允许人工CP932选择，解码�
 
 所有服务端操作重新校验tenant、active employee、对象owner或管理能力；认领原子比较owner为空，转交版本冲突返回409。管理者和员工同一Page Type，仅Scope及操作不同。员工不能通过切换Tab获得管理权限。
 
-WorkEvent明确actorId、discovererId、importerId、ownerId、reviewerId和occurredAt。业务贡献以对象+动作+业务版本唯一，审计记录保留每次尝试；scan事件不是制作贡献，历史导入不默认计件。图片确认需PR #232 generation/hash复读，不覆盖成品。当前不计算任何积分或佣金。
+WorkEvent明确actorId、discovererId、importerId、ownerId、reviewerId和occurredAt。商品发现贡献幂等及去重以本文顶部“真实记录与贡献统计契约”为准；业务版本仅用于并发及审计，不作为重复计件理由。审计记录保留尝试；scan事件不是制作贡献，历史导入不默认计件。图片确认需PR #232 generation/hash复读，不覆盖成品。当前不计算任何积分或佣金。
 
 ## 图片制作与Listing
 
