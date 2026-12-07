@@ -1,3 +1,9 @@
+## 2026-12-07 — 商品之家五项导航修订（Preview，未发布）
+
+- Sidebar收口为商品发现、选品录入、图片制作、商品上架、商品一览；列表Tabs与入口阶段定位统一配置。
+- 保留旧pool/list带ID链接，新增生命周期投影及分域状态筛选，不扩大权限；共用列表与商品工作台。
+- 导航、路由、导入/图片及平台回归通过；未启动正式Phase开发。见 `docs/acceptance/product-workspace-navigation-20261207.md`。
+
 ## 2026-12-07 — 商品上架闭环 V1.1（设计验证分支，未发布）
 
 - 新增Phase 0代码核查、Product Freeze、Technical Design、定义替代索引与验收台账。

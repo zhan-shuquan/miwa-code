@@ -461,3 +461,39 @@ html {
     grid-template-columns: 1fr;
   }
 }
+
+.pw-lifecycle-facts {
+  font-size: 12px;
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+.pw-lifecycle-facts > div {
+  display: grid;
+  grid-template-columns: 85px minmax(0, 1fr);
+  gap: 8px;
+}
+.pw-lifecycle-facts dt {
+  color: var(--text-secondary);
+}
+.pw-lifecycle-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pw-table-wrap .pw-lifecycle-facts {
+  min-width: 250px;
+}
+
+.pw .miwa-object-search {
+  flex-direction: row;
+  align-items: center;
+}
+.pw .miwa-object-search input {
+  min-width: 0;
+}
+.pw .miwa-object-card-grid .pw-row {
+  flex-direction: row;
+}
+.pw-lifecycle-facts dt {
+  overflow-wrap: anywhere;
+}

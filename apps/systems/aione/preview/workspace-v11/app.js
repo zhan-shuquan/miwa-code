@@ -1,3 +1,16 @@
+import {
+  PRODUCT_WORKSPACE_NAVIGATION,
+  workspaceRoute,
+} from "../../js/config/product-workspace-navigation.js";
+import {
+  visibleRecord,
+  entryStage,
+  listRows,
+  listStatus,
+  listFilters,
+  selectionStatus,
+  entryStatus,
+} from "./list-model.js";
 import { loadComponents } from "../../js/core/component-loader.js";
 import { systemConfig } from "../../js/config/system-config.js";
 import { initPrimaryNavigation } from "../../js/shell/primary-navigation.js";
@@ -43,7 +56,8 @@ let records = [],
   currentView = "discovery",
   stage = 0,
   sub = 0,
-  group = "";
+  group = "",
+  listScope = "pool";
 let draft = {
   text: "",
   images: [],
@@ -76,7 +90,7 @@ const name = (id) =>
   })[id] || "待确认";
 const current = () => records.find((r) => r.id === selectedId);
 const canEdit = (r) =>
-  r && (role === "manager" || r.owner === role || !r.owner);
+  r && !r.archived && (role === "manager" || r.owner === role || !r.owner);
 const state = (r) =>
   r.archived
     ? "已归档"
@@ -172,11 +186,25 @@ function render() {
   root.innerHTML = top();
   const r = current();
   aside(r);
+  if (selectedId && (!r || !visibleRecord(r, role))) {
+    root.insertAdjacentHTML(
+      "beforeend",
+      '<section class="pw-card"><h1>无法查看该商品</h1><p>记录不存在或不在当前账号可见范围内。</p><button data-back>返回列表</button></section>',
+    );
+    bindCommon();
+    return;
+  }
+  if (r) {
+    renderProduct(r);
+    bindCommon();
+    save();
+    return;
+  }
   if (currentView === "discovery" && !r) {
     renderDiscovery();
   } else if (
-    currentView === "pool" ||
-    currentView === "list" ||
+    currentView === "entry" ||
+    currentView === "products" ||
     (currentView === "images" && !r) ||
     (currentView === "listing" && !r)
   )
@@ -192,17 +220,38 @@ function render() {
   save();
 }
 function route() {
-  const q = new URLSearchParams(location.hash.split("?")[1]);
-  currentView = q.get("view") || "discovery";
-  selectedId = q.get("id") || "";
-  if (currentView === "images") stage = 2;
-  if (currentView === "listing") stage = 3;
+  const resolved = workspaceRoute(location.hash);
+  if (location.hash !== resolved.hash) {
+    window.history.replaceState(null, "", resolved.hash);
+    window.dispatchEvent(new Event("aione:platform-context-change"));
+  }
+  currentView = resolved.view;
+  selectedId = resolved.id;
+  if (currentView === "discovery") scope = resolved.scope;
+  else listScope = resolved.scope;
+  stage = current() ? entryStage(currentView, current()) : 0;
+  sub = 0;
   render();
 }
 window.addEventListener("hashchange", route);
-function go(view, id = "") {
-  location.hash =
-    "#/product-home?" + new URLSearchParams({ view, ...(id ? { id } : {}) });
+function go(view, id = "", nextScope) {
+  const config = PRODUCT_WORKSPACE_NAVIGATION.find((n) => n.view === view);
+  const chosen =
+    nextScope ||
+    (view === currentView
+      ? view === "discovery"
+        ? scope
+        : listScope
+      : config?.tabs[0][0]);
+  const hash =
+    "#/product-home?" +
+    new URLSearchParams({
+      view,
+      ...(chosen ? { scope: chosen } : {}),
+      ...(id ? { id } : {}),
+    });
+  if (location.hash === hash) route();
+  else location.hash = hash;
 }
 function renderDiscovery() {
   root.insertAdjacentHTML(
@@ -213,7 +262,7 @@ function renderDiscovery() {
     (b) =>
       (b.onclick = () => {
         scope = ["channels", "pending", "mine", "all"][+b.dataset.scope];
-        render();
+        go("discovery", "", scope);
       }),
   );
   if (scope === "channels") {
@@ -268,43 +317,116 @@ function renderDiscovery() {
     );
 }
 function renderList(view) {
-  const title = {
-    pool: "选品池",
-    list: "选品一览",
-    images: "图片制作",
-    listing: "商品上架",
-  }[view];
+  const config = PRODUCT_WORKSPACE_NAVIGATION.find((n) => n.view === view);
   root.insertAdjacentHTML(
     "beforeend",
-    `<div class="pw-heading"><div><h1>${title}</h1><p class="pw-muted">从同一商品对象进入对应业务阶段。</p></div><button data-add class="pw-primary">＋ 批量添加</button></div><div data-list></div>`,
+    `<div class="pw-heading"><div><h1>${config.label}</h1><p class="pw-muted">${view === "products" ? "统一商品生命周期视图 · ERP为正式商品主数据权威" : "从同一商品对象进入对应业务阶段。"}</p></div>${view === "entry" ? '<div class="pw-row"><button data-new-selection>＋ 直接添加</button><button data-add class="pw-primary">＋ 批量添加</button></div>' : ""}</div>${navTabs(
+      config.tabs.map((t) => t[1]),
+      config.tabs.findIndex((t) => t[0] === listScope),
+      "data-list-scope",
+    )}<div class="pw-row" data-status-counts>${config.tabs.map(([id, label]) => `<span class="pw-status">${label} ${listRows(records, view, id, role).length}</span>`).join("")}</div><div data-list></div>`,
   );
+  root
+    .querySelectorAll("[data-list-scope]")
+    .forEach(
+      (b) =>
+        (b.onclick = () => go(view, "", config.tabs[+b.dataset.listScope][0])),
+    );
   mountList(
     root.querySelector("[data-list]"),
-    records.filter(
-      (r) =>
-        r.selectionId &&
-        !r.archived &&
-        (role === "manager" || r.owner === role),
-    ),
+    listRows(records, view, listScope, role),
+    view,
   );
 }
-function mountList(host, items) {
+function productFacts(r) {
+  const rows = [
+    ["商品货号", r.erpItemCode || r.data?.item_code || "尚无正式货号"],
+    ["选品编号", r.selectionId || "未关联选品"],
+    ["SKU数量", r.skus?.length ?? "待核验"],
+    ["选品进度", selectionStatus(r)],
+    ["资料录入", entryStatus(r)],
+    ["图片制作", listStatus("images", { ...r, archived: false })],
+    ["商品上架", listStatus("listing", { ...r, archived: false })],
+    [
+      "平台／店铺",
+      r.platformListings?.length
+        ? r.platformListings
+            .map((p) =>
+              [p.platform, p.store, p.status].filter(Boolean).join(" / "),
+            )
+            .join("；")
+        : "暂无上架记录",
+    ],
+    ["ERP建档", r.erpItemCode ? "已关联货号 · 状态待核验" : "未接通／待核验"],
+    [
+      "预计利润",
+      r.estimatedProfitVerified === true && r.estimatedProfit != null
+        ? r.estimatedProfit
+        : "暂无数据",
+    ],
+    ["实际销售／经营利润", "后续接入"],
+  ];
+  return (
+    '<dl class="pw-lifecycle-facts">' +
+    rows
+      .map(
+        ([label, value]) =>
+          `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`,
+      )
+      .join("") +
+    "</dl>"
+  );
+}
+function mountList(host, items, view = "discovery") {
+  const displayState = (r) =>
+    view === "discovery" ? state(r) : listStatus(view, r);
+  const collaborative = view === "discovery" || view === "entry";
   const checked = new Set();
-  host.innerHTML =
-    '<div class="pw-row"><button data-bulk="claim">批量认领</button><button data-bulk="assign">批量分配／转交</button><button data-bulk="archive">归档</button></div>';
+  host.innerHTML = collaborative
+    ? '<div class="pw-row"><button data-bulk="claim">批量认领</button><button data-bulk="assign">批量分配／转交</button><button data-bulk="archive">归档</button></div>'
+    : '<p class="pw-muted">选择商品后进入统一工作台处理业务。</p>';
   let ws;
+  const matchesQuery = (r) =>
+    [
+      r.title,
+      r.data?.item_name,
+      r.erpItemCode,
+      r.data?.item_code,
+      r.rawUrl,
+      r.rawShare,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(ws.state.query.toLowerCase());
   function draw() {
     if (!ws) return;
     let rows = items.filter(
       (r) =>
-        (r.title + r.rawUrl + r.rawShare)
+        [
+          r.title,
+          r.data?.item_name,
+          r.erpItemCode,
+          r.data?.item_code,
+          r.rawUrl,
+          r.rawShare,
+        ]
+          .filter(Boolean)
+          .join(" ")
           .toLowerCase()
           .includes(ws.state.query.toLowerCase()) &&
-        (!ws.state.filter || state(r) === ws.state.filter),
+        (!ws.state.filter || displayState(r) === ws.state.filter),
     );
     ws.setCount(rows.length);
     if (!rows.length) {
-      ws.showEmpty("暂无商品", "使用「＋ 批量添加」记录第一条商品机会。");
+      ws.showEmpty(
+        "暂无符合条件的商品",
+        view === "discovery"
+          ? "使用「＋ 批量添加」记录第一条商品机会。"
+          : view === "entry"
+            ? "直接添加选品，或从商品发现确认采购来源后加入。"
+            : "当前权限范围与业务状态下暂无商品，可切换横向导航查看。",
+      );
       return;
     }
     ws.hideState();
@@ -312,16 +434,15 @@ function mountList(host, items) {
     ws.getViewHost("card").innerHTML = rows
       .map(
         (r) =>
-          `<article class="pw-card"><label class="pw-row"><input type="checkbox" data-select="${r.id}" ${checked.has(r.id) ? "checked" : ""}>${esc(channelName(r.channelId))}</label>${imageHtml(r)}<h3>${esc(r.title || r.rawUrl || "待整理商品")}</h3><p><span class="pw-status">${state(r)}</span></p><small>发现人 ${name(r.discoverer)} · ${esc(r.createdAt)}<br>负责人 ${name(r.owner)}</small><p><button data-open="${r.id}">打开工作台</button>${!r.owner ? `<button data-claim="${r.id}">认领</button>` : ""}</p></article>`,
+          `<article class="pw-card"><label class="pw-row"><input type="checkbox" data-select="${r.id}" ${checked.has(r.id) ? "checked" : ""}>${esc(channelName(r.channelId))}</label>${imageHtml(r)}<h3>${esc(r.data?.item_name || r.title || r.rawUrl || "待整理商品")}</h3><p><span class="pw-status">${displayState(r)}</span></p><small>发现人 ${name(r.discoverer)} · ${esc(r.createdAt)}<br>负责人 ${name(r.owner)}</small>${view === "products" ? productFacts(r) : ""}<p><button data-open="${r.id}">打开工作台</button>${collaborative && !r.owner ? `<button data-claim="${r.id}">认领</button>` : ""}</p></article>`,
       )
       .join("");
     const t = ws.getTableNodes();
-    t.head.innerHTML =
-      "<tr><th>选择</th><th>商品</th><th>渠道</th><th>发现人</th><th>负责人</th><th>状态</th><th>操作</th></tr>";
+    t.head.innerHTML = `<tr><th>选择</th><th>商品</th><th>渠道</th><th>发现人</th><th>负责人</th><th>状态</th>${view === "products" ? "<th>生命周期与经营数据</th>" : ""}<th>操作</th></tr>`;
     t.body.innerHTML = rows
       .map(
         (r) =>
-          `<tr><td><input type="checkbox" data-select="${r.id}" ${checked.has(r.id) ? "checked" : ""}></td><td>${esc(r.title || r.rawUrl || "待整理")}</td><td>${channelName(r.channelId)}</td><td>${name(r.discoverer)}</td><td>${name(r.owner)}</td><td>${state(r)}</td><td><button data-open="${r.id}">打开</button></td></tr>`,
+          `<tr><td><input type="checkbox" data-select="${r.id}" ${checked.has(r.id) ? "checked" : ""}></td><td>${esc(r.data?.item_name || r.title || r.rawUrl || "待整理")}</td><td>${channelName(r.channelId)}</td><td>${name(r.discoverer)}</td><td>${name(r.owner)}</td><td>${displayState(r)}</td>${view === "products" ? `<td>${productFacts(r)}</td>` : ""}<td><button data-open="${r.id}">打开</button></td></tr>`,
       )
       .join("");
     host.querySelectorAll("[data-select]").forEach(
@@ -358,11 +479,22 @@ function mountList(host, items) {
     views: ["card", "list"],
     pageSize: 12,
     pagination: true,
-    allowImport: false,
-    allowExport: false,
-    filterOptions: ["待认领", "查找中", "已找到", "未找到", "已入池"].map(
-      (value) => ({ value, label: value }),
-    ),
+    allowImport: view === "entry",
+    allowExport: view === "entry" || view === "products",
+    onImportRequest: () => openImport("entry"),
+    onExportRequest: () =>
+      exportList(
+        items.filter(
+          (r) =>
+            matchesQuery(r) &&
+            (!checked.size || checked.has(r.id)) &&
+            (!ws.state.filter || displayState(r) === ws.state.filter),
+        ),
+      ),
+    filterOptions: (view === "discovery"
+      ? ["待认领", "查找中", "已找到", "未找到", "已入池"]
+      : listFilters(view)
+    ).map((value) => ({ value, label: value })),
     onStateChange: draw,
   });
   draw();
@@ -401,7 +533,7 @@ function mountList(host, items) {
 function renderProduct(r) {
   root.insertAdjacentHTML(
     "beforeend",
-    `<div class="pw-row"><button data-back>← 返回列表</button><span class="pw-status">${state(r)}</span></div><div class="pw-card pw-identity"><button class="pw-cover-button" data-cover aria-label="预览商品图片">${imageHtml(r, "pw-cover")}</button>${businessWorkspaceHeader({ title: r.data?.item_name || r.title || "待整理商品", identity: `<p>货号：${esc(r.data?.item_code || "未建档")}　选品：${esc(r.selectionId || r.id)}　SKU：${r.skus?.length || 0}</p><small>原始选品人 ${name(r.discoverer)}　负责人 ${name(r.owner)}　ERP未建档 · 未连接</small>`, status: "", connection: "未连接ERP", actions: "", more: "", tabs: "" })}</div><div class="pw-row"><button data-edit-image>添加／更换图片</button><button data-image-url>图片网址</button><button data-save-image ${!r.images?.length ? "disabled" : ""}>保存图片</button><button data-delete-image ${!r.images?.length && !r.imageUrl ? "disabled" : ""}>删除识别图</button><small>识别图与正式成品分开管理</small></div><nav class="pw-stages" aria-label="商品业务阶段">${stages.map((s, i) => `${i ? '<span aria-hidden="true">→</span>' : ""}<button data-stage="${i}" ${stage === i ? 'aria-current="step"' : ""}>${i + 1}. ${s}</button>`).join("")}</nav>${navTabs(stageTabs[stage], sub, "data-sub")}<div data-stage-body></div>`,
+    `<div class="pw-row"><button data-back>← 返回列表</button><span class="pw-status">${state(r)}</span></div><div class="pw-card pw-identity"><button class="pw-cover-button" data-cover aria-label="预览商品图片">${imageHtml(r, "pw-cover")}</button>${businessWorkspaceHeader({ title: r.data?.item_name || r.title || "待整理商品", identity: `<p>货号：${esc(r.erpItemCode || r.data?.item_code || "未建档")}　选品：${esc(r.selectionId || r.id)}　SKU：${r.skus?.length || 0}</p><small>原始选品人 ${name(r.discoverer)}　负责人 ${name(r.owner)}　ERP未建档 · 未连接</small>`, status: "", connection: "未连接ERP", actions: "", more: "", tabs: "" })}</div><div class="pw-row"><button data-edit-image>添加／更换图片</button><button data-image-url>图片网址</button><button data-save-image ${!r.images?.length ? "disabled" : ""}>保存图片</button><button data-delete-image ${!r.images?.length && !r.imageUrl ? "disabled" : ""}>删除识别图</button><small>识别图与正式成品分开管理</small></div><nav class="pw-stages" aria-label="商品业务阶段">${stages.map((s, i) => `${i ? '<span aria-hidden="true">→</span>' : ""}<button data-stage="${i}" ${stage === i ? 'aria-current="step"' : ""}>${i + 1}. ${s}</button>`).join("")}</nav>${navTabs(stageTabs[stage], sub, "data-sub")}<div data-stage-body></div>`,
   );
   const body = root.querySelector("[data-stage-body]");
   if (stage === 0) {
@@ -482,6 +614,11 @@ function renderProduct(r) {
   body.before(split);
   split.append(body, context);
   if (!canEdit(r)) {
+    root
+      .querySelectorAll(
+        "[data-edit-image],[data-image-url],[data-delete-image]",
+      )
+      .forEach((el) => (el.disabled = true));
     body
       .querySelectorAll("input,textarea,select,button")
       .forEach((el) => (el.disabled = true));
@@ -756,12 +893,18 @@ function bindCommon() {
     go("discovery");
     render();
   };
-  root.querySelectorAll("[data-add]").forEach((b) => (b.onclick = openImport));
+  root
+    .querySelectorAll("[data-add]")
+    .forEach(
+      (b) =>
+        (b.onclick = () =>
+          openImport(currentView === "entry" ? "entry" : "discovery")),
+    );
   root.querySelectorAll("[data-back]").forEach(
     (b) =>
       (b.onclick = () => {
         selectedId = "";
-        go("discovery");
+        go(currentView);
       }),
   );
   root.querySelector("[data-new-selection]")?.addEventListener("click", () => {
@@ -773,6 +916,49 @@ function bindCommon() {
     sub = 0;
     go("entry", r.id);
   });
+}
+function exportList(items) {
+  const quote = (v) =>
+    '"' +
+    String(v ?? "")
+      .replaceAll('"', '""')
+      .replace(/^[=+@-]/, "'$&") +
+    '"';
+  const lines = [
+    [
+      "商品货号",
+      "商品名称",
+      "选品编号",
+      "负责人",
+      "来源渠道",
+      "选品进度",
+      "资料进度",
+      "图片进度",
+      "上架进度",
+    ],
+    ...items.map((r) => [
+      r.erpItemCode || r.data?.item_code,
+      r.data?.item_name || r.title,
+      r.selectionId,
+      name(r.owner),
+      channelName(r.channelId),
+      selectionStatus(r),
+      entryStatus(r),
+      listStatus("images", { ...r, archived: false }),
+      listStatus("listing", { ...r, archived: false }),
+    ]),
+  ];
+  const url = URL.createObjectURL(
+    new Blob(
+      ["\uFEFF" + lines.map((row) => row.map(quote).join(",")).join("\r\n")],
+      { type: "text/csv;charset=utf-8" },
+    ),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "aione-preview-products.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function newRecord(row) {
   return {
@@ -790,8 +976,10 @@ function newRecord(row) {
     selectionId: null,
   };
 }
-function openImport() {
-  const dialog = modal("批量添加商品发现");
+function openImport(target = "discovery") {
+  const dialog = modal(
+    target === "entry" ? "批量添加选品（演示）" : "批量添加商品发现",
+  );
   const content = dialog.querySelector("[data-dialog-body]");
   let controller;
   function show() {
@@ -964,7 +1152,7 @@ function openImport() {
       host.innerHTML = "";
       return;
     }
-    host.innerHTML = `<h3>导入预览</h3><p>总计 ${draft.rows.length} · 有效 ${draft.rows.filter((r, i) => !r.error && !duplicate(r, i)).length} · 确定重复 ${draft.rows.filter(duplicate).length} · 异常 ${draft.rows.filter((r) => r.error).length} · 待核验 ${draft.rows.filter((r) => r.warning).length}</p><div class="pw-table-wrap"><table><thead><tr><th>导入</th><th>商品名称／来源</th><th>渠道</th><th>图片</th><th>识别结果</th><th>关联图片</th></tr></thead><tbody>${draft.rows.map((r, i) => `<tr><td><input type="checkbox" data-include="${i}" ${r.include && !duplicate(r, i) ? "checked" : ""} ${r.error || duplicate(r, i) ? "disabled" : ""}></td><td><input aria-label="商品${i + 1}名称" data-row-title="${i}" value="${esc(r.title)}"><input aria-label="商品${i + 1}来源链接" data-row-url="${i}" value="${esc(r.rawUrl)}" placeholder="来源链接（可选）"><small>${esc(r.rawShare || "原始内容已保留")}</small></td><td><select data-row-channel="${i}"><option value="">待识别</option>${channels.map((c) => `<option value="${c.id}" ${r.channelId === c.id ? "selected" : ""}>${c.name}</option>`).join("")}</select></td><td>${r.images?.length || 0} 张</td><td>${duplicate(r, i) ? "确定重复：排除" : esc(r.error || r.warning || (r.rawUrl && !r.identity ? "待人工判断" : "有效"))}</td><td>${r.images?.length ? `<select data-merge-row="${i}"><option value="">保留当前归组</option>${draft.rows.map((_, j) => (j !== i ? `<option value="${j}">合并图片到第${j + 1}条</option>` : "")).join("")}</select>` : ""}</td></tr>`).join("")}</tbody></table></div><p><button data-commit class="pw-primary">确认导入到演示发现列表</button> <small>正式导入服务和数据库幂等将在Phase 2实施。</small></p>`;
+    host.innerHTML = `<h3>导入预览</h3><p>总计 ${draft.rows.length} · 有效 ${draft.rows.filter((r, i) => !r.error && !duplicate(r, i)).length} · 确定重复 ${draft.rows.filter(duplicate).length} · 异常 ${draft.rows.filter((r) => r.error).length} · 待核验 ${draft.rows.filter((r) => r.warning).length}</p><div class="pw-table-wrap"><table><thead><tr><th>导入</th><th>商品名称／来源</th><th>渠道</th><th>图片</th><th>识别结果</th><th>关联图片</th></tr></thead><tbody>${draft.rows.map((r, i) => `<tr><td><input type="checkbox" data-include="${i}" ${r.include && !duplicate(r, i) ? "checked" : ""} ${r.error || duplicate(r, i) ? "disabled" : ""}></td><td><input aria-label="商品${i + 1}名称" data-row-title="${i}" value="${esc(r.title)}"><input aria-label="商品${i + 1}来源链接" data-row-url="${i}" value="${esc(r.rawUrl)}" placeholder="来源链接（可选）"><small>${esc(r.rawShare || "原始内容已保留")}</small></td><td><select data-row-channel="${i}"><option value="">待识别</option>${channels.map((c) => `<option value="${c.id}" ${r.channelId === c.id ? "selected" : ""}>${c.name}</option>`).join("")}</select></td><td>${r.images?.length || 0} 张</td><td>${duplicate(r, i) ? "确定重复：排除" : esc(r.error || r.warning || (r.rawUrl && !r.identity ? "待人工判断" : "有效"))}</td><td>${r.images?.length ? `<select data-merge-row="${i}"><option value="">保留当前归组</option>${draft.rows.map((_, j) => (j !== i ? `<option value="${j}">合并图片到第${j + 1}条</option>` : "")).join("")}</select>` : ""}</td></tr>`).join("")}</tbody></table></div><p><button data-commit class="pw-primary">确认导入到演示${target === "entry" ? "选品池" : "发现列表"}</button> <small>正式导入服务和数据库幂等将在Phase 2实施。</small></p>`;
     host.querySelectorAll("[data-include]").forEach(
       (el) =>
         (el.onchange = () => {
@@ -1037,7 +1225,13 @@ function openImport() {
           row.title,
         ]);
         if (records.some((r) => r.importSignature === signature)) return;
-        records.push({ ...newRecord(row), importSignature: signature });
+        const added = { ...newRecord(row), importSignature: signature };
+        if (target === "entry") {
+          added.selectionId = "PREVIEW-SEL-" + added.id.slice(-8);
+          added.owner = role;
+          added.events[0].action = "直接添加演示选品";
+        }
+        records.push(added);
         n++;
       });
       draft = {
@@ -1053,12 +1247,15 @@ function openImport() {
       };
       scope = "pending";
       selectedId = "";
-      currentView = "discovery";
+      currentView = target;
+      if (target === "entry") listScope = "pool";
       save();
       dialog.close();
-      go("discovery");
+      go(target, "", target === "entry" ? "pool" : "pending");
       render();
-      message(`已保存 ${n} 条演示发现记录。未写入正式系统。`);
+      message(
+        `已保存 ${n} 条演示${target === "entry" ? "选品" : "发现"}记录。未写入正式系统。`,
+      );
     };
   }
   dialog.addEventListener("close", () => controller?.abort());

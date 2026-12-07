@@ -19,7 +19,7 @@ try {
   await page.waitForSelector("[data-add]");
   assert.equal(
     await page.$$eval("#sidebar-navigation-tree a", (els) => els.length),
-    6,
+    5,
   );
   assert.equal(await page.$$eval(".pw-channel", (els) => els.length), 32);
   await page.screenshot({
@@ -104,7 +104,7 @@ try {
     "Preview should not call production APIs",
   );
   console.log(
-    "PASS browser: 6 sidebar routes, 32 channels, mixed import, claim, candidate confirmation, pool link, shared identity, draft preservation, disabled publishing, mobile width, no page errors or business API calls",
+    "PASS browser: 5 sidebar routes, 32 channels, mixed import, claim, candidate confirmation, pool link, shared identity, draft preservation, disabled publishing, mobile width, no page errors or business API calls",
   );
 } catch (e) {
   await page.screenshot({ path: out + "/failure.png", fullPage: true });

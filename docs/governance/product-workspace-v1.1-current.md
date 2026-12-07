@@ -7,7 +7,7 @@
 | 原定义 | 状态及保留范围 |
 |---|---|
 | selection-pool-v2.md中“来源入口与快速收集堆叠在选品池” | 在V1.1整合范围被替代；直接添加选品池快捷路径及有效权限/导入规则保留 |
-| 仅三项商品Sidebar | V1.1产品定义替代为六项；main运行事实暂仍三项 |
+| 仅三项商品Sidebar | V1.1导航修订替代为五项；main运行事实暂仍三项 |
 | PR #232 image-production-v2-current独立制作工作台布局 | 布局产品定义被V1.1替代；扫描/确认/文件/权限工程证据保留，不删除PR |
 | product-information-v1中的图片位置、采购URL/长标题分行 | 仅这两项被V1.1替代；其余字段顺序、物流、辅助信息、计算保留 |
 | 旧治理文档要求直接main发布或旧指令V2.0 | 不适用于本轮；按V3.0+V1.1 Branch→检查→Preview→Review→经营者确认 |
@@ -24,3 +24,6 @@
 - Testing Standard：`docs/acceptance/product-workspace-v1.1-tests.md`。
 - 核查：`docs/acceptance/product-workspace-phase0-20261207.md`。
 - 变更：本分支增加Product Freeze、技术方案、治理索引和隔离设计Preview；没有宣告正式业务上线。
+
+
+2026-12-07导航修订：此前本分支六项Sidebar（含独立选品池、选品一览）已被五项CURRENT替代。旧文档的历史测试数量仅表示当时版本，不作为当前导航标准。选品池及全部选品在选品录入内保留；商品一览使用跨阶段生命周期投影。

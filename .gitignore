@@ -86,6 +86,7 @@ $RECYCLE.BIN/
 
 # Local databases and backups
 .local/
+preview-evidence/
 *.sqlite
 *.sqlite3
 *.db

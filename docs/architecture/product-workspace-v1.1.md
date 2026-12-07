@@ -63,3 +63,18 @@ Listing Service通过Platform Adapter使用已确认商品/SKU/图片/文案快�
 ## 验收与发布门槛
 
 本轮验证导航、共享组件、解析、草稿、关联和隔离。26项真实业务场景在独立Testing Standard逐项跟踪；UI演示不能标为真实业务验收。正式Phase顺序1→2→3，前三阶段真实验收后再冻结Phase 4实施范围。任何合并main、生产写入、权限变更、付费生图和真实发布均需经营者确认。
+
+
+## 2026-12-07 五项导航修订（本轮CURRENT）
+
+一级导航唯一配置：`js/config/product-workspace-navigation.js`。商品发现、选品录入、图片制作、商品上架、商品一览。旧六项定义被替代，正式运行开关仍只在隔离Preview启用。
+
+第二层Tabs由同一配置提供。后四入口调用同一个renderList / mountList和createUniversalWorkspace；第三层统一renderProduct不按入口复制。scope写入URL，返回列表保留入口及scope。旧view=pool转entry&scope=pool，旧view=list转entry&scope=all；保留id与其他查询参数。历史entry?id仍定位资料录入。
+
+`preview/workspace-v11/list-model.js`为只读投影：发现状态仅用于发现；图片状态pending/active/completed、上架状态pending/active/published独立；归档与生命周期筛选分离。图片本机预览、浏览Tab、填入文案均不会推导业务完成。无已核验数据不生成利润或销售数字。
+
+商品一览包含同一records集合中的selectionId或明确erpItemCode关联对象，排除纯发现线索，支持未关联选品的ERP商品；正式接入后由统一服务投影ERP权威主数据，不新增第二套商品或SKU表。当前仅演示契约支持，未声称ERP实连。
+
+权限先过滤再做Scope、统计、搜索、导出和分页；沿用Preview原有管理者/负责人可见规则，普通员工不因“全部”查看他人商品。直接输入无权限ID也拒绝工作台展示。原正式后端权限文件未修改。
+
+新增选品池入口复用同一导入弹窗，直接创建演示选品关联；发现导入仍保持发现身份及原采购确认流程。原main成熟选品池、选品一览、编号、导入服务、权限API均保留，本轮不迁移正式业务或执行数据库变更。
