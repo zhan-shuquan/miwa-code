@@ -1,3 +1,5 @@
+> 2026-12-07：本分支商品上架闭环范围内，与[Product Freeze V1.1](product-workspace-v1.1.md)冲突的布局/入口定义已被替代；其余成熟业务规则保留。具体边界见[替代索引](../governance/product-workspace-v1.1-current.md)。工程上线状态以main及真实验收为准。
+
 # 美和AIONE选品池 V2.0
 
 日期：2026-11-28。状态：产品范围已由用户确认，工程实现与验收中；尚未部署。基线：main 58e0385986d1f0f6f643d2559bd611bfa1a9bb6d。

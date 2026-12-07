@@ -151,6 +151,7 @@ function buildRegistryHomeItems(rootId) {
 }
 
 function buildPlatformItems(rootId) {
+  if(window.AIONE_PRODUCT_WORKSPACE_PREVIEW === true && rootId === 'product-home') return [['商品发现','discovery'],['选品池','pool'],['选品录入','entry'],['选品一览','list'],['图片制作','images'],['商品上架','listing']].map(([label,view])=>({id:'product-'+view,label,route:'product-home?view='+view,icon:'product',children:[]}));
   if(selectionWorkspaceEnabled()) {
     const definitions={
       'product-home':[['选品池','product-home?view=pool'],['选品录入','product-home?view=entry'],['选品一览','product-home?view=list']],

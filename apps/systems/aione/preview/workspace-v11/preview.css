@@ -1,0 +1,463 @@
+/* Preview composition uses the platform palette and existing Shell dimensions. */
+.pw {
+  --pw-gap: 16px;
+  padding: 20px;
+  max-width: 1440px;
+  margin: auto;
+}
+.pw h1 {
+  font-size: 22px;
+  margin: 0;
+}
+.pw h2 {
+  font-size: 17px;
+}
+.pw p {
+  line-height: 1.65;
+}
+.pw small,
+.pw-muted {
+  color: var(--text-secondary);
+}
+.pw-notice {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  background: var(--warm-white);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  margin-bottom: 16px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pw-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.pw .sw-workspace-tabs {
+  margin: 14px 0 20px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.pw .sw-workspace-tabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 12px 16px;
+  min-height: 44px;
+}
+.pw .sw-workspace-tabs button[aria-pressed="true"] {
+  color: var(--miwa-green);
+  border-bottom-color: var(--miwa-green);
+  font-weight: 600;
+}
+.pw-channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 14px;
+  margin: 16px 0 26px;
+}
+.pw-channel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--border);
+  background: var(--white);
+  border-radius: var(--radius-md);
+  min-height: 126px;
+  text-align: center;
+  padding: 16px;
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+}
+.pw-channel:hover {
+  border-color: var(--miwa-green);
+  box-shadow: var(--shadow-sm);
+}
+.pw-channel img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.pw-logo-fallback {
+  font-size: 12px;
+  color: var(--text-muted);
+  height: 40px;
+  display: grid;
+  place-content: center;
+}
+.pw-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 16px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.pw-card > summary {
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.pw-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.pw label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+}
+.pw input,
+.pw select,
+.pw textarea {
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px;
+  color: var(--text);
+  background: var(--white);
+}
+.pw textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 90px;
+}
+.pw button {
+  cursor: pointer;
+  min-height: 36px;
+}
+.pw button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.pw-primary {
+  background: var(--miwa-green) !important;
+  color: var(--white) !important;
+  border: 1px solid var(--miwa-green) !important;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+}
+.pw-warning {
+  color: var(--miwa-red);
+}
+.pw-stages {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  overflow: auto;
+  margin: 18px 0;
+  white-space: nowrap;
+}
+.pw-stages button {
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+}
+.pw-stages button[aria-current="step"] {
+  background: var(--miwa-green);
+  color: var(--white);
+  border-color: var(--miwa-green);
+}
+.pw-identity {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.pw-identity .sw-workspace-header {
+  flex: 1;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.pw-cover {
+  width: 110px;
+  min-width: 110px;
+  height: 110px;
+  object-fit: contain;
+  background: var(--surface-muted);
+  border-radius: var(--radius-sm);
+}
+.pw-cover-button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 0;
+  width: 110px;
+  min-height: 110px !important;
+  overflow: hidden;
+}
+.pw-thumb {
+  width: 100%;
+  height: 145px;
+  object-fit: contain;
+  background: var(--surface-soft);
+  margin-bottom: 10px;
+}
+.pw-table-wrap {
+  overflow: auto;
+}
+.pw table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.pw th,
+.pw td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.pw td input {
+  min-width: 150px;
+}
+.pw-status {
+  padding: 4px 8px;
+  background: var(--surface-muted);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+.pw-drop {
+  padding: 24px;
+  border: 1px dashed var(--border);
+  background: var(--surface-soft);
+  border-radius: var(--radius-sm);
+  margin: 14px 0;
+}
+.pw-dialog {
+  width: min(1050px, 95vw);
+  max-height: 90vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 22px;
+  color: var(--text);
+}
+.pw-dialog::backdrop,
+.aw-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+.pw-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pw-aside {
+  padding: 20px;
+  font-size: 13px;
+}
+.pw-aside dt {
+  color: var(--text-secondary);
+  margin-top: 18px;
+}
+.pw-aside dd {
+  margin: 6px 0;
+}
+.pw-gallery {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.pw-gallery img {
+  width: 90px;
+  height: 90px;
+  object-fit: contain;
+}
+.pw .miwa-universal-workspace {
+  margin-top: 16px;
+}
+.pw .miwa-object-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.pw .miwa-object-card-grid[data-columns="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pw .miwa-object-card-grid[data-columns="6"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.pw .miwa-object-toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.pw .sw-info-manual {
+  width: 100%;
+}
+.pw .sw-info-wide {
+  display: inline-block;
+  width: calc(50% - 8px);
+}
+.pw .sw-info-top {
+  display: block;
+}
+.pw .sw-info-six,
+.pw .sw-info-auto {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pw .sw-info-sales {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pw .sw-field label {
+  display: flex;
+  flex-direction: column;
+}
+.pw .sw-workspace-operations {
+  display: none;
+}
+.aw-dialog {
+  width: min(1000px, 95vw);
+  max-height: 94vh;
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 18px;
+}
+.aw-dialog header,
+.aw-dialog footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.aw-big {
+  height: 65vh;
+  display: grid;
+  place-items: center;
+}
+.aw-big img {
+  max-width: 100%;
+  max-height: 65vh;
+  object-fit: contain;
+}
+.aw-image-state {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+@media (max-width: 1100px) {
+  .pw .miwa-object-card-grid,
+  .pw .miwa-object-card-grid[data-columns] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .desktop-aside-host {
+    display: none !important;
+  }
+}
+@media (max-width: 760px) {
+  .pw {
+    padding: 12px;
+  }
+  .pw-heading {
+    align-items: flex-start;
+  }
+  .pw h1 {
+    font-size: 19px;
+  }
+  .pw-grid {
+    grid-template-columns: 1fr;
+  }
+  .pw-channels {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pw-channel {
+    padding: 10px 4px;
+    min-height: 110px;
+    font-size: 11px;
+  }
+  .pw-identity {
+    align-items: flex-start;
+  }
+  .pw-cover,
+  .pw-cover-button {
+    width: 78px;
+    min-width: 78px;
+    height: 78px;
+    min-height: 78px !important;
+  }
+  .pw .sw-info-six,
+  .pw .sw-info-auto,
+  .pw .sw-info-sales {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pw .sw-info-wide {
+    width: 100%;
+  }
+  .pw-dialog {
+    padding: 12px;
+  }
+  .pw-notice {
+    font-size: 11px;
+  }
+  .pw .sw-workspace-tabs button {
+    padding: 10px;
+  }
+  .pw .miwa-object-card-grid,
+  .pw .miwa-object-card-grid[data-columns] {
+    grid-template-columns: 1fr;
+  }
+  .pw-stages button {
+    padding: 10px 12px;
+  }
+  .pw-identity h1 {
+    font-size: 17px;
+  }
+}
+html {
+  scroll-padding-top: calc(var(--desktop-header-total) + 24px);
+}
+.pw button,
+.pw input {
+  scroll-margin-top: calc(var(--desktop-header-total) + 24px);
+}
+
+.pw-heading > [data-add] {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.pw-context-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 16px;
+}
+.pw-context-aside {
+  align-self: start;
+}
+.pw-context-aside .pw-aside {
+  padding: 0;
+}
+.pw-identity .sw-workspace-tabs:empty {
+  display: none;
+}
+.pw-identity .sw-workspace-identity > div {
+  display: block;
+}
+@media (max-width: 1000px) {
+  .pw-context-split {
+    grid-template-columns: 1fr;
+  }
+}

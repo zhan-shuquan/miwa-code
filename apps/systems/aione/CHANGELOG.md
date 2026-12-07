@@ -1,3 +1,9 @@
+## 2026-12-07 — 商品上架闭环 V1.1（设计验证分支，未发布）
+
+- 新增Phase 0代码核查、Product Freeze、Technical Design、定义替代索引与验收台账。
+- 新增本机隔离交互Preview，复用Shell/列表/导入规则/图片预览；无生产API接入。
+- 正式Phase开发及main合并等待经营者确认。见 `docs/acceptance/product-workspace-v1.1-delivery.md`。
+
 ## V1.9.39｜工作之家 V2.0 真实运行验证基线｜2026-08-28
 
 - 工作之家从“最终锁定”调整为“真实运行验证基线”：结构稳定运行，但继续允许真实业务发现高价值能力。

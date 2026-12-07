@@ -1,3 +1,5 @@
+> 2026-12-07：本分支商品上架闭环范围内，与[Product Freeze V1.1](product-workspace-v1.1.md)冲突的布局/入口定义已被替代；其余成熟业务规则保留。具体边界见[替代索引](../governance/product-workspace-v1.1-current.md)。工程上线状态以main及真实验收为准。
+
 # CURRENT — 商品信息局部优化 V1.0
 
 2026-11-29，用户已锁定产品定义。开发基线 main 8dc897fb21a628ec1cec197632e07b16e3f80c86，稳定标签 stable-20261129-cloud-status。分支 feat/product-info-freeze-v1-20261129。仅 Preview 交付，人工验收前禁止合并 main 或正式部署。

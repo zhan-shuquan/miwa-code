@@ -1,0 +1,219 @@
+[
+  {
+    "id": "taobao",
+    "url": "https://www.taobao.com/",
+    "checkedAt": "2026-12-07T03:12:04.521Z",
+    "status": 200,
+    "finalUrl": "https://www.taobao.com/",
+    "logoUrl": "https://img.alicdn.com/tps/i3/T1OjaVFl4dXXa.JOZB-114-114.png",
+    "logo": "verified-download"
+  },
+  {
+    "id": "pdd",
+    "url": "https://www.pinduoduo.com/",
+    "checkedAt": "2026-12-07T03:12:04.523Z",
+    "status": 200,
+    "finalUrl": "https://www.pinduoduo.com/",
+    "logoUrl": "https://www.pinduoduo.com/favicon.png",
+    "logo": "verified-download"
+  },
+  {
+    "id": "tmall",
+    "url": "https://www.tmall.com/",
+    "checkedAt": "2026-12-07T03:12:04.522Z",
+    "status": 200,
+    "finalUrl": "https://www.tmall.com/",
+    "logoUrl": "https://img.alicdn.com/tfs/TB1XlF3RpXXXXc6XXXXXXXXXXXX-16-16.png",
+    "logo": "verified-download",
+    "verifiedBy": "browser decode"
+  },
+  {
+    "id": "instagram",
+    "url": "https://www.instagram.com/",
+    "checkedAt": "2026-12-07T03:12:04.524Z",
+    "status": 200,
+    "finalUrl": "https://www.instagram.com/",
+    "logoUrl": "https://static.cdninstagram.com/rsrc.php/yr/r/rzWiSjZRxk5.webp",
+    "logo": "verified-download"
+  },
+  {
+    "id": "tiktok",
+    "url": "https://www.tiktok.com/",
+    "checkedAt": "2026-12-07T03:12:04.948Z",
+    "status": 200,
+    "finalUrl": "https://www.tiktok.com/",
+    "logoUrl": "https://www.tiktok.com/favicon.ico",
+    "logo": "verified-download"
+  },
+  {
+    "id": "youtube",
+    "url": "https://www.youtube.com/",
+    "checkedAt": "2026-12-07T03:12:05.061Z",
+    "status": 200,
+    "finalUrl": "https://www.youtube.com/",
+    "logoUrl": "https://www.youtube.com/s/desktop/f6267db2/img/favicon_32x32.png",
+    "logo": "verified-download"
+  },
+  {
+    "id": "douyin",
+    "url": "https://www.douyin.com/",
+    "checkedAt": "2026-12-07T03:12:04.953Z",
+    "status": 200,
+    "finalUrl": "https://www.douyin.com/",
+    "logo": "verified-download",
+    "logoUrl": "https://www.douyin.com/favicon.ico",
+    "verifiedBy": "browser decode"
+  },
+  {
+    "id": "pinterest",
+    "url": "https://www.pinterest.com/",
+    "checkedAt": "2026-12-07T03:12:05.072Z",
+    "status": 200,
+    "finalUrl": "https://www.pinterest.com/",
+    "logoUrl": "https://s.pinimg.com/webapp/logo_transparent_144x144-3da7a67b.png",
+    "logo": "verified-download"
+  },
+  {
+    "id": "x",
+    "url": "https://x.com/",
+    "checkedAt": "2026-12-07T03:12:05.381Z",
+    "status": 200,
+    "finalUrl": "https://x.com/",
+    "logoUrl": "https://abs.twimg.com/responsive-web/client-web/icon-ios.77d25eba.png",
+    "logo": "verified-download"
+  },
+  {
+    "id": "rakuten",
+    "url": "https://ranking.rakuten.co.jp/",
+    "checkedAt": "2026-12-07T03:12:05.445Z",
+    "status": 200,
+    "finalUrl": "https://ranking.rakuten.co.jp/",
+    "logoUrl": "https://r.r10s.jp/com/img/home/logo/touch.png",
+    "logo": "verified-download"
+  },
+  {
+    "id": "1688",
+    "url": "https://www.1688.com/",
+    "checkedAt": "2026-12-07T03:12:04.491Z",
+    "status": 200,
+    "finalUrl": "https://www.1688.com/",
+    "logoUrl": "https://www.1688.com/favicon.ico",
+    "logo": "verified-download"
+  },
+  {
+    "id": "xiaohongshu",
+    "url": "https://www.xiaohongshu.com/",
+    "checkedAt": "2026-12-07T03:12:04.719Z",
+    "status": 200,
+    "finalUrl": "https://www.rednote.com/login?redirectPath=http%3A%2F%2Fwww.rednote.com%2Fexplore%3FexSource%3Dnull",
+    "logoUrl": "https://www.rednote.com/favicon.ico",
+    "logo": "verified-download"
+  },
+  {
+    "id": "mercari",
+    "url": "https://jp.mercari.com/",
+    "checkedAt": "2026-12-07T03:12:05.592Z",
+    "status": 200,
+    "finalUrl": "https://jp.mercari.com/",
+    "logo": "verified-download",
+    "logoUrl": "https://jp.mercari.com/favicon.ico",
+    "verifiedBy": "browser decode"
+  },
+  {
+    "id": "qoo10",
+    "url": "https://www.qoo10.jp/",
+    "checkedAt": "2026-12-07T03:12:05.765Z",
+    "status": 200,
+    "finalUrl": "https://www.qoo10.jp/",
+    "logoUrl": "https://stjp.image-qoo10.jp/css/jp/qoo10/front/cm/common/image/app_q10_120.v_20160621.png",
+    "logo": "verified-download"
+  },
+  {
+    "id": "temu",
+    "url": "https://www.temu.com/",
+    "checkedAt": "2026-12-07T03:12:05.878Z",
+    "status": 200,
+    "finalUrl": "https://www.temu.com/",
+    "logo": "verified-download",
+    "logoUrl": "https://aimg.kwcdn.com/upload_aimg/web/c9653751-0a91-46f1-806a-b639dd32931b.png.slim.png",
+    "discovery": "public favicon metadata; original CDN image decoded",
+    "verifiedBy": "browser decode"
+  },
+  {
+    "id": "yahoo-jp",
+    "url": "https://shopping.yahoo.co.jp/",
+    "checkedAt": "2026-12-07T03:12:05.572Z",
+    "status": 200,
+    "finalUrl": "https://shopping.yahoo.co.jp/",
+    "logoUrl": "https://s.yimg.jp/images/ipn/wcb/shopping180.png",
+    "logo": "verified-download"
+  },
+  {
+    "id": "amazon-jp",
+    "url": "https://www.amazon.co.jp/gp/bestsellers/",
+    "checkedAt": "2026-12-07T03:12:05.562Z",
+    "status": 200,
+    "finalUrl": "https://www.amazon.co.jp/gp/bestsellers/",
+    "logo": "verified-download",
+    "logoUrl": "https://www.amazon.co.jp/favicon.ico",
+    "verifiedBy": "browser decode"
+  },
+  {
+    "id": "kalodata",
+    "url": "https://www.kalodata.com/",
+    "checkedAt": "2026-12-07T03:12:06.287Z",
+    "status": 403,
+    "finalUrl": "https://www.kalodata.com/",
+    "logo": "verified-download",
+    "logoUrl": "https://d4ewq8axz3ayo.cloudfront.net/global/favicon.png",
+    "discovery": "public favicon metadata; original CDN image decoded",
+    "verifiedBy": "browser decode"
+  },
+  {
+    "id": "shein",
+    "url": "https://jp.shein.com/",
+    "checkedAt": "2026-12-07T03:12:05.949Z",
+    "status": 200,
+    "finalUrl": "https://jp.shein.com/",
+    "logoUrl": "https://sc.ltwebstatic.com/she_dist/images/touch-icon-ipad-72-452a7213ef.png",
+    "logo": "verified-download"
+  },
+  {
+    "id": "google-trends",
+    "url": "https://trends.google.com/",
+    "checkedAt": "2026-12-07T03:12:05.970Z",
+    "status": 200,
+    "finalUrl": "https://trends.google.com/trends/",
+    "logo": "verified-download",
+    "logoUrl": "https://www.gstatic.com/trends/favicon.ico",
+    "verifiedBy": "browser decode"
+  },
+  {
+    "id": "fastmoss",
+    "url": "https://www.fastmoss.com/",
+    "checkedAt": "2026-12-07T03:12:06.404Z",
+    "status": 200,
+    "finalUrl": "https://www.fastmoss.com/",
+    "logo": "verified-download",
+    "logoUrl": "https://uscdn.fastmoss.com/fastMoss_Pc/favicon.ico",
+    "verifiedBy": "browser decode"
+  },
+  {
+    "id": "tiktok-creative",
+    "url": "https://ads.tiktok.com/business/creativecenter/",
+    "checkedAt": "2026-12-07T03:12:06.258Z",
+    "status": 200,
+    "finalUrl": "https://ads.tiktok.com/creative/creativeCenter?rid=m4ojbrfvua",
+    "logo": "verified-download",
+    "logoUrl": "https://sf16-scmcdn-sg.ibytedtos.com/obj/goofy-sg/account_center_i18n_web_v2/sg/statics_v2/images/favicon.ico",
+    "verifiedBy": "browser decode"
+  },
+  {
+    "id": "tiktok-shop-jp",
+    "url": "https://seller.tiktok.com/jp",
+    "status": 200,
+    "logoUrl": "https://lf16-cdn-tos.tiktokcdn-us.com/obj/static-tx/i18n/ecom/TTS/normal/tts.ico",
+    "logo": "verified-download",
+    "verifiedBy": "browser decode"
+  }
+]
