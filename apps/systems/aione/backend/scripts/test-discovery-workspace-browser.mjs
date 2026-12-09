@@ -89,6 +89,11 @@ try {
   assert.deepEqual(await page.$$eval('[data-discovery-state]',els=>els.map(x=>x.dataset.discoveryState)),['all','pending','completed']);
   assert.equal(await page.$eval('[data-workspace-filter-key=discoverer]',x=>x.value),a.memberId);
   assert(await page.$eval('body',x=>x.innerText.includes('已加1688选品库')));
+  assert.equal(new URL(page.url()).pathname,'/preview/workspace-v11/index.html');
+  await page.reload({waitUntil:'networkidle0'});
+  await page.waitForSelector('[data-discovery-state=all]');
+  assert.equal(new URL(page.url()).pathname,'/preview/workspace-v11/index.html');
+  assert.equal(await page.$eval('[data-workspace-filter-key=discoverer]',x=>x.value),a.memberId);
   await page.locator('[data-add]').click();await page.locator('textarea[name=text]').fill('https://detail.1688.com/offer/99002612099988.html');
   await page.locator('dialog form button').click();await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   await page.waitForSelector('.miwa-object-card [data-object-action=delete]');

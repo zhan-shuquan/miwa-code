@@ -145,7 +145,7 @@ await loadComponents(
         "global-settings-host",
         "aside-host",
       ].includes(id),
-  ),
+  ).map(([id, path]) => [id, new URL(path, location.origin + '/').href]),
 );
 document.querySelector("#desktop-user-name").textContent = identity?.displayName || identity?.name || "设计预览";
 document.querySelector("#desktop-user-avatar").textContent = (identity?.displayName || identity?.name || "预").slice(0,1);
