@@ -1,0 +1,31 @@
+{
+  "at": "2026-12-09T15:18:48.539Z",
+  "origin": "http://127.0.0.1:18766",
+  "schema": "test_selection_e2e_20261210",
+  "id": "selection:1092e624-528c-42c3-8237-d7dec68f5ca0",
+  "title": "数据库端到端验收-1796829526911",
+  "code": "qatmxg9wone",
+  "checks": [
+    "原页面录入→原保存服务→PostgreSQL对象、负责人及链接正确",
+    "整页刷新从数据库回读，非内存或接口假数据",
+    "页面上传图片→数据库附件→页面展示",
+    "原成本规则计算服务通过，未调用生产ERP",
+    "旧版本更新被拒绝，已保存资料不被覆盖",
+    "页面确认选品→数据库编号任务，未接触生产ERP",
+    "隔离编号回执写库→页面显示正式货号",
+    "页面提交→持久化队列，禁止上架及邮件",
+    "演练任务回执不会伪造正式ERP建档成功",
+    "隔离库完整编号+对象凭据校验→建档成功真实回显；缺失凭据拒绝",
+    "隔离ERP成功回执→数据库状态→原页面重新打开",
+    "原选品一览可见同一条记录并继续打开",
+    "浏览器无脚本异常；外部SheetJS脚本已拦截，业务请求均为本机"
+  ],
+  "errors": [],
+  "external": [
+    "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+    "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+    "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+    "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
+  ],
+  "erp": "仅模拟隔离连接器回执；未写生产ERP"
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "suite": "test-selection-pool-v2-integration.mjs",
+    "status": 0,
+    "output": "PASS: 小红书来源、收集重试、认领重试、交接重试、原始资料保持、实际执行人、单一待办及阶段统计\n",
+    "stderr": ""
+  },
+  {
+    "suite": "test-platform-selection-flow.mjs",
+    "status": 0,
+    "output": "PASS isolated full selection flow: draft, image, confirm, number receipt, submit, idempotent retry, connector receipt, no publishing/email/real ERP writes\n",
+    "stderr": ""
+  },
+  {
+    "suite": "test-selection-sku-isolated.mjs",
+    "status": 0,
+    "output": "[\n  {\n    \"type\": \"xlsx\",\n    \"id\": \"selection:c824916d-3fc4-40f7-8108-916848bb2d67\",\n    \"imported\": 2,\n    \"saved\": true,\n    \"reloaded\": true,\n    \"otherEmployeeRead\": 404,\n    \"otherEmployeeWrite\": 404,\n    \"staleVersion\": 409\n  },\n  {\n    \"type\": \"xls\",\n    \"id\": \"selection:530cc307-87a5-461e-9616-a52b290da265\",\n    \"imported\": 2,\n    \"saved\": true,\n    \"reloaded\": true,\n    \"otherEmployeeRead\": 404,\n    \"otherEmployeeWrite\": 404,\n    \"staleVersion\": 409\n  },\n  {\n    \"type\": \"csv\",\n    \"id\": \"selection:8fde762b-8f08-422f-a3af-9f577600c478\",\n    \"imported\": 2,\n    \"saved\": true,\n    \"reloaded\": true,\n    \"otherEmployeeRead\": 404,\n    \"otherEmployeeWrite\": 404,\n    \"staleVersion\": 409\n  }\n]\n",
+    "stderr": ""
+  },
+  {
+    "suite": "test-selection-files.mjs",
+    "status": 0,
+    "output": "{\n  \"passed\": 12,\n  \"quickTemplate\": \"isolated-current-column-contract\",\n  \"skuCount\": 2,\n  \"packageManifest\": true,\n  \"publishingDenied\": true,\n  \"selectionId\": \"selection:2bd571e8-68ca-4e35-b374-64964b08d1f9\"\n}\n",
+    "stderr": ""
+  },
+  {
+    "suite": "test-selection-provenance-api.mjs",
+    "status": 0,
+    "output": "{\"passed\":true,\"pool\":{\"id\":\"selection:81d73b96-8b1c-463b-9c9a-aee9300f6f49\",\"number\":\"qmt261210008\",\"selector\":\"FIXTURE-86990\",\"owner\":\"FIXTURE-86991\"},\"direct\":{\"id\":\"selection:cf4dcb64-af5d-4694-bdf3-9120c2806be3\",\"number\":\"qbt261210002\"},\"retry\":\"same record\",\"isolation\":\"404\"}\n",
+    "stderr": ""
+  }
+]

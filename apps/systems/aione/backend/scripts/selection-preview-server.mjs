@@ -18,7 +18,17 @@ if (!['55432','15432'].includes(testPort)) throw Error('Unsupported isolated dat
 const connectionString =
   `postgres://aione_test:isolated-local-test-only@127.0.0.1:${testPort}/aione_selection`;
 // Never inherit a developer's production DATABASE_URL in this test launcher.
-const pool = new pg.Pool({ connectionString });
+const testSchema = process.env.AIONE_SELECTION_TEST_SCHEMA;
+if (testSchema && !/^test_selection_[a-z0-9_]+$/.test(testSchema)) throw Error('Invalid isolated selection schema');
+const pool = new pg.Pool({ connectionString, ...(testSchema ? {options:'-c search_path='+testSchema} : {}) });
+if (testSchema) {
+  // Scope the existing migrations and services to this acceptance run only.
+  pool.on('connect', client => {
+    const query = client.query.bind(client);
+    client.query = (sql, ...args) => query(typeof sql === 'string' ? sql.replaceAll('public.', testSchema+'.') : sql, ...args);
+  });
+  await pool.query('CREATE SCHEMA IF NOT EXISTS "'+testSchema+'"');
+}
 // A minimal fresh test fixture with the existing canonical object's column contract.
 // Production uses the existing table and migration only, never this bootstrap.
 await pool.query(
