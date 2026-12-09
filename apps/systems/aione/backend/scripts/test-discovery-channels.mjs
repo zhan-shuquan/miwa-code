@@ -1,0 +1,33 @@
+import puppeteer from 'puppeteer-core';
+import assert from 'node:assert/strict';
+import {readFile,writeFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {channels} from '../../preview/workspace-v11/channels.js';
+const state=JSON.parse(await readFile(new URL('../preview-evidence/local-acceptance/server.json',import.meta.url),'utf8'));
+const browser=await puppeteer.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox']});
+try {
+ const page=await browser.newPage();await page.setViewport({width:1440,height:1200});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(state.url,{waitUntil:'networkidle0'});await page.locator('input[name=account]').fill(state.account);await page.locator('input[name=password]').fill(state.password);await page.locator('#aione-preview-auth-host button[type=submit]').click();
+ await page.waitForSelector('[data-discovery-channels] .pw-channel');
+ const records=()=>page.evaluate(async()=>{const r=await fetch('/api/v1/discovery/workspace/sources');return r.json();});const before=await records();
+ assert.equal(await page.$$eval('[data-discovery-channels] .pw-channel',a=>a.length),channels.length);
+ assert.equal(await page.$$eval('[data-discovery-channels] .pw-channel-category',a=>a.length),new Set(channels.map(c=>c.group)).size+1);
+ const links=await page.$$eval('[data-discovery-channels] a.pw-channel',a=>a.map(x=>({href:x.href,target:x.target,rel:x.rel})));
+ assert.deepEqual(links.map(x=>x.href),channels.filter(c=>c.url).map(c=>new URL(c.url).href));assert(links.every(x=>x.target==='_blank'&&x.rel.includes('noopener')));
+ await page.click('[data-channel-toggle]');assert(await page.$eval('#discovery-channel-rows',e=>e.hidden));assert(await page.$('[data-workspace-import]'));
+ await page.click('[data-channel-toggle]');assert.equal(await page.$eval('#discovery-channel-rows',e=>e.hidden),false);
+ await page.click('[data-add-channel]');assert(await page.$eval('dialog[open]',e=>e.textContent.includes('尚未接入渠道提交与审核服务')));await page.click('dialog[open] [data-close]');
+ await page.click('[data-channel="method-0"]');assert(await page.$('dialog[open] textarea[name=text]'));assert.equal(await page.$('dialog[open] input[type=file]'),null);await page.click('dialog[open] [data-close]');
+ await page.click('[data-discovery-state=completed]');assert(await page.$('[data-discovery-channels]'));await page.click('[data-discovery-state=all]');
+ assert(await page.$('[data-workspace-export]'));assert.deepEqual(await records(),before);
+ await page.goto(state.url+'&scope=channels',{waitUntil:'networkidle0'});await page.waitForSelector('[data-discovery-channels] .pw-channel');assert.equal(await page.$$eval('[data-discovery-channels]',a=>a.length),1);
+ assert.deepEqual(await records(),before);assert.deepEqual(errors,[]);
+ assert(await page.$eval('[data-add-channel]',e=>e.getBoundingClientRect().width>70));
+ await page.setViewport({width:390,height:844});assert(await page.$eval('[data-add-channel]',e=>e.getBoundingClientRect().width>70));
+ const scrollRow=await page.$eval('#channel-row-1',e=>({left:e.scrollLeft,max:e.scrollWidth-e.clientWidth}));assert(scrollRow.max>0);
+ await page.click('[data-channel-scroll="channel-row-1"]');await page.waitForFunction(()=>document.querySelector('#channel-row-1').scrollLeft>0);
+ await page.setViewport({width:1440,height:1200});
+ await page.screenshot({path:fileURLToPath(new URL('../preview-evidence/local-acceptance/channels-restored.png',import.meta.url)),fullPage:true});
+ const result={catalogueCount:channels.length,groups:new Set(channels.map(c=>c.group)).size,originalLinks:true,collapse:true,originalPlaceholderHonest:true,canonicalAdd:true,oldRouteRefresh:true,importExportPreserved:true,recordsUnchanged:true,errors};
+ await writeFile(new URL('../preview-evidence/local-acceptance/channels-verified.json',import.meta.url),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+} finally {await browser.close();}

@@ -128,7 +128,10 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
   function draw() {
     if(!me){host.replaceChildren();collection=null;channelModule?.remove();channelModule=null;return;}
     if(!channelModule){channelModule=document.createElement("div");channelModule.dataset.discoveryChannels="";host.before(channelModule);mountDiscoveryChannels(channelModule,{modal,onAdd:()=>add()});}
-    if(!collection) collection=mountDiscoveryWorkspace({root,host,me,modal,command,reload:load});
+    if(!collection) collection=mountDiscoveryWorkspace({root,host,me,modal,command,reload:load,
+      submit:(text,key)=>api('sources',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({text})}),
+      fetchRecords:async()=>(await api('sources')).records,
+    });
     collection.setItems(rows);
   }
 

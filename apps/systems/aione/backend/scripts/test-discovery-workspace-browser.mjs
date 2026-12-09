@@ -89,6 +89,25 @@ try {
   assert.deepEqual(await page.$$eval('[data-discovery-state]',els=>els.map(x=>x.dataset.discoveryState)),['all','pending','completed']);
   assert.equal(await page.$eval('[data-workspace-filter-key=discoverer]',x=>x.value),a.memberId);
   assert(await page.$eval('body',x=>x.innerText.includes('已加1688选品库')));
+  assert.equal(await page.$$eval('[data-discovery-channels] .pw-channel',nodes=>nodes.length),32);
+  await page.click('[data-channel-toggle]');assert(await page.$eval('#discovery-channel-rows',e=>e.hidden));await page.click('[data-channel-toggle]');
+  for(const [kind,text] of [['guide','添加商品机会'],['videos','待录制'],['benefits','发现价值']]){
+    await page.click('[data-help="'+kind+'"]');assert(await page.$eval('dialog[open]',(e,t)=>e.textContent.includes(t),text));await page.click('dialog[open] [data-close]');
+  }
+  assert.equal(await page.$('.miwa-object-card input[type=file]'),null);
+  for(const suffix of ['701','702'])await request(ws+'/sources',{text:'https://detail.1688.com/offer/99002612099'+suffix+'.html',requestId:crypto.randomUUID()},{session:sa.token});
+  await page.reload({waitUntil:'networkidle0'});await page.waitForSelector('[data-batch-enter]');
+  await page.click('[data-discovery-state=pending]');await page.click('[data-batch-enter]');await page.click('[data-batch-all]');
+  assert(await page.$eval('[data-batch-count]',e=>e.textContent.includes('2')));
+  await page.click('[data-batch-action=delete]');await page.waitForSelector('dialog[open]');assert(await page.$eval('dialog[open]',e=>e.textContent.includes('删除 2 条')));
+  await page.click('dialog[open] [data-close]');assert.equal((await request(ws+'/sources',undefined,{session:sa.token})).data.records.filter(r=>!r.libraryCompletion).length,2);
+  await page.click('[data-batch-action=delete]');await page.click('dialog[open] [data-dialog-body] button');await page.waitForSelector('.miwa-action-toast button');
+  await page.click('.miwa-action-toast button');await page.waitForFunction(()=>document.querySelectorAll('[data-batch-item]').length===2 || document.querySelectorAll('.miwa-object-card [data-object-action=complete-library]').length===2);
+  if(await page.$eval('[data-batch-controls]',e=>e.hidden))await page.click('[data-batch-enter]');await page.click('[data-batch-all]');await page.click('[data-batch-confirm]');
+  await page.waitForFunction(()=>document.querySelector('[data-discovery-state=completed]').textContent.includes('3'));
+  await page.click('[data-discovery-state=all]');
+  checks.push('32 channel entries, collapse, three auxiliary dialogs, no discovery image upload, batch deletion count/cancel/undo and batch completion');
+
   assert.equal(new URL(page.url()).pathname,'/preview/workspace-v11/index.html');
   await page.reload({waitUntil:'networkidle0'});
   await page.waitForSelector('[data-discovery-state=all]');
@@ -102,7 +121,7 @@ try {
   await mkdir('preview-evidence/discovery-canonical',{recursive:true});
   await page.screenshot({path:'preview-evidence/discovery-canonical/original-cards.png',fullPage:true});
   await page.locator('.miwa-object-card [data-object-action=complete-library]').click();
-  await page.waitForFunction(()=>document.querySelector('[data-discovery-state=completed]').textContent.includes('2'));
+  await page.waitForFunction(()=>document.querySelector('[data-discovery-state=completed]').textContent.includes('4'));
   await page.locator('[data-workspace-view="list"]').click();
   await page.waitForSelector('tbody tr');
   assert.deepEqual(await page.$$eval('thead th',els=>els.map(x=>x.textContent.trim()).filter(Boolean)),['发现人','发现渠道','发现时间','找同款','加选品库','完成时间','结果']);

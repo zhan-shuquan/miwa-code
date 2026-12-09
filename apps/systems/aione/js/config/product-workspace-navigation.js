@@ -4,10 +4,9 @@ export const PRODUCT_WORKSPACE_NAVIGATION = [
     view: "discovery",
     label: "商品发现",
     tabs: [
-      ["channels", "商品发现渠道"],
-      ["pending", "待认领"],
-      ["mine", "我的认领"],
-      ["all", "全部发现"],
+      ["all", "全部"],
+      ["pending", "待处理"],
+      ["completed", "已完成"],
     ],
   },
   {

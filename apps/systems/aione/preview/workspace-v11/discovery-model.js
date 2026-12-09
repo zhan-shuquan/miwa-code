@@ -1,3 +1,5 @@
+// Historical local selection/sourcing compatibility only. Canonical discovery
+// status and actions live in discovery-workspace.js and its authenticated service.
 import { visibleRecord } from "./list-model.js";
 export function discoveryState(r) {
   if (r.archived) return "已归档";
