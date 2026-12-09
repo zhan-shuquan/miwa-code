@@ -2,6 +2,7 @@ import {Router} from 'express';
 import {sessionCookie} from './employee-auth.js';
 import {createDeviceAuthorization} from '../auth/device-authorization.js';
 import {createIntakeStore} from '../services/content-intake-service.mjs';
+import {createDiscoverySubmissions} from '../services/discovery-submissions.js';
 
 // Mount before general browser authentication: only these exact routes accept
 // anonymous pairing or device credentials. All other business routes stay gated.
@@ -16,6 +17,8 @@ export function createEmployeeDeviceGateway(pool,auth,{origin}) {
   const handle=fn=>async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await fn(req));}catch(e){res.status(e.status||503).json({error:e.status?e.message:'服务暂时不可用，请稍后重试'});}};
   const trusted=(req,res,next)=>{res.set('Cache-Control','no-store');if(req.get('origin')!==origin||req.get('x-aione-request')!=='1')return res.status(403).json({error:'请从本人授权页面操作'});next();};
   const cookie=req=>sessionCookie(req.headers.cookie);
+  const submissions=createDiscoverySubmissions(pool,auth);
+  router.get('/api/v1/discovery/submissions',handle(req=>submissions(cookie(req),req.query)));
   // Cloud Run IAM admits the existing Vercel bridge; never trust arbitrary XFF.
   const address=req=>req.get('x-aione-proxy')==='vercel-wif-v1'?req.get('x-aione-client-address')||req.socket.remoteAddress:req.socket.remoteAddress;
   router.get('/api/v1/devices/status',handle(async()=>{

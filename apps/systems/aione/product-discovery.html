@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/foundation/tokens.css"><title>我的商品发现 · AIONE</title><link rel="stylesheet" href="/css/components/preview-auth.css">
+<link rel="stylesheet" href="/css/pages/discovery-submissions.css"></head>
+<body><main class="discovery-page"><header><p>美和AIONE一体化工作平台</p><h1>我的商品发现</h1>
+<p id="identity">请登录本人账号</p><nav><a href="/install/">安装与使用</a> <a href="/device-authorization.html">我的设备</a></nav></header>
+<section aria-label="本人发送记录"><div class="discovery-toolbar"><h2>我发送的商品</h2><button id="refresh" disabled>刷新</button></div>
+<p>这里显示正式后台已接收的本人提交。重复分享可能对应同一条商品记录。</p>
+<p id="status" role="status" aria-live="polite">正在确认登录…</p><div id="items"></div>
+<nav aria-label="翻页"><button id="previous" hidden>上一页</button><span id="page"></span><button id="next" hidden>下一页</button></nav>
+</section></main><script type="module" src="/js/pages/discovery-submissions.js"></script></body></html>
