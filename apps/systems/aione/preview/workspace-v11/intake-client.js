@@ -1,3 +1,4 @@
+import {mountDiscoveryChannels} from './discovery-channels.js';
 import { mountDiscoveryWorkspace } from "./discovery-workspace.js";
 import { createObjectWorkspace } from "../../js/components/universal-workspace.js";
 import {applyProcurementObservation} from "./procurement-observation.js";
@@ -51,7 +52,7 @@ const api = async (path, options = {}) => {
 export async function mountPersistentDiscovery(root, { scope, modal }) {
 
 
-  let collection;
+  let collection, channelModule;
   let me,
     rows = [];
   const host = root.querySelector("[data-discovery-content]");
@@ -125,7 +126,8 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
     }
   }
   function draw() {
-    if(!me){host.replaceChildren();collection=null;return;}
+    if(!me){host.replaceChildren();collection=null;channelModule?.remove();channelModule=null;return;}
+    if(!channelModule){channelModule=document.createElement("div");channelModule.dataset.discoveryChannels="";host.before(channelModule);mountDiscoveryChannels(channelModule,{modal,onAdd:()=>add()});}
     if(!collection) collection=mountDiscoveryWorkspace({root,host,me,modal,command,reload:load});
     collection.setItems(rows);
   }

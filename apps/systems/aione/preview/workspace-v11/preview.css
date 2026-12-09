@@ -72,10 +72,11 @@
 .pw-channel img { width:24px; height:24px; object-fit:contain; }
 .pw-channel-module .pw-logo-fallback { width:24px; height:24px; display:grid; place-content:center; color:var(--miwa-green); font-size:20px; }
 .pw-channel-module .pw-channel-next { border:0; background:transparent; padding:0; color:var(--text-secondary); min-width:24px; min-height:44px; }
-.pw-channel-community { min-height:40px; font-size:13px; }
+.pw-channel-module .pw-channel-community { min-height:40px; font-size:13px; grid-template-columns:110px minmax(0,1fr) max-content; }
 .pw-channel-footer { border-top:1px solid var(--border); margin-top:16px; padding-top:16px; display:flex; justify-content:space-between; color:var(--text-secondary); font-size:13px; }
 @media(max-width:600px) {
  .pw-channel-module .pw-channel-row { grid-template-columns:80px minmax(0,1fr) 20px; gap:4px; }
+ .pw-channel-module .pw-channel-community { grid-template-columns:80px minmax(0,1fr) max-content; }
  .pw-channel-module.pw-card { padding:12px; }
  .pw-channel-module .pw-channel { flex-basis:68px; }
  .pw-channel-header { gap:4px; }
