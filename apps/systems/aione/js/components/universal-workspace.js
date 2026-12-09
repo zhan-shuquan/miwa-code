@@ -174,6 +174,8 @@ export function createUniversalWorkspace(parent, options = {}) {
     section.querySelector(".miwa-level2-block__head").hidden=true;
     for(const selector of ["[data-workspace-filter-group]","[data-workspace-sort]","[data-workspace-import]","[data-workspace-export]"]) section.querySelector(selector).hidden=true;
     if(options.filters?.length) section.querySelector('[data-workspace-filter-group]').hidden=false;
+    if(options.allowImport===true&&options.onImportRequest)section.querySelector('[data-workspace-import]').hidden=false;
+    if(options.allowExport===true&&options.onExportRequest)section.querySelector('[data-workspace-export]').hidden=false;
   }
   const filterNodes = new Map([...section.querySelectorAll("[data-workspace-filter-key]")].map((node) => [node.dataset.workspaceFilterKey, node]));
   const nodes = {

@@ -6,8 +6,10 @@ import {createObjectWorkspace} from '../../js/components/universal-workspace.js'
 import {openPageHelp} from '../../js/components/page-help.js';
 import {discoveryHelp} from './discovery-help.js';
 import {channels} from './channels.js';
+import {downloadCsv} from '../../js/components/delimited-text.js';
+import {openDiscoveryImport,discoveryExportRows} from './discovery-transfer.js';
 const date=v=>new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
-export function mountDiscoveryWorkspace({root,host,me,modal,command,reload}){
+export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submit,fetchRecords}){
   let rows=[],state='all';
   root.querySelectorAll('[data-scope]').forEach(el=>el.closest('nav')?.remove());
   const heading=root.querySelector('[data-page-primary-header]');
@@ -38,7 +40,16 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload}){
   ];
   const actions=[{key:'complete-library',label:'已加1688选品库',primary:true,visible:canComplete}];
   const workspace=createObjectWorkspace(host,{
-    pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'collection',allowImport:false,allowExport:false,
+    pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'collection',allowImport:!!submit,allowExport:!!fetchRecords,
+    onImportRequest:()=>openDiscoveryImport({modal,submit,reload}),
+    onExportRequest:async filters=>{
+      const tab=state;status.hidden=false;status.textContent='正在核对导出范围…';
+      try{const authorized=await fetchRecords(),selected=authorized.filter(r=>matches(r,tab)&&matchesFilters(r,filters));
+        if(!selected.length){status.textContent='当前筛选范围没有可导出商品';return;}
+        downloadCsv('商品发现-'+new Date().toISOString().slice(0,10)+'.csv',discoveryExportRows(selected,{external:me.role==='external'}));
+        status.textContent='已导出当前筛选范围 '+selected.length+' 条商品发现';
+      }catch(e){status.textContent=e.message;}
+    },
     filters:[{key:'discoverer',label:'发现人',allLabel:'全部人员',value:me.personId,allowAll:me.role!=='external',disabled:me.role==='external',options:[{value:me.personId,label:me.name+'（本人）'}]},{key:'channel',label:'发现渠道',allLabel:'全部渠道',options:channels.map(c=>({value:c.id,label:c.name}))}],
     filterItem:(r,s)=>matches(r,state)&&matchesFilters(r,s),
     onVisibleItems:()=>drawTabs(),
