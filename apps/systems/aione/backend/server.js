@@ -118,6 +118,8 @@ if(process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY) {
     managementToken:process.env.AIONE_CONNECTOR_TOKEN,privatePem:process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY,activationEnabled,allowActiveEmployees
   }));
 }
+import {createEmployeeDeviceGateway} from './src/http/employee-device-gateway.js';
+if(process.env.AIONE_EMPLOYEE_DEVICE_ACCESS_ENABLED==='true')app.use(createEmployeeDeviceGateway(pool,employeeAuth?.service,{origin:'https://aione.miwa-happyhouse.com'}));
 // Production requests resolve a canonical employee, never caller-supplied actor IDs.
 // Cloud Run IAM remains a separate service-to-service boundary in front of this middleware.
 app.use((req,res,next)=>{

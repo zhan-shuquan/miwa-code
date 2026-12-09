@@ -1,0 +1,9 @@
+import {resolveEmployeeLogin} from './employee-login.js';
+window.AIONE_SELECTION_PREVIEW=true;
+// Keep the fragment through a required first-login password-change reload.
+// Fragments are never sent to the server. Clear after login succeeds.
+const code=location.hash.slice(1);
+const status=document.querySelector('#status');
+async function api(path,body){const r=await fetch('/api/v1/devices'+path,{method:body?'POST':'GET',headers:body?{'content-type':'application/json','x-aione-request':'1'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json();if(!r.ok)throw Error(data.error||'授权请求失败');return data;}
+async function list(){const host=document.querySelector('#devices');host.replaceChildren();for(const d of await api('')){const row=document.createElement('p'),text=document.createElement('span');text.textContent=d.label+' · '+d.kind+' · '+(d.revoked_at?'已撤销':new Date(d.expires_at)<new Date()?'已到期':'已授权')+' ';row.append(text);if(!d.revoked_at){const b=document.createElement('button');b.textContent='撤销授权';b.onclick=async()=>{try{await api('/revoke',{id:d.id});await list();status.textContent='已撤销设备授权';}catch(e){status.textContent=e.message;}};row.append(b);}host.append(row);}}
+try{const identity=await resolveEmployeeLogin();history.replaceState(null,'',location.pathname);document.querySelector('#identity').textContent='当前账号：'+identity.displayName+'（'+identity.personId+'）';await list();if(code){const r=await api('/info',{code});document.querySelector('#request').textContent='正在授权：'+r.label+'（'+r.kind+'）。仅当这是你刚刚发起的设备安装时继续。';const b=document.querySelector('#approve');b.hidden=r.approved;b.onclick=async()=>{b.disabled=true;try{await api('/approve',{code});status.textContent='授权已确认，请返回快捷指令或PC扩展完成连接。';b.hidden=true;await list();}catch(e){status.textContent=e.message;b.disabled=false;}};}else status.textContent='从快捷指令或PC扩展发起新设备授权。';}catch(e){status.textContent=e.message;}
