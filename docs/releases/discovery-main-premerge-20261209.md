@@ -23,7 +23,9 @@
 
 - JavaScript语法检查64文件通过；ESLint正确性规则0错误。
 - Repo原本没有tsconfig或Type Check命令。本轮主动执行checkJs，差异运行文件出现265条类型诊断，含动态DOM、JS对象形状和跨模块接口；不能声称Type Check通过。须进一步分类/解决后才能给出全绿合并结论。
-- 本机无Docker；完整镜像Build由PR的现有GitHub Actions验证，结果待回填。
+- 2026-12-10：完整Docker镜像Build、镜像内后端启动依赖闭包、完整受控数据库迁移及只读预检均已在[GitHub Actions](https://github.com/zhan-shuquan/miwa-code/actions/runs/48331092402)通过，运行代码SHA为555731216fe1b8b6025b9d047bfdabf577718235。
+
+合并结论：暂不可合并。Build和功能回归通过不代表Type Check通过；265条诊断尚未收敛，当前不请求经营者跳过门槛。可审查范围为本PR商品发现及其身份/安装依赖，选品录入候选继续分开。原始[检查证据](evidence/discovery-main-closeout/README.md)保留，后续仅文档证据提交不改变已测试运行文件。
 
 ## 非阻塞业务待办
 

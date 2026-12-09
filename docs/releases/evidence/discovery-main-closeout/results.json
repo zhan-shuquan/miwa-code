@@ -1,0 +1,54 @@
+[
+  {
+    "name": "test-discovery-workspace-integration.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-discovery-workspace-browser.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-discovery-transfer.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-discovery-transfer-browser.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-discovery-extension.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-discovery-pc-browser.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-employee-device-gateway.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-employee-onboarding.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-product-info-v1.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-profit-scenario.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-selection-assessment.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-market-report.mjs",
+    "status": 0
+  },
+  {
+    "name": "test-sample-lifecycle.mjs",
+    "status": 0
+  }
+]
