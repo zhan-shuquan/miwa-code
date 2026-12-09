@@ -35,6 +35,7 @@ export async function mountPersistentSelection(root, id, scope = "all") {
         initialScope: "pending",
         importMaterials: (id,onApplied) => openMaterialImport(api,id,undefined,{onApplied}),
         api: (p, m, b) => api("/pool" + p, m, b),
+        workspaceApi: (path, options = {}) => api(String(path).replace(/^\/api\/v1\/selection-workspace/, ''), options.method || 'GET', options.body ? JSON.parse(options.body) : undefined),
         imageUrl: async (path) => {
           const r = await request(path);
           if (!r.ok) throw Error("图片读取失败");
