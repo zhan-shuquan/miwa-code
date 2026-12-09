@@ -8,6 +8,13 @@
   },
   "routes": [
     {
+      "src": "/product-discovery(?:\\.html)?/?",
+      "status": 307,
+      "headers": {
+        "Location": "/preview/workspace-v11/index.html#/product-home?view=discovery"
+      }
+    },
+    {
       "src": "/employee-activation(?:\\.html)?/?",
       "headers": {
         "Content-Security-Policy": "frame-ancestors 'none'",

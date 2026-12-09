@@ -1,7 +1,9 @@
+import {renderObjectCards,renderObjectList} from "./object-presenter.js";
+import {createWorkspaceBatchSelection} from "./workspace-batch-selection.js";
 /* ========================================
    Universal Workspace｜统一多视图工作区
    公共控制：搜索｜多条件筛选｜排序｜导入｜导出｜视图｜重置
-   卡片专属：3列｜4列｜6列（默认3列）
+   卡片视图下拉选择列数；PC默认4列，手机默认2列
    可选能力：分页；标准状态：加载中｜空数据｜无结果｜错误｜无权限
 ======================================== */
 import { resolveViews } from "./view-registry.js";
@@ -38,7 +40,9 @@ function normalizeFilters(options = {}) {
       label: filter.label || filter.allLabel || "筛选",
       allLabel: filter.allLabel || `全部${filter.label || ""}` || "全部",
       options: normalizeOptions(filter.options || []),
-      value: String(filter.value || "")
+      value: String(filter.value || ""),
+      allowAll: filter.allowAll !== false,
+      disabled: Boolean(filter.disabled)
     }));
   }
   return [{ key: "filter", label: "筛选", allLabel: options.filterAllLabel || "全部", options: normalizeOptions(options.filterOptions || []), value: "" }];
@@ -62,13 +66,15 @@ export function createUniversalWorkspace(parent, options = {}) {
   const pageId = options.pageId || "default";
   const views = resolveViews(options.views?.length ? options.views : ["card", "list"]);
   if (!views.length) throw new Error("统一工作区至少需要一个有效View");
-  const pref = readPreference(pageId);
+  const mobile = window.matchMedia("(max-width:820px)");
+  const preferenceId=()=>pageId+(mobile.matches?":mobile":"");
+  const pref = readPreference(preferenceId());
   const allowedViewIds = new Set(views.map((item) => item.id));
   const configuredDefaultView = allowedViewIds.has(options.defaultView) ? options.defaultView : views[0].id;
   const defaultView = allowedViewIds.has(pref.view) ? pref.view : configuredDefaultView;
-  const allowedColumns = Array.isArray(options.cardColumns) && options.cardColumns.length ? options.cardColumns : [3, 4, 6];
+  const allowedColumns = Array.isArray(options.cardColumns) && options.cardColumns.length ? [...new Set([2,...options.cardColumns])] : [2, 3, 4, 6];
   const preferredColumns = Number(pref.cardColumns);
-  const configuredDefaultColumns = allowedColumns.includes(Number(options.defaultCardColumns)) ? Number(options.defaultCardColumns) : 3;
+  const configuredDefaultColumns = mobile.matches ? 2 : (allowedColumns.includes(Number(options.defaultCardColumns)) ? Number(options.defaultCardColumns) : 4);
   const defaultColumns = allowedColumns.includes(preferredColumns) ? preferredColumns : configuredDefaultColumns;
   const sortOptions = Array.isArray(options.sortOptions) && options.sortOptions.length ? options.sortOptions : [{ value: "default", label: "默认排序" }];
   const configuredDefaultSort = sortOptions.some((item) => item.value === options.defaultSort) ? options.defaultSort : sortOptions[0].value;
@@ -94,7 +100,7 @@ export function createUniversalWorkspace(parent, options = {}) {
     <div class="miwa-object-toolbar miwa-universal-workspace__toolbar" aria-label="统一对象工具栏">
       <label class="miwa-object-search"><span aria-hidden="true">⌕</span><input type="search" data-workspace-search placeholder="${esc(options.searchPlaceholder || "搜索")}" aria-label="搜索"></label>
       <div class="miwa-workspace-filter-group" data-workspace-filter-group>
-        ${filterDefs.map((filter) => `<select data-workspace-filter-key="${esc(filter.key)}" aria-label="${esc(filter.label)}"><option value="">${esc(filter.allLabel)}</option>${filter.options.map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join("")}</select>`).join("")}
+        ${filterDefs.map((filter) => `<select data-workspace-filter-key="${esc(filter.key)}" aria-label="${esc(filter.label)}" ${filter.disabled?'disabled':''}>${filter.allowAll!==false?`<option value="">${esc(filter.allLabel)}</option>`:''}${filter.options.map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join("")}</select>`).join("")}
       </div>
       ${groupOptions.length ? `<select data-workspace-group aria-label="分组"><option value="">不分组</option>${groupOptions.map((item) => `<option value="${esc(item.value)}">按${esc(item.label)}分组</option>`).join("")}</select>` : ""}
       <select data-workspace-sort aria-label="排序">${sortOptions.map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join("")}</select>
@@ -102,10 +108,7 @@ export function createUniversalWorkspace(parent, options = {}) {
       <input type="file" data-workspace-import-file accept="${esc(options.importAccept || ".xlsx,.csv")}" hidden>
       <button type="button" data-workspace-export ${options.allowExport === false ? "disabled" : ""}>导出</button>
       <div class="miwa-object-view-switch" data-workspace-view-switch aria-label="视图切换">
-        ${views.map((view) => `<button type="button" data-workspace-view="${esc(view.id)}">${esc(view.label)}</button>`).join("")}
-      </div>
-      <div class="miwa-card-column-switch" data-card-column-switch aria-label="卡片列数">
-        ${allowedColumns.map((columns) => `<button type="button" data-card-columns="${columns}">${columns}列</button>`).join("")}
+        ${views.map((view) => view.id === "card" ? `<select data-card-column-switch aria-label="卡片">${allowedColumns.map(columns=>`<option value="${columns}">卡片 · ${columns}列</option>`).join("")}</select>` : `<button type="button" data-workspace-view="${esc(view.id)}">${esc(view.label)}</button>`).join("")}
       </div>
       <button type="button" data-workspace-reset hidden>重置</button>
     </div>
@@ -120,6 +123,58 @@ export function createUniversalWorkspace(parent, options = {}) {
     ${paginationEnabled ? `<footer class="miwa-workspace-pagination" data-workspace-pagination><span data-workspace-range>当前显示 0 / 0 项</span><nav aria-label="分页"><button type="button" data-workspace-page="prev">上一页</button><span data-workspace-page-label>1 / 1</span><button type="button" data-workspace-page="next">下一页</button></nav></footer>` : ""}`;
   parent.appendChild(section);
 
+  // Opt-in pilot: preserve existing page defaults and the same control/event nodes.
+  if (options.toolbarMode === "compact") {
+    section.classList.add("miwa-workspace-compact");
+    section.querySelector(".miwa-level2-block__head").hidden = true;
+    const toolbar = section.querySelector("[aria-label='统一对象工具栏']");
+    const disclosure = (label, attr) => {
+      const el = document.createElement("details");
+      el.dataset[attr] = "";
+      el.innerHTML = `<summary>${label}</summary><div class="miwa-workspace-popover"></div>`;
+      toolbar.append(el);
+      return el.lastElementChild;
+    };
+    const filters = disclosure("筛选", "workspaceFilters");
+    filters.append(section.querySelector("[data-workspace-filter-group]"));
+    const sort = section.querySelector("[data-workspace-sort]");
+    const sortLabel = document.createElement("label");
+    sortLabel.textContent = "排序";
+    sortLabel.append(sort);
+    filters.append(sortLabel);
+    const group = section.querySelector("[data-workspace-group]");
+    if (group) filters.append(group);
+    toolbar.append(section.querySelector("[data-workspace-view-switch]"));
+    const more = disclosure("更多操作", "workspaceMore");
+
+    const exportButton = section.querySelector("[data-workspace-export]");
+    exportButton.hidden = options.allowExport === false;
+    more.append(exportButton, section.querySelector("[data-workspace-reset]"));
+    section.querySelector("[data-workspace-import]").hidden = true;
+    // Filter labels remain visible inside the disclosure, not just accessible names.
+    filters.querySelectorAll("[data-workspace-filter-key]").forEach((node) => {
+      const label = document.createElement("label");
+      label.textContent = node.getAttribute("aria-label");
+      node.before(label);
+      label.append(node);
+    });
+    section.addEventListener("click", (event) => {
+      const active = event.target.closest("details");
+      section.querySelectorAll("details[open]").forEach(el => { if (el !== active) el.open = false; });
+    });
+    section.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const active = event.target.closest("details[open]");
+      if (active) { active.open = false; active.querySelector("summary")?.focus(); }
+    });
+  }
+
+  if(options.toolbarMode === "collection") {
+    section.classList.add("miwa-workspace-collection");
+    section.querySelector(".miwa-level2-block__head").hidden=true;
+    for(const selector of ["[data-workspace-filter-group]","[data-workspace-sort]","[data-workspace-import]","[data-workspace-export]"]) section.querySelector(selector).hidden=true;
+    if(options.filters?.length) section.querySelector('[data-workspace-filter-group]').hidden=false;
+  }
   const filterNodes = new Map([...section.querySelectorAll("[data-workspace-filter-key]")].map((node) => [node.dataset.workspaceFilterKey, node]));
   const nodes = {
     search: section.querySelector("[data-workspace-search]"),
@@ -144,7 +199,7 @@ export function createUniversalWorkspace(parent, options = {}) {
 
   function persist() { writePreference(pageId, state); }
   function emit(reason) { options.onStateChange?.({ ...state, filters: { ...state.filters } }, reason); }
-  function hasQueryState() { return Boolean(state.query || Object.values(state.filters).some(Boolean) || state.group !== configuredDefaultGroup || state.sort !== configuredDefaultSort); }
+  function hasQueryState() { return Boolean(state.query || filterDefs.some(filter=>state.filters[filter.key]!==filter.value) || state.group !== configuredDefaultGroup || state.sort !== configuredDefaultSort); }
   function sync() {
     section.querySelectorAll("[data-workspace-view]").forEach((button) => {
       const active = button.dataset.workspaceView === state.view;
@@ -154,18 +209,18 @@ export function createUniversalWorkspace(parent, options = {}) {
       viewHosts.forEach((node, id) => { node.hidden = id !== state.view; node.setAttribute("aria-hidden", id === state.view ? "false" : "true"); });
     }
     const currentView = views.find((item) => item.id === state.view);
-    nodes.columnSwitch.hidden = !currentView?.supportsColumns;
-    section.querySelectorAll("[data-card-columns]").forEach((button) => {
-      const active = Number(button.dataset.cardColumns) === state.cardColumns;
-      button.classList.toggle("is-active", active); button.setAttribute("aria-pressed", active ? "true" : "false");
-    });
-    const cardHost = viewHosts.get("card"); if (cardHost) cardHost.dataset.columns = String(state.cardColumns);
+    if(nodes.columnSwitch){nodes.columnSwitch.hidden=false;nodes.columnSwitch.classList.toggle("is-active",state.view==="card");}
+    if(nodes.columnSwitch)nodes.columnSwitch.value=String(state.cardColumns);
+    const cardHost=viewHosts.get("card");if(cardHost){cardHost.dataset.columns=String(state.cardColumns);cardHost.style.setProperty("--workspace-columns",state.cardColumns);}
     if (nodes.group) nodes.group.value = state.group;
     if (nodes.sort) nodes.sort.value = state.sort;
     filterNodes.forEach((node, key) => { node.value = state.filters[key] || ""; });
     if (nodes.resetButton) nodes.resetButton.hidden = !hasQueryState();
   }
 
+  nodes.columnSwitch?.addEventListener("pointerdown",()=>{state.view="card";persist();sync();emit("view");});
+  nodes.columnSwitch?.addEventListener("change",()=>{state.view="card";state.cardColumns=Number(nodes.columnSwitch.value);persist();sync();emit("columns");});
+  mobile.addEventListener("change",()=>{if(!section.isConnected)return;const next=readPreference(preferenceId());state.cardColumns=allowedColumns.includes(Number(next.cardColumns))?Number(next.cardColumns):(mobile.matches?2:4);sync();emit("responsive");});
   nodes.search?.addEventListener("input", () => { state.query = nodes.search.value; state.page = 1; sync(); emit("search"); });
   filterNodes.forEach((node, key) => node.addEventListener("change", () => {
     state.filters[key] = node.value;
@@ -177,8 +232,6 @@ export function createUniversalWorkspace(parent, options = {}) {
   section.addEventListener("click", (event) => {
     const viewButton = event.target.closest("[data-workspace-view]");
     if (viewButton) { state.view = viewButton.dataset.workspaceView; persist(); sync(); emit("view"); return; }
-    const columnButton = event.target.closest("[data-card-columns]");
-    if (columnButton) { state.cardColumns = Number(columnButton.dataset.cardColumns) || configuredDefaultColumns; persist(); sync(); emit("columns"); return; }
     const resetButton = event.target.closest("[data-workspace-reset]");
     if (resetButton) { resetQueryState(); emit("reset"); return; }
     const pageButton = event.target.closest("[data-workspace-page]");
@@ -197,17 +250,17 @@ export function createUniversalWorkspace(parent, options = {}) {
     if (!node) return;
     const def = filterDefs.find((filter) => filter.key === key) || filterDefs[0];
     const rows = normalizeOptions(items);
-    node.innerHTML = `<option value="">${esc(def?.allLabel || "全部")}</option>${rows.map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join("")}`;
+    node.innerHTML = `${def?.allowAll!==false?`<option value="">${esc(def?.allLabel || "全部")}</option>`:''}${rows.map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join("")}`;
     const valid = rows.some((item) => String(item.value) === String(value));
-    state.filters[key] = valid ? String(value) : "";
+    state.filters[key] = valid ? String(value) : def?.allowAll===false ? String(rows[0]?.value||'') : "";
     if (key === "filter" || key === filterDefs[0]?.key) state.filter = state.filters[key];
-    node.value = state.filters[key];
+    node.value = state.filters[key];node.disabled=Boolean(def?.disabled);
     sync();
   }
   function resetQueryState() {
     state.query = ""; state.group = configuredDefaultGroup; state.sort = configuredDefaultSort; state.page = 1;
-    Object.keys(state.filters).forEach((key) => { state.filters[key] = ""; });
-    state.filter = "";
+    filterDefs.forEach(filter=>{state.filters[filter.key]=filter.value;});
+    state.filter = state.filters[filterDefs[0]?.key] || "";
     if (nodes.search) nodes.search.value = "";
     if (nodes.group) nodes.group.value = state.group;
     if (nodes.sort) nodes.sort.value = state.sort;
@@ -297,4 +350,33 @@ export function createUniversalWorkspace(parent, options = {}) {
     refresh: sync,
     sortItems: (items) => sortItems(items, state.sort, sortOptions)
   });
+}
+
+// Composition of the existing workspace and presenters: pages supply data and business actions.
+export function createObjectWorkspace(parent, options={}) {
+  let items=[],batch;
+  const workspace=createUniversalWorkspace(parent,{...options,onStateChange:(state,reason)=>{if(reason==='search'||reason==='reset'||reason.startsWith('filter:'))batch?.reset();render();options.onStateChange?.(state,reason);}});
+  if(options.batch)batch=createWorkspaceBatchSelection(workspace.section.querySelector('.miwa-universal-workspace__toolbar'),{...options.batch,onChange:()=>render()});
+  function render(){
+    const state=workspace.getState();
+    const visible=workspace.sortItems(items.filter(item=>(!options.filterItem || options.filterItem(item,state)) && String(options.searchText?.(item)||JSON.stringify(item)).toLowerCase().includes(state.query.toLowerCase())));
+    options.onVisibleItems?.(visible);
+    batch?.setItems(visible);
+    workspace.section.querySelectorAll('[data-workspace-view-host]').forEach(host=>{if(host.dataset.workspaceViewHost!==state.view)host.querySelectorAll('[data-batch-item]').forEach(el=>el.remove());});
+    workspace.setCount(visible.length);
+    if(!visible.length){workspace.section.querySelectorAll("[data-workspace-view-host=card],tbody").forEach(el=>el.replaceChildren());workspace.showEmpty(state.query?"没有符合条件的结果":"当前范围暂无记录");return;}
+    workspace.hideEmpty();
+    const container=workspace.getViewHost(state.view);
+    if(state.view==="card")renderObjectCards(container,visible,{...options.card,groups:options.cardGroups?.(visible,state)});
+    else {const table=workspace.getTableNodes(state.view);renderObjectList(table.head,table.body,visible,{...options.list,selectionColumn:!!batch});}
+    for(const node of container.querySelectorAll("[data-object-id]")){
+      if(!node.matches("article,tr"))continue;
+      const item=visible.find(x=>String(x.id)===node.dataset.objectId);
+      let actionHost=state.view==="card"?(node.querySelector("footer")||node.querySelector("header")):node.lastElementChild;
+      if(!actionHost){actionHost=document.createElement("footer");node.append(actionHost);}
+      batch?.mount(item,state.view==='card'?node.querySelector('header'):node.querySelector('[data-table-selection]'));
+      options.mountActions?.({item,host:actionHost});
+    }
+  }
+  return Object.freeze({...workspace,batch,setItems(next){items=next;render();}});
 }

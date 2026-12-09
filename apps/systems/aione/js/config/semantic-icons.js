@@ -5,6 +5,9 @@
 ======================================== */
 
 const ICON_PATHS = Object.freeze({
+  wallet: '<rect x="3" y="5" width="18" height="15" rx="2"></rect><path d="M3 8h18M17 12h4v5h-4z"></path>',
+  trash: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"></path>',
+  playCircle: '<circle cx="12" cy="12" r="9"></circle><path d="m10 8 6 4-6 4V8Z"></path>',
   sort: '<path d="M8 19V5m-3 3 3-3 3 3M16 5v14m-3-3 3 3 3-3"></path>',
   calculator: '<rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M8 7h8M8 11h1M12 11h1M16 11h.01M8 15h1M12 15h1M16 15v3M8 18h1M12 18h1"></path>',
   tag: '<path d="M3 3h8l10 10-8 8L3 11V3Z"></path><circle cx="7.5" cy="7.5" r="1"></circle>',

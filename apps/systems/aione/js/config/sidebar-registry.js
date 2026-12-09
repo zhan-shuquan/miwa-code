@@ -1,3 +1,4 @@
+import { PRODUCT_WORKSPACE_SIDEBAR } from "./product-workspace-navigation.js";
 /* ========================================
    AIONE Universal Sidebar Registry｜CURRENT
    2026-09-05
@@ -151,6 +152,7 @@ function buildRegistryHomeItems(rootId) {
 }
 
 function buildPlatformItems(rootId) {
+  if(window.AIONE_PRODUCT_WORKSPACE_PREVIEW === true && rootId === 'product-home') return PRODUCT_WORKSPACE_SIDEBAR;
   if(selectionWorkspaceEnabled()) {
     const definitions={
       'product-home':[['选品池','product-home?view=pool'],['选品录入','product-home?view=entry'],['选品一览','product-home?view=list']],
