@@ -135,3 +135,8 @@
   --z-overlay:2000;
   --z-modal:3000;
 }
+:root{
+ --page-header-padding:16px;--page-header-gap:8px;--page-help-icon-size:16px;
+ --table-compact-font:12px;--table-compact-row:56px;--table-compact-head:38px;--table-cell-padding:8px;
+ --tabs-font-size:13px;--tabs-height:40px;--tabs-gap:20px;
+}

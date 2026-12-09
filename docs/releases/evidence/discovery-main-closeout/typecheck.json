@@ -1,0 +1,1592 @@
+[
+  {
+    "file": "apps\\systems\\aione\\backend\\server.js",
+    "line": 112,
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'googleClientId' does not exist in type '{ activationEnabled?: boolean; invitationMemberIds?: any; allowActiveEmployees?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\server.js",
+    "line": 118,
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'managementToken' does not exist in type '{ activationEnabled?: boolean; invitationMemberIds?: any; allowActiveEmployees?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\server.js",
+    "line": 133,
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'costUrl' does not exist in type '{ allowTestIdentities?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\auth\\device-authorization.js",
+    "line": 28,
+    "code": 2363,
+    "message": "The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 251,
+    "code": 2339,
+    "message": "Property 'source' does not exist on type '{ sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; rawShare: string; referencePrice: number; referenceWeightG: number; error?: undefined; } | { ...; }'.   Property 'source' does not exist on type '{ line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 252,
+    "code": 2339,
+    "message": "Property 'rawShare' does not exist on type '{ sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; rawShare: string; referencePrice: number; referenceWeightG: number; error?: undefined; } | { ...; }'.   Property 'rawShare' does not exist on type '{ line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 272,
+    "code": 2339,
+    "message": "Property 'source' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'source' does not exist on type '{ rawUrl: any; rawShare: any; line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 274,
+    "code": 2339,
+    "message": "Property 'error' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'error' does not exist on type '{ rawUrl: string; rawShare: string; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 280,
+    "code": 2339,
+    "message": "Property 'error' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'error' does not exist on type '{ rawUrl: string; rawShare: string; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 281,
+    "code": 2339,
+    "message": "Property 'error' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'error' does not exist on type '{ rawUrl: string; rawShare: string; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 281,
+    "code": 2339,
+    "message": "Property 'line' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'line' does not exist on type '{ rawUrl: any; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { url: string; platform: string; platformId: string; key: string; kind: string; sns: boolean; }; rawShare: string; sourceOffset: number; error?: undefined; recognition?: undefine...'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 285,
+    "code": 2339,
+    "message": "Property 'source' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'source' does not exist on type '{ rawUrl: any; rawShare: any; line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 326,
+    "code": 2339,
+    "message": "Property 'title' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'title' does not exist on type '{ rawUrl: any; rawShare: any; line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 326,
+    "code": 2339,
+    "message": "Property 'title' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'title' does not exist on type '{ rawUrl: any; rawShare: any; line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 326,
+    "code": 2339,
+    "message": "Property 'title' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'title' does not exist on type '{ rawUrl: any; rawShare: any; line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 341,
+    "code": 2339,
+    "message": "Property 'source' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'source' does not exist on type '{ rawUrl: any; rawShare: any; line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 342,
+    "code": 2339,
+    "message": "Property 'source' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'source' does not exist on type '{ rawUrl: any; rawShare: any; line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\content-intake-service.mjs",
+    "line": 368,
+    "code": 2339,
+    "message": "Property 'sourceFacts' does not exist on type '{ rawUrl: any; rawShare: any; sourceFacts: { [k: string]: any; }; images: any; warning?: string; line: number; title: string; source: { url: string; platform: string; platformId: string; key: string; kind: string; sns?: undefined; } | { ...; }; referencePrice: number; referenceWeightG: number; error?: undefined; } |...'.   Property 'sourceFacts' does not exist on type '{ rawUrl: any; rawShare: any; line: number; error: any; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\discovery-selection-service.mjs",
+    "line": 163,
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'occurrence' does not exist in type '{ personId?: any; detail?: {}; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\selection-intake-contract.js",
+    "line": 146,
+    "code": 2349,
+    "message": "This expression is not callable.   Not all constituents of type 'CellValue | ((predicate: (value: CellValue, index: number, array: CellValue[]) => unknown, thisArg?: any) => boolean)' are callable.     Type 'string' has no call signatures."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\selection-intake-contract.js",
+    "line": 154,
+    "code": 2349,
+    "message": "This expression is not callable.   Not all constituents of type 'CellValue | (<U>(callbackfn: (value: CellValue, index: number, array: CellValue[]) => U, thisArg?: any) => U[])' are callable.     Type 'string' has no call signatures."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\selection-intake-contract.js",
+    "line": 165,
+    "code": 2345,
+    "message": "Argument of type 'string' is not assignable to parameter of type 'number'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\selection-intake-contract.js",
+    "line": 183,
+    "code": 2339,
+    "message": "Property 'hyperlink' does not exist on type 'CellValue'.   Property 'hyperlink' does not exist on type 'string'."
+  },
+  {
+    "file": "apps\\systems\\aione\\backend\\src\\services\\selection-intake-contract.js",
+    "line": 214,
+    "code": 2551,
+    "message": "Property 'toISOString' does not exist on type 'CellValue'. Did you mean 'toString'?   Property 'toISOString' does not exist on type 'string'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 5,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 26,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 28,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 30,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 33,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 33,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 34,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 38,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 39,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 44,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 48,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 50,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 50,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 56,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 57,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 58,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 62,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 63,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 68,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 70,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 72,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 74,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\background.js",
+    "line": 76,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\capture.js",
+    "line": 6,
+    "code": 2339,
+    "message": "Property 'content' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\opportunity-metadata.js",
+    "line": 3,
+    "code": 2339,
+    "message": "Property 'content' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 8,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 8,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 9,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 16,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 16,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 16,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 17,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 18,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 21,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 24,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 25,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 31,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 32,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 33,
+    "code": 2304,
+    "message": "Cannot find name 'chrome'."
+  },
+  {
+    "file": "apps\\systems\\aione\\browser-extension\\popup.js",
+    "line": 37,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\install\\check.js",
+    "line": 6,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\device-authorization.js",
+    "line": 2,
+    "code": 2339,
+    "message": "Property 'AIONE_SELECTION_PREVIEW' does not exist on type 'Window & typeof globalThis'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\device-authorization.js",
+    "line": 9,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\device-authorization.js",
+    "line": 9,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\device-authorization.js",
+    "line": 9,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\device-authorization.js",
+    "line": 9,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\device-authorization.js",
+    "line": 9,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 14,
+    "code": 2339,
+    "message": "Property 'memberId' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 15,
+    "code": 2339,
+    "message": "Property 'email' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 21,
+    "code": 2339,
+    "message": "Property 'newPassword' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 21,
+    "code": 2339,
+    "message": "Property 'confirmation' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 24,
+    "code": 2339,
+    "message": "Property 'memberId' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 24,
+    "code": 2339,
+    "message": "Property 'email' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 24,
+    "code": 2339,
+    "message": "Property 'newPassword' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 27,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 28,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 29,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 30,
+    "code": 2339,
+    "message": "Property 'newPassword' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\auth\\employee-activation.js",
+    "line": 30,
+    "code": 2339,
+    "message": "Property 'confirmation' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\artwork-images.js",
+    "line": 141,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\artwork-images.js",
+    "line": 142,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 129,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 151,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 153,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 162,
+    "code": 2339,
+    "message": "Property 'closest' does not exist on type 'EventTarget'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 163,
+    "code": 2339,
+    "message": "Property 'open' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 167,
+    "code": 2339,
+    "message": "Property 'closest' does not exist on type 'EventTarget'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 174,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 175,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 176,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 177,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 178,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 180,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 200,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 207,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 211,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 214,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 215,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 216,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 216,
+    "code": 2339,
+    "message": "Property 'style' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 217,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 218,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 219,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 220,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 224,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 226,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 228,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 229,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 232,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 233,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 235,
+    "code": 2339,
+    "message": "Property 'closest' does not exist on type 'EventTarget'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 237,
+    "code": 2339,
+    "message": "Property 'closest' does not exist on type 'EventTarget'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 239,
+    "code": 2339,
+    "message": "Property 'closest' does not exist on type 'EventTarget'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 245,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 246,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 250,
+    "code": 2322,
+    "message": "Type 'any[]' is not assignable to type 'string'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 250,
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'any[]'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 254,
+    "code": 2345,
+    "message": "Argument of type 'string' is not assignable to parameter of type 'any[]'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 266,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 267,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 268,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 291,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 292,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 308,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 309,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 311,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 312,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 315,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 315,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 315,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 367,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\universal-workspace.js",
+    "line": 376,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\workspace-batch-selection.js",
+    "line": 2,
+    "code": 2339,
+    "message": "Property 'onConfirm' does not exist on type '{ canSelect?: () => boolean; label?: string; secondaryActions?: undefined[]; onChange?: () => void; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\components\\workspace-batch-selection.js",
+    "line": 41,
+    "code": 2554,
+    "message": "Expected 0 arguments, but got 1."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\config\\semantic-icons.js",
+    "line": 70,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\config\\semantic-icons.js",
+    "line": 71,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\config\\semantic-icons.js",
+    "line": 78,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\config\\sidebar-registry.js",
+    "line": 155,
+    "code": 2339,
+    "message": "Property 'AIONE_PRODUCT_WORKSPACE_PREVIEW' does not exist on type 'Window & typeof globalThis'."
+  },
+  {
+    "file": "apps\\systems\\aione\\js\\config\\sidebar-registry.js",
+    "line": 159,
+    "code": 2339,
+    "message": "Property 'AIONE_MANAGE_INVITATIONS' does not exist on type 'Window & typeof globalThis'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\cooperation\\view.js",
+    "line": 47,
+    "code": 2339,
+    "message": "Property 'trim' does not exist on type 'FormDataEntryValue'.   Property 'trim' does not exist on type 'File'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\cooperation\\view.js",
+    "line": 66,
+    "code": 2345,
+    "message": "Argument of type 'FormDataEntryValue' is not assignable to parameter of type 'string'.   Type 'File' is not assignable to type 'string'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 5,
+    "code": 2339,
+    "message": "Property 'AIONE_SELECTION_PREVIEW' does not exist on type 'Window & typeof globalThis'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 133,
+    "code": 2339,
+    "message": "Property 'AIONE_SELECTION_PREVIEW' does not exist on type 'Window & typeof globalThis'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 134,
+    "code": 2339,
+    "message": "Property 'AIONE_PRODUCT_WORKSPACE_PREVIEW' does not exist on type 'Window & typeof globalThis'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 163,
+    "code": 2345,
+    "message": "Argument of type '{ signal: AbortSignal; base: { portal: HTMLElement; }; source: true; on: (el: any, e: any, fn: any) => any; readImage: (p: any, a: any) => Promise<{ url: string; }>; }' is not assignable to parameter of type '{ api: any; signal: any; base: any; on: any; readImage: any; source?: boolean; }'.   Property 'api' is missing in type '{ signal: AbortSignal; base: { portal: HTMLElement; }; source: true; on: (el: any, e: any, fn: any) => any; readImage: (p: any, a: any) => Promise<{ url: string; }>; }' but required in type '{ api: any; signal: any; base: any; on: any; readImage: any; source?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 182,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 287,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 303,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 303,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 570,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 570,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 571,
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'identity' does not exist in type '{ before?: boolean; tab?: number; readOnly?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 590,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 591,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 598,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 599,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 605,
+    "code": 2339,
+    "message": "Property 'oninput' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 607,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 607,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 611,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 612,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 618,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 627,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 633,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 664,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 667,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 687,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 687,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 691,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 693,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 706,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 707,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 715,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 737,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 788,
+    "code": 2345,
+    "message": "Argument of type 'EventTarget' is not assignable to parameter of type 'HTMLFormElement'.   Type 'EventTarget' is missing the following properties from type 'HTMLFormElement': acceptCharset, action, autocomplete, elements, and 330 more."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 844,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 845,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 845,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 853,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 854,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 905,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 916,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 921,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1009,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1010,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1015,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1022,
+    "code": 2339,
+    "message": "Property 'oninput' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1030,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1041,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1045,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1069,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1080,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1086,
+    "code": 2339,
+    "message": "Property 'oninput' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1087,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1087,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1092,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1176,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1177,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1177,
+    "code": 2339,
+    "message": "Property 'checked' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1183,
+    "code": 2339,
+    "message": "Property 'oninput' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1184,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1184,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1190,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1191,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1191,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1197,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1198,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1199,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1200,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1209,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1210,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1211,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\app.js",
+    "line": 1235,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\channels.js",
+    "line": 109,
+    "code": 2538,
+    "message": "Type 'any[]' cannot be used as an index type."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\channels.js",
+    "line": 123,
+    "code": 2339,
+    "message": "Property 'map' does not exist on type 'string | number | any[]'.   Property 'map' does not exist on type 'string'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\channels.js",
+    "line": 124,
+    "code": 2339,
+    "message": "Property 'map' does not exist on type 'string | number | any[]'.   Property 'map' does not exist on type 'string'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\channels.js",
+    "line": 127,
+    "code": 2339,
+    "message": "Property 'some' does not exist on type 'string | number | any[]'.   Property 'some' does not exist on type 'string'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\discovery-channels.js",
+    "line": 6,
+    "code": 2339,
+    "message": "Property 'startsWith' does not exist on type 'string | number | any[]'.   Property 'startsWith' does not exist on type 'number'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\discovery-model.js",
+    "line": 46,
+    "code": 2345,
+    "message": "Argument of type '{ id: string; label: string; }' is not assignable to parameter of type '{ primary: boolean; id: string; label: string; }'.   Property 'primary' is missing in type '{ id: string; label: string; }' but required in type '{ primary: boolean; id: string; label: string; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\discovery-model.js",
+    "line": 49,
+    "code": 2345,
+    "message": "Argument of type '{ id: string; label: string; }' is not assignable to parameter of type '{ primary: boolean; id: string; label: string; }'.   Property 'primary' is missing in type '{ id: string; label: string; }' but required in type '{ primary: boolean; id: string; label: string; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\discovery-model.js",
+    "line": 52,
+    "code": 2345,
+    "message": "Argument of type '{ id: string; label: string; }' is not assignable to parameter of type '{ primary: boolean; id: string; label: string; }'.   Property 'primary' is missing in type '{ id: string; label: string; }' but required in type '{ primary: boolean; id: string; label: string; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\discovery-model.js",
+    "line": 53,
+    "code": 2345,
+    "message": "Argument of type '{ id: string; label: string; }' is not assignable to parameter of type '{ primary: boolean; id: string; label: string; }'.   Property 'primary' is missing in type '{ id: string; label: string; }' but required in type '{ primary: boolean; id: string; label: string; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\intake-client.js",
+    "line": 78,
+    "code": 2339,
+    "message": "Property 'token' does not exist on type 'HTMLFormControlsCollection'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\intake-client.js",
+    "line": 104,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\intake-client.js",
+    "line": 105,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\intake-client.js",
+    "line": 112,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 19,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 21,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 23,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 25,
+    "code": 2339,
+    "message": "Property 'files' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 26,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 29,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 29,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 29,
+    "code": 2339,
+    "message": "Property 'value' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 29,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 31,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 34,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 34,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 36,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 37,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 37,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 38,
+    "code": 2339,
+    "message": "Property 'onchange' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 38,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 39,
+    "code": 2339,
+    "message": "Property 'onclick' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 39,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 40,
+    "code": 2339,
+    "message": "Property 'checked' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 40,
+    "code": 2339,
+    "message": "Property 'dataset' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 44,
+    "code": 2339,
+    "message": "Property 'hidden' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\material-import.js",
+    "line": 46,
+    "code": 2339,
+    "message": "Property 'disabled' does not exist on type 'Element'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-adapter.js",
+    "line": 6,
+    "code": 2339,
+    "message": "Property 'identity' does not exist on type '{ readOnly?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-adapter.js",
+    "line": 6,
+    "code": 2339,
+    "message": "Property 'ownerName' does not exist on type '{ readOnly?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-adapter.js",
+    "line": 6,
+    "code": 2339,
+    "message": "Property 'selectorName' does not exist on type '{ readOnly?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-bridge.js",
+    "line": 7,
+    "code": 2339,
+    "message": "Property 'onReady' does not exist on type '{ before?: boolean; tab?: number; readOnly?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-bridge.js",
+    "line": 7,
+    "code": 2339,
+    "message": "Property 'identity' does not exist on type '{ before?: boolean; tab?: number; readOnly?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-bridge.js",
+    "line": 7,
+    "code": 2339,
+    "message": "Property 'ownerName' does not exist on type '{ before?: boolean; tab?: number; readOnly?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-bridge.js",
+    "line": 7,
+    "code": 2339,
+    "message": "Property 'selectorName' does not exist on type '{ before?: boolean; tab?: number; readOnly?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-bridge.js",
+    "line": 8,
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'identity' does not exist in type '{ readOnly?: boolean; }'."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-bridge.js",
+    "line": 9,
+    "code": 2554,
+    "message": "Expected 0-2 arguments, but got 3."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\mature-bridge.js",
+    "line": 32,
+    "code": 2554,
+    "message": "Expected 0-2 arguments, but got 3."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\persistent-selection.js",
+    "line": 32,
+    "code": 2554,
+    "message": "Expected 0-2 arguments, but got 3."
+  },
+  {
+    "file": "apps\\systems\\aione\\preview\\workspace-v11\\persistent-selection.js",
+    "line": 34,
+    "code": 2554,
+    "message": "Expected 0-1 arguments, but got 2."
+  }
+]

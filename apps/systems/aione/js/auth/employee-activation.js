@@ -23,8 +23,8 @@ form.addEventListener('submit',async event=>{
   try{
     const result=await request('complete',{token,memberId:form.elements.memberId.value,email:form.elements.email.value,newPassword:form.elements.newPassword.value});
     form.reset();form.hidden=true;intro.textContent='密码已设置';
-    if(result.signedIn){status.textContent='正在进入美和AIONE…';location.replace('/#/company');return;}
-    status.textContent='请使用员工编号或已核验邮箱和刚设置的密码登录。业务权限保持不变。';
+    status.textContent=result.signedIn?'账号已激活并登录。使用 iPhone 的员工，请继续安装手机快捷指令。':'账号已激活。请用本页显示的员工编号或邮箱和刚设置的密码登录；使用 iPhone 的员工，请继续安装手机快捷指令。';
+    document.querySelector('[data-install]').hidden=false;
     document.querySelector('[data-login]').hidden=false;
   }catch(error){status.textContent=error.message+'。如果刚才已提交但未收到结果，请先尝试登录；无法登录时联系管理员核查邀请。';document.querySelector('[data-login]').hidden=false;}
   finally{form.elements.newPassword.value='';form.elements.confirmation.value='';button.disabled=false;}

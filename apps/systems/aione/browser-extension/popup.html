@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>发送至AIONE</title><link rel="stylesheet" href="popup.css"><body>
+<h1>发送至AIONE</h1>
+<p id="auth-status" role="status">正在检查授权…</p>
+<button id="authorize">个人账号授权</button>
+<p id="url"></p>
+<button data-action="discovery" disabled>发送至商品发现</button>
+<p id="send-status" role="status" aria-live="polite"></p>
+<button id="view">查看我的商品发现</button>
+<details><summary>设备与其他采购操作</summary>
+<button id="manage">管理设备授权</button>
+<button data-action="pool">确认采购来源后加入选品池</button>
+<button data-action="task">关联找同款任务并提交采购候选</button>
+<p>其他采购操作沿用原环境及确认流程。</p></details>
+<p>首次用本人账号授权；以后在商品页点击“发送至商品发现”即可。</p>
+<script type="module" src="popup.js"></script></body></html>

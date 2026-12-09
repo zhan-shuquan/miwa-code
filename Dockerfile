@@ -25,6 +25,7 @@ COPY apps/systems/aione/js/config/shared-parameter-defaults.js /app/apps/systems
 COPY apps/systems/aione/js/services/market-research.js /app/apps/systems/aione/js/services/market-research.js
 COPY apps/systems/aione/js/services/selection-profit-scenario.js /app/apps/systems/aione/js/services/selection-profit-scenario.js
 COPY apps/systems/aione/assets/brand/miwa-company-mark.svg /app/apps/systems/aione/assets/brand/miwa-company-mark.svg
+COPY apps/systems/aione/preview/workspace-v11/channels.js /app/apps/systems/aione/preview/workspace-v11/channels.js
 COPY data-code/migrations/ /app/data-code/migrations/
 COPY data-code/current/ /app/data-code/current/
 

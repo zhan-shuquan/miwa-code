@@ -39,7 +39,7 @@ export function sourceIdentity(raw) {
         ? "TikTok"
         : xiaohongshu ? "小红书" : douyin ? "抖音" : u.hostname;
   const platformId = instagram
-    ? u.pathname.match(/\/(?:p|reel|tv)\/([^/]+)/)?.[1]
+    ? u.pathname.match(/\/(?:p|reels?|tv)\/([^/]+)/)?.[1]
     : tiktok
       ? u.pathname.match(/\/video\/(\d+)/)?.[1]
       : null;
@@ -113,6 +113,7 @@ const aliases = {
   platformId: ["商品ID", "商品id", "offerId", "宝贝ID"],
   image: ["图片地址", "商品图片", "图片URL", "主图链接"],
   referencePrice: ["加入时价格（人民币）", "商品价格", "加入时价格", "价格", "参考采购价格"],
+  weightG: ["重量(g)", "净重(g)", "单个净重(g)", "重量（克）"],
   monthlySales: ["月销量", "月销售量"],
   platform: ["平台", "来源平台"],
   supplier: ["店铺名称", "供应商"],
@@ -193,10 +194,12 @@ export async function parseIntakeWorkbook(bytes, filename, mapping = {}) {
         source,
         rawShare: text(get("note")),
         referencePrice: validPrice ? Number(rawPrice) : null,
+        referenceWeightG: /^\d+(\.\d+)?$/.test(text(get("weightG")).trim()) ? Number(text(get("weightG")).trim()) : null,
         ...(rawPrice && !validPrice ? { warning: "参考采购价格不是单一有效金额，原值已保留，待补充" } : {}),
         sourceFacts: Object.fromEntries(
           [
             "platformId",
+            "weightG",
             "monthlySales",
             "platform",
             "supplier",

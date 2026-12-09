@@ -1,3 +1,4 @@
+import {renderSemanticIcons} from '../config/semantic-icons.js';
 /* ========================================
    Page Header｜二级页面统一页头组件
 ======================================== */
@@ -23,4 +24,13 @@ export function renderPageHeader(host, options = {}) {
       </div>
     </section>`;
   return host.firstElementChild;
+}
+
+// Enhance an existing page header without replacing primary action handlers.
+export function enhancePageHeader(host,{description='',helpActions=[]}={}){
+ host.classList.add('miwa-page-header');
+ host.querySelector('.miwa-page-header__description')?.remove();
+ for(const {button,icon} of helpActions){button.classList.add('miwa-page-header__help-action');const marker=document.createElement('span');marker.dataset.icon=icon;button.prepend(marker);}
+ if(description){const p=document.createElement('p');p.className='miwa-page-header__description';p.textContent=description;host.append(p);}
+ renderSemanticIcons(host);
 }
