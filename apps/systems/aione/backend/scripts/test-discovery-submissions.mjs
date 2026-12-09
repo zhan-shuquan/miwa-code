@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {createDiscoverySubmissions} from '../src/services/discovery-submissions.js';
 import {activationFixture} from './activation-test-fixture.mjs';
 import {createEmployeeAuthHttp,SESSION_COOKIE} from '../src/http/employee-auth.js';
 import {createEmployeeDeviceGateway} from '../src/http/employee-device-gateway.js';
@@ -7,6 +6,7 @@ import express from 'express';
 import {once} from 'node:events';
 const f=await activationFixture(),pool=f.pool;let server;
 try {
+  await pool.query('CREATE TABLE IF NOT EXISTS discovery_records(id TEXT PRIMARY KEY,body TEXT NOT NULL)');
   await pool.query('CREATE TABLE IF NOT EXISTS discovery_submissions(id TEXT PRIMARY KEY,record_id TEXT NOT NULL,actor TEXT NOT NULL,created_at TEXT NOT NULL,body TEXT NOT NULL)');
   const a=await f.add(),b=await f.add(),auth=createEmployeeAuthHttp(pool,{allowActiveEmployees:true});
   async function login(id){const temporary='Read-temporary-2026!',password='Read-final-password-2026!';await auth.service.resetPassword({personId:id,temporaryPassword:temporary,actor:'isolated-test'});const s=await auth.service.login({account:id,password:temporary,address:id});await auth.service.changePassword(s.token,{currentPassword:temporary,newPassword:password});return auth.service.login({account:id,password,address:id});}
