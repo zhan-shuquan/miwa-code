@@ -217,6 +217,8 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
                   const ws=existing.selection_workspace;
                   const facts=Object.fromEntries(Object.entries(row.sourceFacts||{}).filter(([,v])=>v!==''&&v!=null));
                   const merged={...ws.pool.sourceFacts,...facts};
+                  // The first source timestamp is historical evidence, not a refreshable supplier field.
+                  if(ws.pool.sourceFacts?.sourceAddedAt)merged.sourceAddedAt=ws.pool.sourceFacts.sourceAddedAt;
                   if(JSON.stringify(merged)!==JSON.stringify(ws.pool.sourceFacts)){
                     ws.pool.sourceFacts=merged;
                     const updated=(await c.query('UPDATE product_opportunities SET selection_workspace=$2,record_version=record_version+1,updated_at=now() WHERE id=$1 RETURNING *',[a.id,JSON.stringify(ws)])).rows[0];

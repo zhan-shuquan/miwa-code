@@ -1555,6 +1555,13 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
       const fresh = await api('/records/' + encodeURIComponent(record.id));
       box.replaceChildren();
       for (const asset of fresh.auxiliaryAssets || []) {
+        if (!String(asset.content_type).startsWith('image/')) {
+          const card=document.createElement('div');
+          const button=document.createElement('button');button.type='button';button.textContent='下载 '+asset.filename;
+          button.dataset.download='';card.append(button);box.append(card);
+          on(button,'click',guarded(()=>download('/records/'+encodeURIComponent(record.id)+'/assets/'+encodeURIComponent(asset.id),asset.filename)));
+          continue;
+        }
         const url = await imageUrl(record.id, asset.id);
         if (signal.aborted) return;
         const card = document.createElement('div');

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Readable} from 'node:stream';
 import pg from 'pg';
+import JSZip from 'jszip';
+import sharp from 'sharp';
+import {inspectSelectionZip} from '../src/services/selection-source-zip.js';
 import {createSelectionDriveReceiver} from '../src/services/selection-drive-receiver.js';
 const schema='test_selection_e2e_20261210';
 const pool=new pg.Pool({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/aione_selection',options:'-c search_path='+schema});
@@ -11,7 +14,8 @@ try{
  await pool.query(migration.match(/CREATE TABLE IF NOT EXISTS public\.selection_import_batches \([\s\S]*?\n\);/)[0].replace('public.',''));
  const source=String(Date.now()),file={id:'isolated-file-'+source,name:'1688-fixture.csv',modifiedTime:'2026-12-10T00:00:00Z',mimeType:'text/csv'};
  let bytes=Buffer.from('商品标题,商品ID,商品链接,平台,所属分组,商品价格\n隔离Drive商品,'+source+',https://detail.1688.com/offer/'+source+'.html,1688,86000,12\n未关联人员,123,https://detail.1688.com/offer/123.html,1688,未知人员,9');
- const receive=createSelectionDriveReceiver({pool,listFiles:async()=>[file],fetchFile:async()=>({stream:Readable.from([bytes])})});
+ let extraFiles=[],zipBytes;
+ const receive=createSelectionDriveReceiver({pool,listFiles:async()=>[file,...extraFiles],fetchFile:async({fileId})=>({stream:Readable.from([fileId===file.id?bytes:zipBytes])})});
  const run=()=>receive({folderId:'isolated-folder',allowedMembers:['86000']});
  const first=await run(),items=first.imports[0].items;assert.equal(items[0].state,'created');assert.equal(items[1].state,'unresolved');const id=items[0].id;
  const row=async()=>(await pool.query('SELECT * FROM product_opportunities WHERE id=$1',[id])).rows[0];
@@ -21,10 +25,17 @@ try{
  await pool.query('UPDATE product_opportunities SET owner_person_id=$2,selection_workspace=$3 WHERE id=$1',[id,'86000',ws]);
  bytes=Buffer.from(bytes.toString().replace(',86000,12',',86000,17'));await run();
  const changed=await row();assert.equal(changed.selection_no,original.selection_no);assert.equal(changed.owner_person_id,'86000');assert.equal(changed.selection_workspace.data.custom_单个采购价,99);assert.equal(changed.selection_workspace.data.skus[0].id,'preserved');assert.equal(changed.selection_workspace.assessments.market.keyword,'已填写调研');assert.equal(changed.selection_workspace.pool.sourceFacts.referencePrice,'17');assert.equal(await count(),before);
+ const zip=new JSZip();zip.file('主图/cover.png',await sharp({create:{width:3,height:3,channels:3,background:'#89abcd'}}).png().toBuffer());zip.file('资料/说明.txt','synthetic supplier evidence');
+ zipBytes=await zip.generateAsync({type:'nodebuffer'});extraFiles=[{id:'zip-'+source,name:'1688_'+source+' synthetic.zip',mimeType:'application/zip',size:zipBytes.length}];
+ await run();let material=await row();assert.equal(material.selection_workspace.sourceMaterialVersions.length,1);assert.equal(material.selection_workspace.sourceMaterialVersions[0].files.length,3);
+ const assetCount=async()=>Number((await pool.query('SELECT count(*) n FROM selection_workspace_assets WHERE selection_id=$1',[id])).rows[0].n);const assetsBefore=await assetCount();await run();assert.equal(await assetCount(),assetsBefore);
+ zip.file('资料/补充.txt','synthetic revision');zipBytes=await zip.generateAsync({type:'nodebuffer'});await run();material=await row();assert.equal(material.selection_workspace.sourceMaterialVersions.length,2);assert.equal(material.selection_workspace.data.custom_单个采购价,99);assert.equal(material.selection_workspace.data.skus[0].id,'preserved');assert.equal(material.selection_workspace.assessments.market.keyword,'已填写调研');
+ const hostile=new JSZip();hostile.file('../escape.txt','unsafe');await assert.rejects(inspectSelectionZip(await hostile.generateAsync({type:'nodebuffer'})),/不安全路径/);
+ const symlink=new JSZip();symlink.file('link','target',{unixPermissions:0o120777});await assert.rejects(inspectSelectionZip(await symlink.generateAsync({type:'nodebuffer',platform:'UNIX'})),/符号链接/);
  bytes=Buffer.from('订单编号,配送方式\nsynthetic-order,synthetic-carrier');
  const rejected=await run();assert.equal(rejected.imports[0].status,'needs_review');assert.equal(await count(),before);
  const batch=(await pool.query('SELECT status,result_data FROM selection_import_batches WHERE id=$1',[rejected.imports[0].batchId])).rows[0];assert.equal(batch.status,'failed');assert.equal(batch.result_data.needsReview,true);
  const broken=createSelectionDriveReceiver({pool,listFiles:async()=>[file],fetchFile:async()=>{throw Error('synthetic transport failure');}});
  assert.equal((await broken({folderId:'isolated-folder',allowedMembers:['86000']})).imports[0].status,'failed');
- console.log(JSON.stringify({passed:true,id,checks:['same collector and original object','source group resolves86000; unknown held','repeated delivery creates no duplicate','source refresh preserves number, owner, price, SKU, market research'],transport:'injected fixture; live Google Drive still requires cloud execution'}));
+ console.log(JSON.stringify({passed:true,id,checks:['same collector and original object','source group resolves86000; unknown held','repeated delivery creates no duplicate','source refresh preserves number, owner, price, SKU, market research','ZIP source files and original archive stored; replay deduplicated; versions preserve internal edits','ZIP traversal and symlink rejected; invalid format held; transport error fails'],transport:'injected fixture; live Google Drive still requires cloud execution'}));
 }finally{await pool.end();}
