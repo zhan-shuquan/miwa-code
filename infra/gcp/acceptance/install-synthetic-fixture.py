@@ -34,6 +34,14 @@ settings.update(p['settings']);settings.save(ignore_permissions=True)
 for x in p['exchange']:
     ensure('Currency Exchange',x['name'],dict(date=x['date'],from_currency='CNY',to_currency='JPY',exchange_rate=x['exchange_rate'],for_buying=1,for_selling=1))
 ensure('Server Script','AIONE-统一成本定价-TEST',dict(name='AIONE-统一成本定价-TEST',script_type='DocType Event',reference_doctype='Item',doctype_event='Before Validate',script=p['rules']['source'],disabled=0))
+rules=frappe.get_all('Server Script',filters={'disabled':0},fields=['name','script'])
+assert len(rules)==1 and rules[0].name=='AIONE-统一成本定价-TEST'
+assert hashlib.sha256(rules[0].script.encode()).hexdigest()==p['rules']['sha256']
+config_path=pathlib.Path('/home/frappe/frappe-bench/sites/common_site_config.json')
+config=json.loads(config_path.read_text())
+assert config.get('db_host')=='127.0.0.1' and config.get('pause_scheduler')==1
+config['server_script_enabled']=True
+config_path.write_text(json.dumps(config))
 company='AIONE Acceptance'
 ensure('Warehouse Type','Transit',dict(name='Transit'))
 ensure('Gender','Male',dict(gender='Male'))

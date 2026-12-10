@@ -8,6 +8,15 @@ assert frappe.db.sql('SELECT DATABASE()')[0][0] == 'restore_verify'
 assert frappe.conf.db_host == '127.0.0.1'
 frappe.set_user('Administrator')
 try:
+    # Only enable the reviewed cost rule on this network-isolated test site.
+    rules = frappe.get_all('Server Script', filters={'disabled': 0}, fields=['name', 'script'])
+    assert len(rules) == 1 and rules[0].name == 'AIONE-统一成本定价-TEST', 'Unexpected enabled server script'
+    assert hashlib.sha256(rules[0].script.encode()).hexdigest() == 'de9b3f839877bf0528f99fbbc44236400d2de32e47b91a8351446c521239ccf1'
+    config_path = pathlib.Path('/home/frappe/frappe-bench/sites/common_site_config.json')
+    config = json.loads(config_path.read_text())
+    assert config.get('db_host') == '127.0.0.1' and config.get('pause_scheduler') == 1
+    config['server_script_enabled'] = True
+    config_path.write_text(json.dumps(config))
     from miwa_ai import product_paths
     from miwa_ai.product_path_setup import install
     from miwa_ai.marker_intake import install as marker_install
