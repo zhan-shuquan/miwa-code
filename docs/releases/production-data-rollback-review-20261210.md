@@ -10,6 +10,7 @@
 - Vercel 正式域名别名核对归属 `dpl_HDFT1DJJnXxd6hUwpVb9voLzJvG7`，提交 `afad2836520bd3bbdeccfd524dd2aeea1d6a2a4b`；不是最新候选提交。
 - 2026-12-10 认证补丁发布前实际 100% 流量为 `aione-backend-current-canonical-e5593c`。`aione-backend-current-00379-jab` 只是 latestReadyRevision，不能当作正式流量基线。
 - 经经营者单独批准，本次仅认证来源补丁已切换到 `aione-backend-current-auth-origin-188c3c`；镜像 `sha256:8157cc4f501995ff179993fecd338586b0ec47a456914ed1cbe917160369d2bc`。以实际在线镜像为基底，配置断言确认除镜像及精确 AIONE_AUTH_ORIGINS 外，实际运行参数、密钥引用和服务账号一致。未执行业务发布、迁移或 ERP 修改。
+- 后续经营者另行批准固定候选来源后，当前正式流量为 `aione-backend-current-auth-stable-candidate` 100%。本次只追加该精确来源，镜像及其他运行参数不变，21 项来源/CSRF 在线检查通过。最终业务发布前仍须重新快照实际流量。
 
 ## 数据保护与迁移判断
 
@@ -34,18 +35,20 @@
 ```sh
 gcloud run services update-traffic aione-backend-current \
   --project=miwa-aione --region=asia-northeast1 \
-  --to-revisions=aione-backend-current-auth-origin-188c3c=100
+  --to-revisions=aione-backend-current-auth-stable-candidate=100
 ```
 
 4. 用正式账号只读确认原页面、对象归属、编号、SKU、附件和既有业务记录仍可访问，核对新提交是否保留。待经营者批准恢复写入后再做正式保存检查。
 5. 数据库不执行破坏性 down migration，不删除新增表，不恢复旧快照覆盖线上。发现数据问题先限制相关写入，在新隔离目标恢复备份，形成差异清单后申请修复。
 
-若回滚的对象是本次认证补丁自身，则恢复 `aione-backend-current-canonical-e5593c=100`，同时候选登录将再次被旧来源策略拒绝。不得恢复 00379 或使用 latest 指代稳定基线。
+若仅回滚最新固定候选来源配置，则恢复 `aione-backend-current-auth-origin-188c3c=100`，固定候选来源将失效、旧候选来源保留。只有另行批准撤销更早的认证代码补丁时才考虑 canonical-e5593c；不得将它作为当前业务发布的默认回滚点，不得恢复 00379 或使用 latest 指代稳定基线。
 
-## 尚未满足的证据
+## 最终证据与上线边界
 
-- 最新候选前端的 86000 云端完整业务复验。
-- Drive 出站真实复制与远端内容核对已经通过，见 [出站证据](drive-outbound-cloud-evidence-20261210.md)；最新页面状态仍需纳入最终复验。
+- 最新固定候选前端的 86000 登录、原页面保存刷新、数据库版本/人员/SKU 及报告已复验，见 [实际结果](fixed-origin-cloud-acceptance-20261210.md)。
+- Drive 出站真实复制与远端内容核对已经通过，见 [出站证据](drive-outbound-cloud-evidence-20261210.md)；最新原页面和数据库回执也已复验一致。
 - 正式连接器仍依赖既有 Windows 任务；候选云端常驻不代表生产已经迁云。正式 ERP 目标及运行安排须单列审批。
 
-只有这些证据明确后，才能提出完整上线申请；未合并 main、未修改生产 ERP、未群发邮件。
+候选服务已实际从 stable-origin-70b455 切换至 00007-8mh，再恢复 stable-origin-70b455，两个阶段均为 100% 且使用候选虚拟机既有工作负载身份验证 health=acceptance。没有恢复或覆盖数据库。Cloud Shell 初次探针因过期 ID token 返回 401，未算通过；使用工作负载短期票据重跑后才确认通过。没有为探针新增权限或关闭认证。
+
+未合并 main、未修改生产 ERP、未群发邮件。正式业务发布与生产 ERP 开启须按各自具体清单批准。

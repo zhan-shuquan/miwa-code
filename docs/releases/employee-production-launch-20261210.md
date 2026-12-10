@@ -7,7 +7,7 @@
 
 ## 当前收口进度
 
-候选代码已提交并推送 70b455a6d560ebb2060cd80e78145ec41e64b737。117 个发布文件语法/Lint、现有两个运行边界模块 Type Check 及样品 SKU 标签回归通过。前端 dpl_GUYvWBjAMdBHefDfeEtU87YawBV5 READY；后端 Cloud Build 460484f9-b593-4dcf-8da2-971dc10049a3 仍待完成核验。固定候选分支来源配置已准备，涉及正式认证配置，等待经营者批准。尚不宣称最终云端业务复验通过。
+候选代码已提交并推送 70b455a6d560ebb2060cd80e78145ec41e64b737。117 个发布文件语法/Lint、现有两个运行边界模块 Type Check 及样品 SKU 标签回归通过。前端 dpl_GUYvWBjAMdBHefDfeEtU87YawBV5 READY；后端 Cloud Build 460484f9-b593-4dcf-8da2-971dc10049a3 成功。固定候选分支来源经经营者批准后已追加到正式认证及候选服务，21 项在线来源/CSRF 回归通过。86000 本人登录固定入口后，原页面保存、刷新、数据库及报告/同步状态已复验。详见[固定入口实际结果](fixed-origin-cloud-acceptance-20261210.md)；不能据此声称剩余上线条件全部通过。
 
 已完成的新增证据：[Drive 出站](drive-outbound-cloud-evidence-20261210.md)、[正式数据隔离恢复](formal-isolated-restore-20261210.md)、[迁移及回滚审查](production-data-rollback-review-20261210.md)。下列较早版本检查保留为历史证据，不代表当前部署版本。
 
@@ -109,7 +109,7 @@
 
 ## 待提交的生产变更申请
 
-正式实际流量基线为 `aione-backend-current-auth-origin-188c3c`，镜像摘要 `8157cc4f501995ff179993fecd338586b0ec47a456914ed1cbe917160369d2bc`。00379 只是曾观察到的 latestReady，不能据此推断线上参数。正式上线须从实际承接流量的 revision 再核对运行模式、ERP 目标、连接器及权限，不能直接套用候选配置。认证补丁以外的生产配置本轮未修改。
+正式实际流量为获准追加精确候选来源后的 `aione-backend-current-auth-stable-candidate`，来源更新回滚节点为 `aione-backend-current-auth-origin-188c3c`，镜像摘要保持 `8157cc4f501995ff179993fecd338586b0ec47a456914ed1cbe917160369d2bc`。00379 只是曾观察到的 latestReady，不能据此推断线上参数。正式上线须从实际承接流量的 revision 再核对运行模式、ERP 目标、连接器及权限，不能直接套用候选配置。认证来源以外的生产配置本轮未修改。
 
 正式运行依赖：本机任务 `MIWA-AIONE-ERP8081-ProductionConnector` 只读检查为 Running，使用 PowerShell 进程。独立候选连接器已常驻云端，不代表正式 ERP 同步也已迁云。正式同步仍有本机运行依赖；本轮没有停止、迁移或修改该生产任务，也没有迁移生产 ERP。此运行依赖须列入生产维护与故障恢复安排，不能宣称正式系统已完全摆脱本机。
 

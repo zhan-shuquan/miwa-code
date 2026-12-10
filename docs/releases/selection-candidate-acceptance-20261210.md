@@ -24,7 +24,7 @@ Detailed record identifiers, source URLs, employee identities and evidence are r
 - `test-launch-final.mjs`: supplier and manual SKU matching, reordered rows, idempotency, ambiguity rejection and workbook preservation passed.
 - Isolated native ERP attachment filename/path regression passed.
 - Sample lifecycle date corrections and duplicate-event regression passed.
-- Container build and frontend deployment succeeded. Final cloud database read-only assertions passed; production traffic remains on the separately approved auth-origin-188c3c authentication patch, with no selection business release.
+- Container build and frontend deployment succeeded. Cloud database read-only assertions passed; production traffic now uses the separately approved auth-stable-candidate exact-origin configuration, with the previous authentication image unchanged and no selection business release. The 21 online origin/CSRF checks passed. After the owner logged in as 86000, latest fixed-origin page save/refresh, database version 19, market save, sample report and Drive receipt were verified; see [actual fixed-origin evidence](fixed-origin-cloud-acceptance-20261210.md).
 
 ## Version and operating boundary
 
