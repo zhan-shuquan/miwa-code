@@ -1,7 +1,7 @@
 import {FIXED_SAMPLE_GOAL} from '../../../js/services/sample-test-links.js';
 import {escapeHtml as esc} from '../../../js/services/market-research.js';
 import {assessmentValue,ASSESSMENT_RULES,sampleSummary} from '../../../js/services/selection-assessment.js';
-import {sampleChecks,samplePainRows,sampleReference} from '../../../js/services/sample-testing.js';
+import {sampleChecks,samplePainRows,sampleReference,sampleSkuLabel} from '../../../js/services/sample-testing.js';
 import {sampleLifecycle} from '../../../js/services/sample-lifecycle.js';
 import {costValue} from '../../../js/services/selection-profit-scenario.js';
 import {reportDocument,reportSection as section,reportText as text} from './business-report-template.js';
@@ -13,7 +13,7 @@ export function sampleReportHtml({record,pricing,assets,brand,generatedAt,actorN
  let body=(record.demo||String(d.custom_商品长标题中文||'').includes('演示')?'<p class="badge">演示数据 · 非真实样品测试结果</p>':'')+(!s.required?'<p class="hint">无需测样；以下已保存资料为历史记录，不代表本次完成测试。</p>':'');
  body+=section('01 商品概况与测样目标',table(['商品','选品编号','正式货号','目标'],[[d.item_name||d.custom_商品长标题中文,record.selectionNo,d.item_code,FIXED_SAMPLE_GOAL]])+text('历史测样重点',[...s.goals,s.goalNotes].filter(Boolean).join('；')));
  body+=section('02 样品采购',table(['采购日期','到样日期','数量','单价 CNY','运费 CNY','合计 CNY'],[[s.purchaseDate,s.arrivalDate,s.quantity,s.unitPrice,s.shipping,state.purchaseCost]]));
- body+=section('03 实物验收',table(['实测规格','原始净重 g','实测净重 g','差异 g','包装毛重 g','外包装 cm'],[[s.dimensions,ref.originalWeight,s.weight,ref.weightDifference,s.package.weight,['length','width','height'].map(k=>value(s.package[k])).join(' × ')]])+text('材质 / 颜色 / 款式',[s.material,s.color,s.style].filter(Boolean).join(' / '))+text('资料核对',s.verification)+text('差异说明',s.differences)+text('其他实测参数',s.otherParameters)+text('包装说明',s.package.notes)+text('对应SKU',s.skuId));
+ body+=section('03 实物验收',table(['实测规格','原始净重 g','实测净重 g','差异 g','包装毛重 g','外包装 cm'],[[s.dimensions,ref.originalWeight,s.weight,ref.weightDifference,s.package.weight,['length','width','height'].map(k=>value(s.package[k])).join(' × ')]])+text('材质 / 颜色 / 款式',[s.material,s.color,s.style].filter(Boolean).join(' / '))+text('资料核对',s.verification)+text('差异说明',s.differences)+text('其他实测参数',s.otherParameters)+text('包装说明',s.package.notes)+text('对应SKU',sampleSkuLabel(d,s.skuId)));
  const groups=Map.groupBy(sampleAssets,a=>s.assetNotes[a.id]?.type||'待分类');
  body+=section('04 样品实拍','<div class="sample-report-photos">'+[...groups].map(([category,list])=>`${list.map(a=>{const n=s.assetNotes[a.id]||{},automatic=/重量/.test(category)&&s.weight!=null?`实测净重 ${s.weight} g`:/尺寸/.test(category)?s.dimensions:'';return `<figure><h3>${esc(category)}</h3>${a.uri?`<img src="${a.uri}" alt="${esc(a.filename)}">`:''}<figcaption>${esc(n.title||a.filename)}${text('说明',n.description||automatic)}</figcaption></figure>`;}).join('')}`).join('')+'</div>');
  body+=section('05 商品测试与市场痛点验证',`<p>适用 ${stats.total}项 · 完成 ${stats.done}项 · 通过 ${stats.passed}项 · 异常 ${stats.abnormal}项 · 不适用 ${stats.na}项</p>`+table(['测试项目','结果','实测说明'],checks.map(c=>[c.name,c.status,c.notes]))+table(['市场问题','改进方向','对应测试','历史验证记录'],pains.map(p=>{const check=checks.find(c=>c.id===p.testId);return [p.problem,p.improvement,(check?check.name+' · '+check.status:'待关联')+(p.sourceChanged?'（来源变化，待复核）':''),(p.status||'待验证')+' · '+(p.notes||'')];})));

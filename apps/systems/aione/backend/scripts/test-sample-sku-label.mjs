@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {sampleSkuOptions,sampleSkuLabel} from '../../js/services/sample-testing.js';
+import {sampleReportHtml} from '../src/services/sample-report-template.js';
+const data={item_name:'隔离验收商品',skus:[{id:'draft_internal',spec:'白色 / M'},{id:'local',supplierSkuId:'supplier-1',supplierSkuName:'黑色 / L'}]};
+const before=JSON.stringify(data);
+assert.deepEqual(sampleSkuOptions(data),[{id:'draft_internal',label:'白色 / M'},{id:'supplier-1',label:'黑色 / L'}]);
+assert.equal(sampleSkuLabel(data,'draft_internal'),'白色 / M');
+assert.equal(sampleSkuLabel(data,'supplier-1'),'黑色 / L');
+assert.equal(sampleSkuLabel(data,'historical-key'),'historical-key');
+assert.equal(sampleSkuLabel(data,''),'');
+assert.equal(sampleSkuLabel({skus:[{id:'duplicate',spec:'A'},{id:'duplicate',spec:'B'}]},'duplicate'),'duplicate');
+const html=sampleReportHtml({record:{data,selectionNo:'isolated',version:1,assessments:{sample:{skuId:'draft_internal'}}},pricing:{},assets:[],brand:{},generatedAt:'2026-12-10T00:00:00Z',actorName:'隔离测试'});
+assert(html.includes('白色 / M'));
+assert(!html.includes('draft_internal'));
+assert.equal(JSON.stringify(data),before);
+console.log('PASS sample SKU form/report labels, unchanged keys, historical and ambiguous associations');
