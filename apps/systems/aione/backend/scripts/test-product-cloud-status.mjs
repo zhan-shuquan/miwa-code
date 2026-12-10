@@ -40,4 +40,30 @@ assert.equal(requests,2);
 assert.equal((await verifyCloudFiles(job,{...candidate,remote:'miwa-products:'},()=>{throw Error('must not call production remote')})).googleDrive.state,'unavailable');
 assert.equal((await verifyCloudFiles(job,{...cfg,remote:candidate.remote},run)).googleDrive.state,'unavailable');
 assert.equal((await verifyCloudFiles(job,{...candidate,rootFolderId:undefined},run)).googleDrive.state,'unavailable');
+const copied=new Map();let copyCount=0;let stagingPath;
+const copyConfig={...candidate,copyBeforeVerify:true};
+const copyRun=async(_exe,args)=>{
+ const remote='aione-selection-candidate:employee/qat999/_generations/'+job.generation;
+ if(args[0]==='copy'){
+  copyCount++;stagingPath=args[1];assert.equal(args[2],remote);
+  assert.ok(args.includes('--immutable'));assert.ok(args.includes('--checksum'));
+  assert.equal(args[args.indexOf('--drive-root-folder-id')+1],candidate.rootFolderId);
+  for(const name of await readdir(stagingPath))copied.set(name,await readFile(join(stagingPath,name)));
+  assert.deepEqual([...copied.keys()].sort(),['SKU.xlsx','aione-manifest.json']);
+  return {stdout:''};
+ }
+ assert.equal(args[0],'lsjson');assert.equal(args[1],remote);
+ return {stdout:JSON.stringify([...copied].map(([Path,b])=>({Path,Size:b.length,Hashes:{md5:hash(b,'md5')}})))};
+};
+await writeFile(join(folder,'unrelated-private-file.txt'),'must never leave local storage');
+assert.equal((await verifyCloudFiles(job,copyConfig,copyRun)).googleDrive.state,'verified');
+await assert.rejects(readdir(stagingPath),{code:'ENOENT'});
+assert.equal((await verifyCloudFiles(job,copyConfig,copyRun)).googleDrive.state,'verified');assert.equal(copyCount,2);
+assert.equal((await verifyCloudFiles(job,{...cfg,copyBeforeVerify:true},()=>{throw Error('production copy must not run')})).googleDrive.state,'unavailable');
+assert.equal((await verifyCloudFiles({...job,generation:'../unsafe'},copyConfig,()=>{throw Error('unsafe generation must not run')})).googleDrive.state,'unavailable');
+assert.equal((await verifyCloudFiles(job,copyConfig,async()=>{throw Error('immutable destination conflict')})).googleDrive.state,'unavailable');
+await writeFile(join(folder,'SKU.xlsx'),'changed since manifest');
+assert.equal((await verifyCloudFiles(job,copyConfig,()=>{throw Error('changed file must not upload')})).googleDrive.state,'local_changed');
+await writeFile(join(folder,'SKU.xlsx'),content);
 console.log('PASS cloud verification: full hashes, missing/duplicate/unknown hashes, network, local/concurrent edits, traversal, WPS honesty, stale receipts and durable retry');
+console.log('PASS candidate outbound: manifest-only staged copy, immutable generations, retry, readback hashes, no production copy, no unrelated file upload');

@@ -60,7 +60,7 @@ ERP 数据库 network=none，应用及 Redis 共享其网络命名空间；不�
 
 本轮不开展 WPS / 金山文档 API 接入或开放平台申请。当前选品流程没有调用该 API；`product-cloud-status.mjs` 与 `selection-cloud-status.js` 仅保留 `manual_required` 状态，不作为业务提交、计算或隔离 ERP 建档的前置条件。Excel/ZIP 读写复用现有文件服务，不需要 WPS 在线接口。自动同步到 WPS 云端及其可靠回执属于后续待明确业务需求，不阻塞本轮验收，也不得报告为已经实现。
 
-2026-12-10 部署进度：专用 `aione-acceptance-api` 修订 `00004-22d` 已部署。86000 已通过原页面保存、刷新、确认及提交，隔离 ERP 返回一个母商品、两个 SKU；资料清单与三个文件散列核对通过，API 回读 `erpStatus=succeeded`、`fileSync.status=succeeded`、`erpVerified=true`。测试资料不代表正式选品决策或生产 ERP 建档。
+2026-12-10 部署进度：专用 `aione-acceptance-api` 当前修订为 `00006-qnf`，对应后端提交 `c47e41c3af942fdb09be4e04d8b8f5f2402355a8`。86000 已通过原页面保存、刷新、确认及提交，隔离 ERP 返回一个母商品、两个 SKU；资料清单与三个文件散列核对通过，API 回读 `erpStatus=succeeded`、`fileSync.status=succeeded`、`erpVerified=true`。最新后端上线后的原页面保存与刷新版本为 22。最新前端候选的完整云端会话复验仍单列待验，不以该结果替代。测试资料不代表正式选品决策或生产 ERP 建档。
 
 主机于 06:23 UTC 实际重启，连接器自动恢复，在 06:25:36 UTC 完成资料任务重试并回传成功。该结果证明此次链路不依赖经营者电脑上的连接器进程；不代表所有外部资料同步均已完成。
 
@@ -72,16 +72,16 @@ ERPNext、HRMS 与既有 MIWA 应用已在隔离空站点安装。空库没有�
 
 保留既有 ERP 的 Windows 路径 Contract，隔离站点配置专用虚拟根 `C:\AIONE-Candidate`。云端连接器只在该根与固定 Linux 验收资料根同时匹配时进行路径转换；不修改正式 ERP 模块，不允许任意宿主机路径。
 
-候选 API 的工作负载身份调用 `/health` 已返回 200 / acceptance，未认证请求返回 403。候选连接器 systemd 已启用，每轮检查目标隔离条件。兼容性依赖修复后剩余 8 项公告（6 moderate、2 high），涉及 ExcelJS 传递依赖；尚需完成可达性核对与修复验证，不得标记安全检查通过。
+候选 API 的工作负载身份调用 `/health` 已返回 200 / acceptance，未认证请求返回 403。候选连接器 systemd 已启用，每轮检查目标隔离条件。限定覆盖 ExcelJS 的 uuid 并通过兼容回归后剩余 7 项公告（5 moderate、2 high）；unzipper 升级导致流式读取回归，已撤销该试验。残余可达性及处置见发布审查，不得标记依赖告警已清零。
 
 ### 备份与业务规则执行
 
-每日 17:30 UTC 运行逻辑备份，包含隔离 ERP SQL、站点持久资料、连接器状态及恢复必需的本地配置；凭证只进入受限候选备份，不进入 Repo。首次恢复在另一无网络容器内完成，恢复 936 张表、0 个商品（建档前基线）；第二次在独立无网络容器恢复 936 张表、3 条商品记录（母商品及两个 SKU），校验备份散列通过，恢复容器已停止且未覆盖运行中的 ERP。候选 PostgreSQL 的备份恢复、告警、版本回滚及 Drive 出站同步仍待完成。
+每日 17:30 UTC 运行逻辑备份，包含隔离 ERP SQL、站点持久资料、连接器状态及恢复必需的本地配置；凭证只进入受限候选备份，不进入 Repo。首次恢复在另一无网络容器内完成，恢复 936 张表、0 个商品（建档前基线）；第二次在独立无网络容器恢复 936 张表、3 条商品记录（母商品及两个 SKU），校验备份散列通过，恢复容器已停止且未覆盖运行中的 ERP。候选 PostgreSQL 备份恢复已另行通过，见下文；告警、版本回滚及 Drive 出站真实验收仍需完成。
 
 隔离 ERP 原有成本计算依赖唯一已审核 Server Script。初始化及迁移先校验脚本名称与 SHA-256，再在回环连接、暂停调度的隔离站点启用；不启用未知脚本，不改变正式 ERP 配置。资料根位于持久 sites 卷，不能继续使用容器 /tmp 作为长期资料目录。
 
-### 独立 PostgreSQL 备份准备（尚未完成实际恢复验收）
+### 独立 PostgreSQL 备份恢复（已完成手动及定时触发验收）
 
 当前实例版本为 PostgreSQL 18。专用备份镜像使用同主版本客户端，连接固定验收库及受限角色，导出只读一致性快照。目标为私有 `miwa-aione-acceptance-backups` 桶；使用唯一名称及 `ifGenerationMatch=0`，不覆盖既有备份。上传后按对象 generation 回读并核对 SHA-256，再恢复到任务内新建、不开 TCP 监听的临时数据库，对比快照内各表记录数。只有全部通过才写 COMPLETE 清单。
 
-任务使用现有候选 API 运行身份和候选数据库密钥，不新增生产连接方式。新桶的 Object Creator / Object Viewer 授权待经营者确认；部署脚本不自行授予权限。尚未执行实际备份恢复，也尚未启用该任务的定时调度。Google Storage 写入条件依据：[Objects insert](https://docs.cloud.google.com/storage/docs/json_api/v1/objects/insert)。
+任务使用现有候选 API 运行身份和候选数据库密钥，不新增生产连接方式。经营者已批准并落实该私有桶 Object Creator / Object Viewer 及指定作业 Cloud Run Invoker 最小权限，部署脚本不自行扩大权限。手动作业 `aione-acceptance-postgres-backup-n5frb` 和定时器实际触发作业 `aione-acceptance-postgres-backup-6zv2r` 均成功；47,250,727 字节备份回读散列和临时恢复的 16 张表计数通过。每天日本时间 03:00 调度已启用，恢复不覆盖在线库。该结果仅属于独立验收库。详见 [实际证据](../releases/evidence/acceptance-backup-authorization-20261210.json)。Google Storage 写入条件依据：[Objects insert](https://docs.cloud.google.com/storage/docs/json_api/v1/objects/insert)。
