@@ -33,6 +33,8 @@ state.get('erp-employees').receivedAt=new Date(Date.now()+1).toISOString();
 assert.equal((await svc.status(admin,result.requestIds)).requests[0].status,'synced');
 await svc.receipt({id:result.requestIds[0],status:'rejected'});
 assert.equal((await svc.status(admin,result.requestIds)).requests[0].status,'synced','Repeated receipt cannot overwrite completed result');
+const followup=await svc.submit(admin,{changes:[{memberId:'86009',version:'v1',business:{...desired,assign:false}}]});
+assert.equal(followup.requestIds.length,1,'Confirmed readback permits a subsequent adjustment without waiting for command expiry');
 state.get('erp-employees').employees[0].businessPermissions.manageGrants=false;
 await assert.rejects(svc.submit(admin,body('86009')),e=>e.statusCode===403);
 assert.equal((await svc.commands()).commands.length,0);

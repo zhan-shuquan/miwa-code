@@ -38,7 +38,7 @@ export function createEmployeePermissionWriteback({pool,enabled=()=>process.env.
     if(!employee||employee.status!=='Active'||!employee.loginEnabled||!active.has(change.memberId))fail('未激活或离职账号不能在此启用',403);
     if(employee.version!==change.version)fail('人员资料已变化，请刷新后重试',409);
     if(same(employee.businessPermissions,change.business))continue;
-    if(pending.some(p=>p.memberId===change.memberId&&Date.parse(p.expiresAt)>Date.now()))fail('该员工已有待同步权限变更',409);
+    if(pending.some(p=>p.memberId===change.memberId&&Date.parse(p.expiresAt)>Date.now()&&!(p.status==='applied'&&Date.parse(snapshot.receivedAt)>=Date.parse(p.appliedAt)&&same(employee.businessPermissions,p.business)&&employee.businessPermissions?.manageGrants===p.before?.manageGrants)))fail('该员工已有待同步权限变更',409);
     const command={id:randomUUID(),memberId:employee.memberId,employeeId:employee.employeeId,actor:actor.memberId,actorEmployeeId:actor.employeeId,
      expectedVersion:employee.version,before:employee.businessPermissions,business:change.business,status:'queued',createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+900000).toISOString()};
     await save(c,command);commands.push(command.id);
