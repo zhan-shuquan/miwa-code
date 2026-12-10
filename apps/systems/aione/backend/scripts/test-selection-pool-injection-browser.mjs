@@ -1,3 +1,4 @@
+/* global mount, opts, exportPath -- Browser fixture assigns these on window before page.evaluate. */
 // Synthetic HTTP contract test only: no production or ERP connections.
 import express from 'express';import puppeteer from 'puppeteer-core';import assert from 'node:assert/strict';import {once} from 'node:events';import {fileURLToPath} from 'node:url';
 const app=express(),calls=[];app.use(express.json());

@@ -63,4 +63,3 @@ try {
   assert.equal((await request('/api/v1/other',undefined,{token})).status,401);checks.push('device bearer does not open unrelated routes');
   console.log(JSON.stringify({passed:checks.length,checks,scope:'isolated synthetic HTTP + PostgreSQL; not production or iPhone acceptance'}));
 } finally {if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}await p.end();}
-

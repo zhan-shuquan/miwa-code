@@ -1,10 +1,6 @@
 import {mountDiscoveryChannels} from './discovery-channels.js';
 import { mountDiscoveryWorkspace } from "./discovery-workspace.js";
-import { createObjectWorkspace } from "../../js/components/universal-workspace.js";
-import {applyProcurementObservation} from "./procurement-observation.js";
 import { receiveBrowserHandoff } from "./browser-handoff.js";
-import { bindFileIntake, fileBase64 } from "../../js/components/file-intake.js";
-import { channels } from "./channels.js";
 import {resolveEmployeeLogin} from '../../js/auth/employee-login.js';
 const formal = location.hostname !== 'miwa-office.taild44d46.ts.net';
 const esc = (v) =>
@@ -20,14 +16,6 @@ const date = (v) =>
     timeZone: "Asia/Tokyo",
     hour12: false,
   });
-const names = {
-  pending: "待入池",
-  searching: "查找中",
-  candidate: "待确认采购来源",
-  confirmed: "已确认采购来源",
-  pooled: "已入测试选品池",
-  "not-found": "未找到",
-};
 const api = async (path, options = {}) => {
   let r;
   try {
@@ -128,7 +116,10 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
   function draw() {
     if(!me){host.replaceChildren();collection=null;channelModule?.remove();channelModule=null;return;}
     if(!channelModule){channelModule=document.createElement("div");channelModule.dataset.discoveryChannels="";host.before(channelModule);mountDiscoveryChannels(channelModule,{modal,onAdd:()=>add()});}
-    if(!collection) collection=mountDiscoveryWorkspace({root,host,me,modal,command,reload:load});
+    if(!collection) collection=mountDiscoveryWorkspace({root,host,me,modal,command,reload:load,
+      submit:(text,key)=>api('sources',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({text})}),
+      fetchRecords:async()=>(await api('sources')).records,
+    });
     collection.setItems(rows);
   }
 

@@ -1,3 +1,4 @@
+/* global mount, options, controller -- Browser fixture assigns these on window before page.evaluate. */
 // Contract-only synthetic HTTP adapter; no ERP or production database.
 import express from 'express';
 import puppeteer from 'puppeteer-core';

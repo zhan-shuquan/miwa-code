@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import sharp from 'sharp';
 import puppeteer from 'puppeteer-core';
-import {writeFile,mkdir} from 'node:fs/promises';
+import {writeFile} from 'node:fs/promises';
 const origin='http://127.0.0.1:18766',schema='test_selection_e2e_20261210';
 const db=new pg.Pool({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/aione_selection',options:'-c search_path='+schema});
 const browser=await puppeteer.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox']});

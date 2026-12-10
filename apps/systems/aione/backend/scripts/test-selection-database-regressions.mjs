@@ -13,4 +13,3 @@ for(const name of suites){
  try{await writeFile(temporary,source);const run=spawnSync(process.execPath,[fileURLToPath(temporary)],{encoding:'utf8',env:{...process.env,AIONE_TEST_DB_PORT:'15432'}});results.push({suite:name,status:run.status,output:run.stdout,stderr:run.stderr});if(run.status!==0)throw Error(name+' failed: '+run.stderr);console.log('PASS '+name);}finally{await unlink(temporary).catch(()=>{});}
 }
 await writeFile('preview-evidence/selection-e2e-regressions.json',JSON.stringify(results,null,2));
-

@@ -15,7 +15,7 @@ function readPreference(pageId) {
   try { return JSON.parse(window.localStorage.getItem(`${PREF_PREFIX}${pageId}`) || "{}"); } catch (_) { return {}; }
 }
 function writePreference(pageId, state) {
-  try { window.localStorage.setItem(`${PREF_PREFIX}${pageId}`, JSON.stringify({ view: state.view, cardColumns: state.cardColumns, sort: state.sort, group: state.group })); } catch (_) {}
+  try { window.localStorage.setItem(`${PREF_PREFIX}${pageId}`, JSON.stringify({ view: state.view, cardColumns: state.cardColumns, sort: state.sort, group: state.group })); } catch (_) { /* Storage may be disabled; keep the current in-memory view. */ }
 }
 function normalizeOptions(items = []) {
   return (Array.isArray(items) ? items : []).map((item) => typeof item === "string" ? { value: item, label: item } : item).filter(Boolean);
@@ -174,6 +174,8 @@ export function createUniversalWorkspace(parent, options = {}) {
     section.querySelector(".miwa-level2-block__head").hidden=true;
     for(const selector of ["[data-workspace-filter-group]","[data-workspace-sort]","[data-workspace-import]","[data-workspace-export]"]) section.querySelector(selector).hidden=true;
     if(options.filters?.length) section.querySelector('[data-workspace-filter-group]').hidden=false;
+    if(options.allowImport===true&&options.onImportRequest)section.querySelector('[data-workspace-import]').hidden=false;
+    if(options.allowExport===true&&options.onExportRequest)section.querySelector('[data-workspace-export]').hidden=false;
   }
   const filterNodes = new Map([...section.querySelectorAll("[data-workspace-filter-key]")].map((node) => [node.dataset.workspaceFilterKey, node]));
   const nodes = {
@@ -197,7 +199,7 @@ export function createUniversalWorkspace(parent, options = {}) {
   };
   const viewHosts = new Map([...section.querySelectorAll("[data-workspace-view-host]")].map((node) => [node.dataset.workspaceViewHost, node]));
 
-  function persist() { writePreference(pageId, state); }
+  function persist() { writePreference(preferenceId(), state); }
   function emit(reason) { options.onStateChange?.({ ...state, filters: { ...state.filters } }, reason); }
   function hasQueryState() { return Boolean(state.query || filterDefs.some(filter=>state.filters[filter.key]!==filter.value) || state.group !== configuredDefaultGroup || state.sort !== configuredDefaultSort); }
   function sync() {
@@ -208,7 +210,6 @@ export function createUniversalWorkspace(parent, options = {}) {
     if (state.status === "ready") {
       viewHosts.forEach((node, id) => { node.hidden = id !== state.view; node.setAttribute("aria-hidden", id === state.view ? "false" : "true"); });
     }
-    const currentView = views.find((item) => item.id === state.view);
     if(nodes.columnSwitch){nodes.columnSwitch.hidden=false;nodes.columnSwitch.classList.toggle("is-active",state.view==="card");}
     if(nodes.columnSwitch)nodes.columnSwitch.value=String(state.cardColumns);
     const cardHost=viewHosts.get("card");if(cardHost){cardHost.dataset.columns=String(state.cardColumns);cardHost.style.setProperty("--workspace-columns",state.cardColumns);}
@@ -324,7 +325,7 @@ export function createUniversalWorkspace(parent, options = {}) {
     const node = filterNodes.get(key) || nodes.filter; if (node) node.value = value;
     state.page = 1; sync(); emit(`filter:${key}`);
   }
-  function getTableNodes(viewId = "list") { return { head: section.querySelector(`[data-workspace-table-head="${CSS.escape(viewId)}"]`), body: section.querySelector(`[data-workspace-table-body="${CSS.escape(viewId)}"]`) }; }
+  function getTableNodes(viewId = "list") { return { head: section.querySelector(`[data-workspace-table-head="${window.CSS.escape(viewId)}"]`), body: section.querySelector(`[data-workspace-table-body="${window.CSS.escape(viewId)}"]`) }; }
 
   filterDefs.forEach((filter) => setFilterOptions(filter.key, filter.options, filter.value));
   sync();

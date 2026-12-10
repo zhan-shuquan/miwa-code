@@ -85,4 +85,3 @@ ERPNext、HRMS 与既有 MIWA 应用已在隔离空站点安装。空库没有�
 当前实例版本为 PostgreSQL 18。专用备份镜像使用同主版本客户端，连接固定验收库及受限角色，导出只读一致性快照。目标为私有 `miwa-aione-acceptance-backups` 桶；使用唯一名称及 `ifGenerationMatch=0`，不覆盖既有备份。上传后按对象 generation 回读并核对 SHA-256，再恢复到任务内新建、不开 TCP 监听的临时数据库，对比快照内各表记录数。只有全部通过才写 COMPLETE 清单。
 
 任务使用现有候选 API 运行身份和候选数据库密钥，不新增生产连接方式。新桶的 Object Creator / Object Viewer 授权待经营者确认；部署脚本不自行授予权限。尚未执行实际备份恢复，也尚未启用该任务的定时调度。Google Storage 写入条件依据：[Objects insert](https://docs.cloud.google.com/storage/docs/json_api/v1/objects/insert)。
-

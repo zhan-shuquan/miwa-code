@@ -1,0 +1,9 @@
+# 发布分支静态检查
+
+在此目录执行 `npm ci`，随后执行 `node check.mjs`。依赖锁定，不自动修改文件。
+
+`files.json` 是本轮相对 main 的 JavaScript 变更范围（含新增工作区偏好回归）。追加提交必须更新清单，不能把本轮清单当成全仓检查。
+
+规则使用 ESLint recommended：Node/Web 标准 API 声明为只读；Chrome API 仅声明在扩展目录；浏览器测试通过 window 设置的合成 fixture 全局在对应测试文件中声明。允许捕获异常后的既有兼容回退、模板文字的全角空白以及常驻 worker 的显式 while(true)；未关闭未定义变量或未使用变量检查。
+
+本检查不替代 TypeScript checkJs、镜像 Build、数据库迁移、真实浏览器和云端验收。历史项目并未全部迁移为严格 TypeScript，不能把局部 Type Check 称作全仓类型安全。

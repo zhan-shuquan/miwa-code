@@ -78,7 +78,6 @@ let records = [],
   currentView = "discovery",
   stage = 0,
   sub = 0,
-  group = "",
   listScope = "pool";
 let draft = {
   text: "",

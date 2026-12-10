@@ -47,9 +47,9 @@ async function cycle(){
  if(cfg.cloudSync)await processCloudStatus({api,stateRoot:process.env.AIONE_PRODUCT_FILE_STATE,config:cfg.cloudSync});
  await api('/connector/health',{state:'succeeded'});
 }
-do{
+while(true){
  try{await cycle();console.log('Candidate isolated cycle completed');}
  catch(error){await evidence({state:'failed',message:error.message});console.error('Candidate isolated cycle failed; see private evidence');if(process.env.AIONE_CANDIDATE_ONCE==='1')throw error;}
  if(process.env.AIONE_CANDIDATE_ONCE==='1')break;
  await new Promise(resolve=>setTimeout(resolve,10000));
-}while(true);
+}

@@ -3,7 +3,7 @@ import {readFile,lstat,realpath,mkdir,writeFile,rename,unlink,readdir} from 'nod
 import {createHash,randomUUID} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {join,resolve,relative,isAbsolute,dirname,basename} from 'node:path';
+import {join,relative,isAbsolute,dirname,basename} from 'node:path';
 const exec=promisify(execFile);
 const hash=(bytes,kind='sha256')=>createHash(kind).update(bytes).digest('hex');
 const safeName=n=>typeof n==='string' && n===basename(n) && !/[\\/:\x00-\x1f]/.test(n) && n!=='.' && n!=='..' && !!n;
