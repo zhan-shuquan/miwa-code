@@ -7,23 +7,25 @@ import {createSelectionWorkspaceRouter} from '../routes/selection-workspace.js';
 /**
  * @param {import('pg').Pool} pool
  * @param {{session: Function}} auth
- * @param {{origin?:string,expectedDatabase?:string,expectedRole?:string,expectedSchema?:string,costUrl?:string,enableIsolatedFinalization?:boolean}} options
+ * @param {{origin?:string,origins?:string[],expectedDatabase?:string,expectedRole?:string,expectedSchema?:string,costUrl?:string,enableIsolatedFinalization?:boolean}} options
  */
 export function createSelectionCandidate(pool, auth, {
   origin='https://aione.miwa-happyhouse.com',
+  origins,
   expectedDatabase='aione_selection_candidate', expectedRole='aione_selection_candidate',
   expectedSchema='public', costUrl, enableIsolatedFinalization=false,
 }={}) {
   if(!auth?.session)throw Error('Canonical employee session service required');
   if(costUrl&&!/^http:\/\/127\.0\.0\.1:\d+$/.test(costUrl))throw Error('Candidate rule runner must be loopback only');
   const router=Router();
+  const allowedOrigins=new Set(origins||[origin]);
   router.use(async(req,res,next)=>{
     res.set('Cache-Control','no-store');
     try {
       const session=await auth.session(sessionCookie(req.headers.cookie));
       if(!session || session.purpose!=='business')return res.status(401).json({error:'请使用本人AIONE账号登录'});
       if(session.identity?.personId!=='86000')return res.status(403).json({error:'本轮候选验收仅向86000开放'});
-      if((req.get('origin')&&req.get('origin')!==origin)||(!['GET','HEAD'].includes(req.method)&&(req.get('origin')!==origin||req.get('x-aione-request')!=='1')))return res.status(403).json({error:'请求来源校验失败'});
+      if((req.get('origin')&&!allowedOrigins.has(req.get('origin')))||(!['GET','HEAD'].includes(req.method)&&(!allowedOrigins.has(req.get('origin'))||req.get('x-aione-request')!=='1')))return res.status(403).json({error:'请求来源校验失败'});
       const {rows:[target]}=await pool.query('SELECT current_database() AS db,current_user AS role,current_schema() AS schema');
       if(target.db!==expectedDatabase||target.role!==expectedRole||target.schema!==expectedSchema)throw Error('Candidate database isolation mismatch');
       req.aioneIdentity=session.identity;

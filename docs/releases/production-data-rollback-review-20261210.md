@@ -8,7 +8,8 @@
 - 本地 `main` 仍为更早的 `fbddca9188fa71471056337a743ff47b28520146`，不能用于本次差异或回滚基线；未修改该本地引用。
 - 候选 `f26520aa8b80f22f686052ef995e0717aa66ca87` 相对远端稳定基线领先 50 个提交、落后 0；完整差异 209 个文件、10677 行增加、559 行删除，`git diff --check` 通过。
 - Vercel 正式域名别名核对归属 `dpl_HDFT1DJJnXxd6hUwpVb9voLzJvG7`，提交 `afad2836520bd3bbdeccfd524dd2aeea1d6a2a4b`；不是最新候选提交。
-- 正式后端既有修订 `aione-backend-current-00379-jab`；生产执行前还须重新读取当前流量、镜像摘要和配置，防止并发部署后使用过期基线。
+- 2026-12-10 认证补丁发布前实际 100% 流量为 `aione-backend-current-canonical-e5593c`。`aione-backend-current-00379-jab` 只是 latestReadyRevision，不能当作正式流量基线。
+- 经经营者单独批准，本次仅认证来源补丁已切换到 `aione-backend-current-auth-origin-188c3c`；镜像 `sha256:8157cc4f501995ff179993fecd338586b0ec47a456914ed1cbe917160369d2bc`。以实际在线镜像为基底，配置断言确认除镜像及精确 AIONE_AUTH_ORIGINS 外，实际运行参数、密钥引用和服务账号一致。未执行业务发布、迁移或 ERP 修改。
 
 ## 数据保护与迁移判断
 
@@ -29,11 +30,13 @@
 ```sh
 gcloud run services update-traffic aione-backend-current \
   --project=miwa-aione --region=asia-northeast1 \
-  --to-revisions=aione-backend-current-00379-jab=100
+  --to-revisions=aione-backend-current-auth-origin-188c3c=100
 ```
 
 4. 用正式账号只读确认原页面、对象归属、编号、SKU、附件和既有业务记录仍可访问，核对新提交是否保留。待经营者批准恢复写入后再做正式保存检查。
 5. 数据库不执行破坏性 down migration，不删除新增表，不恢复旧快照覆盖线上。发现数据问题先限制相关写入，在新隔离目标恢复备份，形成差异清单后申请修复。
+
+若回滚的对象是本次认证补丁自身，则恢复 `aione-backend-current-canonical-e5593c=100`，同时候选登录将再次被旧来源策略拒绝。不得恢复 00379 或使用 latest 指代稳定基线。
 
 ## 尚未满足的证据
 

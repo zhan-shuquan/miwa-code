@@ -2,6 +2,7 @@
 import express from 'express';
 import {selectionCandidatePool} from './src/services/selection-candidate-pool.js';
 import {acceptanceSession} from './src/auth/acceptance-session.js';
+import {employeeAuthOrigins} from './src/auth/trusted-origins.js';
 import {createSelectionCandidate} from './src/http/selection-candidate.js';
 import {createSelectionCandidateConnector} from './src/http/selection-candidate-connector.js';
 
@@ -25,6 +26,7 @@ app.get('/health',async(_req,res)=>{
   }catch{res.status(503).json({ok:false,environment:'acceptance'});}
 });
 app.use('/api/v1/selection-candidate',createSelectionCandidate(pool,acceptanceSession(pool),{
+  origins:employeeAuthOrigins(process.env.AIONE_AUTH_ORIGINS),
   costUrl:process.env.AIONE_SELECTION_CANDIDATE_COST_URL,enableIsolatedFinalization:true,
 }));
 app.use('/api/v1/selection-candidate-connector',createSelectionCandidateConnector(pool,{token}));

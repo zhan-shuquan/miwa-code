@@ -18,13 +18,20 @@ for(const id of ['86000','86001']){
 }await fixture.sync();
 const app=express();app.use(express.json({limit:'8mb'}));const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const origin='http://127.0.0.1:'+server.address().port;
 const auth=createEmployeeAuthHttp(fixture.pool,{origins:[origin]});app.use('/api/v1/auth',auth.router);
-app.use('/api/v1/selection-candidate',createSelectionCandidate(candidate,auth.service,{origin,expectedDatabase:'aione_selection',expectedRole:'aione_test',expectedSchema:'test_selection_e2e_20261210',costUrl:'http://127.0.0.1:8755'}));
+app.use('/api/v1/selection-candidate',createSelectionCandidate(candidate,auth.service,{origin,origins:[origin,'https://approved.example.invalid'],expectedDatabase:'aione_selection',expectedRole:'aione_test',expectedSchema:'test_selection_e2e_20261210',costUrl:'http://127.0.0.1:8755'}));
 app.get('/api/v1/discovery/workspace/mode',(_q,r)=>r.json({enabled:true}));
 app.use(express.static(fileURLToPath(new URL('../../',import.meta.url))));
 const login=async account=>{const r=await fetch(origin+'/api/v1/auth/login',{method:'POST',headers:{origin,'x-aione-request':'1','content-type':'application/json'},body:JSON.stringify({account,password})});assert.equal(r.status,200,await r.text());return r.headers.get('set-cookie').split(';')[0];};
 let browser;const checks=[];
 try{
  const cookie=await login('86000'),other=await login('86001');const endpoint='/api/v1/selection-candidate';
+ const previewHeaders={cookie,origin:'https://approved.example.invalid','x-aione-request':'1','content-type':'application/json'};
+ const previewSave=await fetch(origin+endpoint+'/records',{method:'POST',headers:previewHeaders,body:JSON.stringify({requestKey:crypto.randomUUID(),data:{item_name:'隔离预览来源回归-'+Date.now()}})});
+ assert.equal(previewSave.status,201,await previewSave.clone().text());
+ const previewRecord=await previewSave.json();assert.equal((await candidate.query('SELECT owner_person_id FROM product_opportunities WHERE id=$1',[previewRecord.id])).rows[0].owner_person_id,'86000');
+ for(const bad of ['https://unlisted.example.invalid','null'])assert.equal((await fetch(origin+endpoint+'/records',{method:'POST',headers:{...previewHeaders,origin:bad},body:'{}'})).status,403);
+ assert.equal((await fetch(origin+endpoint+'/records',{method:'POST',headers:{...previewHeaders,'x-aione-request':'0'},body:'{}'})).status,403);
+ checks.push('exact approved preview origin saves to isolated DB; unlisted origin and missing marker rejected');
  assert.equal((await fetch(origin+endpoint+'/mode')).status,401);
  assert.equal((await fetch(origin+endpoint+'/mode',{headers:{cookie:other,'x-aione-person-id':'86000'}})).status,403);
  assert.equal((await fetch(origin+endpoint+'/mode',{headers:{cookie}})).status,200);checks.push('real auth service: anonymous401, other member403, authenticated86000 accepted');
