@@ -24,7 +24,11 @@ mv "$target/erp.sql.gz.partial" "$target/erp.sql.gz"
 docker exec aione-selection-candidate-erp tar -C /home/frappe/frappe-bench -czf - sites > "$target/sites.tar.gz.partial"
 gzip -t "$target/sites.tar.gz.partial"
 mv "$target/sites.tar.gz.partial" "$target/sites.tar.gz"
-tar -C "$root" -czf "$target/worker-files.tar.gz.partial" state isolated-product-files secrets
+paths=(state isolated-product-files secrets)
+for optional in isolated-file-state config; do
+ test ! -d "$root/$optional" || paths+=("$optional")
+done
+tar -C "$root" -czf "$target/worker-files.tar.gz.partial" "${paths[@]}"
 gzip -t "$target/worker-files.tar.gz.partial"
 mv "$target/worker-files.tar.gz.partial" "$target/worker-files.tar.gz"
 docker inspect --format '{{.Image}}' aione-selection-candidate-erp > "$target/erp-image.txt"
