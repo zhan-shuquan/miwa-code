@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
 import { getVercelOidcToken } from "@vercel/oidc";
+import { previewSelectionBoundary } from './selection-deployment-boundary.js';
 
 const STS_URL = "https://sts.googleapis.com/v1/token";
 const IAM_CREDENTIALS_BASE = "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts";
@@ -218,6 +219,9 @@ export default async function handler(req, res) {
       return sendJson(res, 404, { error: "aione_bridge_path_not_allowed" });
     }
 
+    const boundary = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV);
+    if (boundary) return sendJson(res, boundary.status, boundary.body);
+
     const body = await readBody(req);
     const query = requestUrl.searchParams.toString();
     // Candidate routing never changes the destination of existing business APIs.
@@ -235,6 +239,12 @@ export default async function handler(req, res) {
       body,
       redirect: "manual"
     });
+
+    const runtimeBoundary = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV, upstream.status);
+    if (runtimeBoundary) {
+      await upstream.body?.cancel();
+      return sendJson(res, runtimeBoundary.status, runtimeBoundary.body);
+    }
 
     if (!upstream.ok && !rawPath.startsWith('v1/auth/') && !rawPath.startsWith('v1/employee-auth-admin/')) {
       let upstreamBody = "";

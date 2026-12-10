@@ -25,7 +25,7 @@
     "design:template-set:gate-c": "node scripts/accept-design-template-set-openai-gate-c.js",
     "design:review:current": "node scripts/review-assisted-design-current.js",
     "check:selection-pool": "node --check src/routes/selection-pool.js && node --check src/routes/selection-erp-commands.js && node --check src/services/selection-pool-service.js && node --check src/services/selection-intake-contract.js && node --check src/services/selection-remote-image.js && node --check ../js/pages/selection-pool.js && node --check ../js/pages/selection-people.js && node --check ../js/components/file-intake.js && node --check src/services/selection-workflow.js && node scripts/test-selection-pool-v2-import.mjs && node scripts/test-selection-workflow.mjs && node scripts/test-selection-confirmation-stability.mjs",
-    "check:selection-release": "node scripts/test-selection-runtime.mjs",
+    "check:selection-release": "node scripts/test-selection-runtime.mjs && node scripts/test-selection-deployment-boundary.mjs && node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs",
     "test:selection-release:isolated": "node scripts/test-selection-release-business.mjs",
     "test:selection-pool": "node scripts/test-selection-pool.mjs",
     "check:employee-master": "node --check src/services/employee-master.js && node --check scripts/employee-development-server.mjs && node --check scripts/test-employee-master.mjs",
