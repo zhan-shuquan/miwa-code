@@ -9,6 +9,10 @@ import {join,relative,isAbsolute,dirname,basename} from 'node:path';
 const exec=promisify(execFile);
 const hash=(bytes,kind='sha256')=>createHash(kind).update(bytes).digest('hex');
 const safeName=n=>typeof n==='string' && n===basename(n) && !/[\\/:\x00-\x1f]/.test(n) && n!=='.' && n!=='..' && !!n;
+async function removeStaging(staging){
+  if(dirname(staging)!==tmpdir()||!basename(staging).startsWith('aione-drive-generation-'))throw Error('Unsafe staging cleanup');
+  await rm(staging,{recursive:true,force:true});
+}
 export async function verifyCloudFiles(job,cfg,run=exec) {
   const receipt={receiptId:randomUUID(),generation:job.generation,checkedAt:new Date().toISOString(),wps:{state:'manual_required'},googleDrive:{state:'unavailable'}};
   try {
@@ -48,8 +52,7 @@ export async function verifyCloudFiles(job,cfg,run=exec) {
         await run(cfg.rcloneExe,['copy',staging,remotePath,'--immutable','--checksum','--config',cfg.rcloneConfig,...scopeArgs,'--transfers','2','--checkers','2','--contimeout','15s','--timeout','60s','--retries','1'],{windowsHide:true,timeout:180000,maxBuffer:1024*1024});
       }finally{
         // Only our mkdtemp-created directory is removed, never a product path.
-        if(dirname(staging)!==tmpdir()||!basename(staging).startsWith('aione-drive-generation-'))throw Error('Unsafe staging cleanup');
-        await rm(staging,{recursive:true,force:true});
+        await removeStaging(staging);
       }
     }
     const {stdout}=await run(cfg.rcloneExe,['lsjson',remotePath,'--files-only','--hash','--config',cfg.rcloneConfig,...scopeArgs,'--contimeout','15s','--timeout','30s','--retries','1'],{windowsHide:true,timeout:60000,maxBuffer:8*1024*1024});
