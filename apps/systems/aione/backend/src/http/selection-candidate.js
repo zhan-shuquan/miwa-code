@@ -43,13 +43,14 @@ export function createSelectionCandidate(pool, auth, {
     const assets=['POST','PUT','DELETE'].includes(m)&&/^\/records\/[^/]+\/assets(?:\/[^/]+)?$/.test(p);
     const batch=m==='POST'&&p==='/batch'&&['edit','archive','restore',...(enableIsolatedFinalization?['confirm','submit']:[])].includes(req.body?.action);
     const confirmation=enableIsolatedFinalization&&m==='POST'&&p==='/confirmation-check';
+    const retry=enableIsolatedFinalization&&m==='POST'&&/^\/jobs\/[^/]+\/retry$/.test(p);
     const preferences=m==='PUT'&&p==='/preferences';
     const assessment=m==='PUT'&&/^\/records\/[^/]+\/assessments$/.test(p);
     const poolRead=m==='GET'&&/^\/pool\/(bootstrap|records|export|records\/[^/]+(?:\/assets\/[^/]+)?)$/.test(p);
     const poolWrite=m==='POST'&&(['/pool/preflight','/pool/collect'].includes(p)||(p==='/pool/action'&&['claim','return','abandon','archive'].includes(req.body?.action)));
     const reports=m==='POST'&&/^\/records\/[^/]+\/(market-report|sample-report|sample-logistics)$/.test(p);
     const upload=(m==='POST'&&p==='/upload-transport')||(m==='PUT'&&/^\/upload-transport\/[^/]+\/\d+$/.test(p))||(m==='DELETE'&&/^\/upload-transport\/[^/]+$/.test(p));
-    if(!read&&!create&&!draft&&!assets&&!batch&&!confirmation&&!assessment&&!preferences&&!poolRead&&!poolWrite&&!reports&&!upload)return res.status(403).json({error:'候选未开放此操作或连接器及人员权限修改'});
+    if(!read&&!create&&!draft&&!assets&&!batch&&!confirmation&&!retry&&!assessment&&!preferences&&!poolRead&&!poolWrite&&!reports&&!upload)return res.status(403).json({error:'候选未开放此操作或连接器及人员权限修改'});
     if(assets&&req.body?.sourceUrl)return res.status(403).json({error:'候选不开放外部图片抓取，请上传文件'});
     next();
   });
