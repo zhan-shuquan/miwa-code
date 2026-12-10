@@ -1,7 +1,9 @@
+// @ts-check
 import {SESSION_COOKIE} from '../http/employee-auth.js';
 
 // Reuse the canonical session endpoint without copying passwords or granting
 // the acceptance runtime access to the production database.
+/** @param {import('pg').Pool} pool @param {{request?: typeof fetch}} options */
 export function acceptanceSession(pool,{request=fetch}={}){
   return {async session(token){
     if(typeof token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(token))return null;

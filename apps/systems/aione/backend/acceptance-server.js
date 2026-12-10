@@ -1,3 +1,4 @@
+// @ts-check
 import express from 'express';
 import {selectionCandidatePool} from './src/services/selection-candidate-pool.js';
 import {acceptanceSession} from './src/auth/acceptance-session.js';

@@ -49,7 +49,20 @@ for attempt in $(seq 1 60); do
 done
 docker exec aione-selection-candidate-db sh -c 'mariadb-admin ping -uroot -p"$MARIADB_ROOT_PASSWORD" --silent' >/dev/null
 docker exec -i -w /home/frappe/frappe-bench aione-selection-candidate-erp env/bin/python - <<'PY'
-import os,json,pathlib,subprocess
+import os,json,pathlib,subprocess,time,MySQLdb
+def run(args):
+ result=subprocess.run(args)
+ if result.returncode: raise RuntimeError('Isolated ERP setup command failed; credential arguments omitted')
+connection=None
+for attempt in range(120):
+ try:
+  connection=MySQLdb.connect(host='127.0.0.1',user='root',passwd=os.environ['MARIADB_ROOT_PASSWORD'],connect_timeout=3);break
+ except MySQLdb.OperationalError: time.sleep(2)
+if connection is None: raise RuntimeError('Isolated database TCP readiness timed out')
+with connection.cursor() as cursor:
+ cursor.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='restore_verify'")
+ tables=cursor.fetchone()[0]
+connection.close()
 sites=pathlib.Path('sites')
 cfg={'db_host':'127.0.0.1','redis_cache':'redis://127.0.0.1:13000','redis_queue':'redis://127.0.0.1:11000','redis_socketio':'redis://127.0.0.1:11000','pause_scheduler':1,'maintenance_mode':1}
 p=sites/'common_site_config.json'
@@ -58,11 +71,13 @@ for k,v in cfg.items():
  if k in current and current[k]!=v: raise RuntimeError('Existing isolated configuration mismatch: '+k)
 current.update(cfg);p.write_text(json.dumps(current))
 site=sites/'frontend'/'site_config.json'
+if site.exists() and tables==0:
+ site.parent.rename(sites/('frontend-incomplete-'+str(int(time.time()))))
 if not site.exists():
- subprocess.run(['bench','new-site','frontend','--db-name','restore_verify','--db-host','127.0.0.1','--db-root-username','root','--db-root-password',os.environ['MARIADB_ROOT_PASSWORD'],'--admin-password',os.environ['AIONE_ISOLATED_ADMIN_PASSWORD'],'--no-mariadb-socket'],check=True)
+ run(['bench','new-site','frontend','--db-name','restore_verify','--db-host','127.0.0.1','--db-root-username','root','--db-root-password',os.environ['MARIADB_ROOT_PASSWORD'],'--admin-password',os.environ['AIONE_ISOLATED_ADMIN_PASSWORD'],'--no-mariadb-socket'])
 else:
  data=json.loads(site.read_text());assert data['db_name']=='restore_verify'
-subprocess.run(['bench','--site','frontend','disable-scheduler'],check=True)
-subprocess.run(['bench','--site','frontend','set-maintenance-mode','on'],check=True)
+run(['bench','--site','frontend','disable-scheduler'])
+run(['bench','--site','frontend','set-maintenance-mode','on'])
 print('Empty isolated Frappe site initialized; business apps and fixture acceptance still pending.')
 PY

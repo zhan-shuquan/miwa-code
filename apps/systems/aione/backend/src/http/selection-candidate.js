@@ -4,6 +4,11 @@ import {createSelectionWorkspaceRouter} from '../routes/selection-workspace.js';
 
 // Browser identity is checked in the established authentication store. Business
 // data goes only to the separately configured acceptance database.
+/**
+ * @param {import('pg').Pool} pool
+ * @param {{session: Function}} auth
+ * @param {{origin?:string,expectedDatabase?:string,expectedRole?:string,expectedSchema?:string,costUrl?:string,enableIsolatedFinalization?:boolean}} options
+ */
 export function createSelectionCandidate(pool, auth, {
   origin='https://aione.miwa-happyhouse.com',
   expectedDatabase='aione_selection_candidate', expectedRole='aione_selection_candidate',

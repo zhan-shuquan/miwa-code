@@ -238,9 +238,9 @@ export default async function handler(req, res) {
 
     if (!upstream.ok && !rawPath.startsWith('v1/auth/') && !rawPath.startsWith('v1/employee-auth-admin/')) {
       let upstreamBody = "";
-      try { upstreamBody = (await upstream.clone().text()).slice(0, 600); } catch (_) {}
+      try { upstreamBody = (await upstream.clone().text()).slice(0, 600); } catch (_) { /* Diagnostic text is optional. */ }
       let backendHost = "";
-      try { backendHost = new URL(env.backendUrl).host; } catch (_) {}
+      try { backendHost = new URL(upstreamBase).host; } catch (_) { /* Preserve the original upstream error. */ }
       console.warn("AIONE bridge upstream non-2xx", {
         method: req.method,
         rawPath,
