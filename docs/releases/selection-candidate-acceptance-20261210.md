@@ -1,43 +1,44 @@
-# Selection entry isolated acceptance — 2026-12-10
+# Selection candidate acceptance — 2026-12-10
 
-Status: real 86000 original-page cloud draft create/save/refresh/list and independent database read-only verification PASSED. This is not full selection business acceptance or Stage 03 closure.
+Status: original-page cloud workflow and isolated native ERP integration verified. This is not production ERP rollout approval or Stage 03 closure.
 
-## Direct acceptance entry and actual result
+## Verified behavior
 
-[Original AIONE selection list](https://aione.miwa-happyhouse.com/preview/workspace-v11/index.html#/product-home?view=entry&scope=all).
+- Existing account authentication, original selection UI, original save service and isolated PostgreSQL retain one selection object, number, source and personnel associations across save and refresh.
+- Manual entry, selection-pool claim and original supplier workbook import share the existing business service. Scheduled Drive intake and ZIP material processing are connected to that object; invalid inputs are held rather than invented or silently imported.
+- Market research, sample lifecycle, pricing, SKU editing, reports, CSV/XLSX export and versioned batch archive/restore passed existing-page regression.
+- Actual cloud UI confirmation and ERP submission created one template and two variants in isolated native ERP. Recoverable retry retained one job and one business object.
+- Final product-file receipt passed ERP hash verification and updated two SKU cells. Original employee workbook content, formulas and styles are preserved; conflicts and ambiguous SKU mappings fail closed.
+- Research work is completed with the original responsible person; downstream design work remains unassigned. Repeated processing does not duplicate business evidence.
+- ZIP attachment relative paths are normalized to safe leaf names only at the ERP boundary. Source provenance remains in AIONE.
+- Original form controls and pricing initialize independently of reference-image loading. No page redesign or duplicate save service was introduced.
 
-Use the existing 86000 login. No environment configuration, phone changes, or new account is required. The page explicitly identifies isolated acceptance storage. Record `云端验收-86000-20261210-A`, selection number `zsq261210001`, was created by clicking New and Save draft in the original browser UI. A full refresh retained name and URL; returning to the list displayed the same record. Both original selector and owner displayed 占树全（86000）.
+Detailed record identifiers, source URLs, employee identities and evidence are retained outside the public repository in restricted local acceptance artifacts. They are intentionally absent from this public report.
 
-Independent read-only Cloud Run audit `aione-selection-acceptance-prepare-pb58c` queried only `aione_selection_candidate` as its restricted role. It found record `selection:8e507ed7-c8d9-439d-8f55-2b92e9cc5a2e`, version 2, created_by_person_id/owner_person_id both 86000, matching name and URL. ERP jobs = 0; credential/session tables absent. Evidence: `evidence/selection-candidate-cloud-20261210.json`.
+## Validation
 
-## Implemented boundary
+- Existing backend `npm run check` passed.
+- ESLint passed for changed source and regression scripts.
+- Candidate connector boundary TypeScript check passed; this is not full type coverage of the historical JavaScript application.
+- `test-selection-candidate-business.mjs`: original-page interaction plus real isolated PostgreSQL, authentication rejection, persistence, imports, claims, market/sample records, exports and batch operations passed.
+- `test-launch-final.mjs`: supplier and manual SKU matching, reordered rows, idempotency, ambiguity rejection and workbook preservation passed.
+- Isolated native ERP attachment filename/path regression passed.
+- Sample lifecycle date corrections and duplicate-event regression passed.
+- Container build and frontend deployment succeeded. Final cloud database read-only assertions passed; positive production backend traffic remains on the unchanged canonical revision.
 
-- Original workspace-v11 shell and shared selection-workspace UI; no new independent receipt page or design replacement.
-- Canonical employee session validation; only person 86000 may use this candidate. Header spoofing cannot authenticate. Canonical session revocation blocks access.
-- Separate database and restricted role `aione_selection_candidate`; no credential/session copying. Reviewed parameter snapshot is read from production using a read-only connection.
-- Candidate route explicitly rejects ERP connectors, formal confirmation and ERP submission. Original production business API destinations remain unchanged.
-- Cloud Run tagged revision uses no production traffic. Vercel candidate routing is fail-closed unless the exact tagged backend is configured.
+## Version and operating boundary
 
-## Local evidence
+Implementation commit: `41db15193f3835bec56ade54f33ad6acb11087f8` on the existing candidate branch. No main merge was performed. Candidate API stays on a tagged zero-production-traffic revision; existing production APIs remain canonical.
 
-`backend/scripts/test-selection-candidate-auth.mjs` exercises real authentication implementation with synthetic 86000/86001 in disposable schemas. It opens the original page, clicks New and Save, queries PostgreSQL owner/content, reloads the page and verifies persistence. It also verifies anonymous 401, other-person 403, CSRF denial, disabled ERP submission, no copied credential tables, and revoked-session denial. Evidence: `evidence/selection-candidate-auth.json`.
+The dedicated candidate credential is limited to the already approved runtime identity. Every connector request verifies candidate database, role and schema. Only existing queue claims, heartbeat, assets and receipts are allowed; general writes, employee synchronization and full snapshot replacement are denied.
 
-Synthetic identity testing alone does not prove the operator's login; the separate cloud UI and database evidence above now verifies that identity and persistence path.
+## Outstanding / not represented as passed
 
-## Remaining business scope
+- Production ERP rollout, formal parameter validation and production migration require separate review. No production ERP changes were made.
+- A historical attribute-master version differs; the selected acceptance variants passed native validation, but all possible product attributes are not certified.
+- WPS and final Google Drive outbound file synchronization receipts remain unverified. Drive inbound intake, local material generation and isolated ERP readback passed.
+- Physical purchase, delivery and sample testing require real employee evidence; isolated fixture data cannot substitute for those facts.
+- The isolated ERP connector currently depends on the host computer and Docker remaining available. Production recovery schedules were not modified.
+- Employee phone testing, browser-store review and video tutorials remain separate work. No employee mailing, paid AI, purchase or publication was executed.
 
-- Candidate selection-pool navigation is not connected; UI identifies this explicitly.
-- ERP submission and formal numbering are intentionally blocked under the no-production-ERP constraint; prior local simulated receipt tests do not constitute production ERP acceptance.
-- Full market research, sample testing, image lifecycle and downstream business operations are not declared accepted by the draft-save test.
-- No main merge, production ERP modification, employee mail, or browser extension publication is included.
-
-## Cloud progress and rollback
-
-- Deployed candidate commit: `d0899b53ed6958faa37be1db5cd52517c46f5b9a` (PR branch only).
-- Cloud image build succeeded; isolated initialization `aione-selection-acceptance-prepare-d9z64` succeeded. Tagged backend `selection-acceptance` is ready with unchanged positive production traffic.
-- Formal frontend deployment: `dpl_Da6qfqXLqNk3nR1x4zTu46TUxuYJ`, READY, alias `aione.miwa-happyhouse.com`. Only the candidate API is routed to the tagged backend; other API destinations remain canonical.
-- Existing browser session verified through the formal auth session endpoint: business identity person 86000, canonical database, Google auth. No password or session token was read or copied.
-- User-approved Secret Accessor grant applied only to the candidate secret. Initial postgres authentication failed; no password reset was attempted. Read-only capability diagnostic verified existing aione_app CREATEDB/CREATEROLE rights. Bootstrap then exposed Cloud SQL password complexity enforcement; hex-only generation was replaced with 45 random bytes in base64url plus required character classes. Only the unused candidate secret received a new version. Production passwords and privileges were not changed.
-- Candidate role is non-superuser, cannot create databases/roles or replicate, and has no tested production business-table/credential-table privileges or production CREATE privilege. Bootstrap began with zero records. After setup, its one-shot job was changed to candidate-only read-only audit and the production DB_PASS binding removed.
-
-Rollback: restore the existing formal frontend deployment `dpl_Eu5Z8FX5Hyr7it4xSQeXMH39WL53` if a later frontend release regresses. Canonical backend revision `aione-backend-current-canonical-e5593c` remains at 100% traffic. Candidate API can be disabled independently. Retain candidate records until acceptance evidence is archived; later remove test database, role and candidate secret under explicit cleanup authorization. Never merge candidate test records into production. A production rollout must apply the same canonical object schema/service through a separately reviewed migration; isolated test storage is temporary, not a second production catalogue.
+Rollback retains isolated records and restricted evidence. The candidate frontend and backend tag can be independently restored. Never merge acceptance records into the production catalogue.
