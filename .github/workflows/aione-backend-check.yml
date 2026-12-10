@@ -35,6 +35,18 @@ jobs:
       - name: Verify production and preview selection deployment boundary
         run: npm run check:selection-release
 
+      - name: Verify restored discovery transfer and extension security contracts
+        run: |
+          node scripts/test-discovery-transfer.mjs
+          node scripts/test-discovery-extension.mjs
+
+      - name: Type check release runtime and lint restored integration
+        working-directory: .
+        run: |
+          npm ci --prefix tools/aione-release-checks --no-audit --no-fund
+          node tools/aione-release-checks/node_modules/typescript/bin/tsc -p tools/aione-release-checks/tsconfig.runtime.json
+          node tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config tools/aione-release-checks/eslint.config.mjs apps/systems/aione/js/components/delimited-text.js apps/systems/aione/preview/workspace-v11/discovery-transfer.js apps/systems/aione/preview/workspace-v11/discovery-workspace.js apps/systems/aione/preview/workspace-v11/discovery-help.js apps/systems/aione/browser-extension/background.js apps/systems/aione/browser-extension/popup.js apps/systems/aione/backend/scripts/import-1688-drive-inbox.js apps/systems/aione/backend/src/services/selection-erp-write-policy.js
+
       - name: Verify security-patched XLSX compatibility and high-severity dependency gate
         run: npm run check:dependency-security
 

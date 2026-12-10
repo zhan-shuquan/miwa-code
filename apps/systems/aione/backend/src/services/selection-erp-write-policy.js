@@ -5,8 +5,5 @@ export const selectionErpWritesEnabled = (env = process.env) =>
 
 export function requireSelectionErpWrites(env = process.env) {
   if (selectionErpWritesEnabled(env)) return;
-  const error = new Error('正式选品确认及 ERP 建档尚未开放；资料已保留，可继续保存和调研。');
-  error.status = 403;
-  error.statusCode = 403;
-  throw error;
+  throw Object.assign(new Error('正式选品确认及 ERP 建档尚未开放；资料已保留，可继续保存和调研。'), {status:403,statusCode:403});
 }

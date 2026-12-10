@@ -1,23 +1,21 @@
 import pool from "../db.js";
-import { import1688DriveInbox } from "../src/services/selection-import-service.js";
-import { provisionPendingSelectionDriveWorkspaces } from "../src/services/selection-drive-workspace-reconcile-service.js";
+import { createSelectionDriveReceiver } from "../src/services/selection-drive-receiver.js";
 
 async function main() {
   const folderId = String(process.env.AIONE_1688_SELECTION_INBOX_FOLDER_ID || "").trim();
-  const workspaceParentFolderId = String(process.env.AIONE_SELECTION_WORKSPACE_PARENT_FOLDER_ID || folderId).trim();
   const driveId = String(process.env.AIONE_SHARED_DRIVE_ID || "").trim() || null;
-
-  const result = await import1688DriveInbox({ folderId, driveId, memberId: process.env.AIONE_IMPORT_MEMBER_ID });
-  const workspaces = await provisionPendingSelectionDriveWorkspaces({
-    parentFolderId: workspaceParentFolderId,
-    driveId,
-    limit: 1000
-  });
-
-  process.stdout.write(`${JSON.stringify({ ok: true, ...result, workspaces }, null, 2)}\n`);
-
-  const failedImports = result.imports.filter((item) => item.status === "failed");
-  if (failedImports.length || workspaces.errorCount) process.exitCode = 10;
+  const target=(await pool.query('SELECT current_database() AS database')).rows[0];
+  if(target.database!=='aione')throw Error('Production inbox requires the formal AIONE database');
+  if(!folderId)throw Error('AIONE_1688_SELECTION_INBOX_FOLDER_ID is required');
+  // Reuse the original pool collector, identity index and attachment store.
+  // No migrations, operator fallback, ERP submissions or outbound mutations.
+  const receive=createSelectionDriveReceiver({pool});
+  const result=await receive({folderId,driveId,
+    fileIds:process.env.AIONE_DRIVE_FILE_IDS?.split(',').filter(Boolean)});
+  const counts={completed:0,needs_review:0,failed:0};
+  for(const item of result.imports)counts[item.status]++;
+  process.stdout.write(`${JSON.stringify({ok:!counts.failed,erpWrites:false,scanned:result.scanned,...counts})}\n`);
+  if(counts.failed)process.exitCode=1;
 }
 
 main()
