@@ -19,8 +19,10 @@ grep -q "UUID=$uuid " /etc/fstab || printf 'UUID=%s %s ext4 defaults,nofail 0 2\
 mountpoint -q "$mountpoint" || mount "$mountpoint"
 install -d -m 0750 "$mountpoint"/{releases,state,isolated-product-files,backups,logs,docker}
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y docker.io ca-certificates curl python3 jq unzip
+if ! command -v docker >/dev/null || ! command -v jq >/dev/null || ! command -v unzip >/dev/null; then
+ apt-get update
+ apt-get install -y docker.io ca-certificates curl python3 jq unzip
+fi
 install -d /etc/docker /etc/systemd/journald.conf.d
 if ! test -e /etc/docker/daemon.json; then
  printf '%s\n' '{"data-root":"/srv/aione-acceptance/docker","log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"}}' > /etc/docker/daemon.json
@@ -28,5 +30,5 @@ fi
 printf '[Journal]\nSystemMaxUse=250M\nMaxRetentionSec=14day\n' > /etc/systemd/journald.conf.d/aione-acceptance.conf
 systemctl restart systemd-journald
 systemctl enable docker
-systemctl restart docker
+systemctl start docker
 printf 'Dedicated acceptance host bootstrap complete; no application data imported.\n'

@@ -44,10 +44,10 @@ if ! docker container inspect aione-selection-candidate-erp >/dev/null 2>&1; the
   --entrypoint sleep "$image" infinity >/dev/null
 fi
 for attempt in $(seq 1 60); do
- if docker exec aione-selection-candidate-db sh -c 'mariadb-admin ping -uroot -p"$MARIADB_ROOT_PASSWORD" --silent' >/dev/null 2>&1; then break; fi
+ if docker exec aione-selection-candidate-db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "SELECT 1"' >/dev/null 2>&1; then break; fi
  sleep 2
 done
-docker exec aione-selection-candidate-db sh -c 'mariadb-admin ping -uroot -p"$MARIADB_ROOT_PASSWORD" --silent' >/dev/null
+docker exec aione-selection-candidate-db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "SELECT 1"' >/dev/null
 docker exec -i -w /home/frappe/frappe-bench aione-selection-candidate-erp env/bin/python - <<'PY'
 import os,json,pathlib,subprocess,time,MySQLdb
 def run(args):

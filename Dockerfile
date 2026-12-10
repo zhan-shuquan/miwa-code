@@ -8,7 +8,8 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 COPY apps/systems/aione/backend/package.json ./package.json
-RUN npm install --omit=dev --no-audit --no-fund
+COPY apps/systems/aione/backend/package-lock.json ./package-lock.json
+RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY apps/systems/aione/backend/ ./
 # The backend's Rakuten candidate/payload services import the single SKU identity
