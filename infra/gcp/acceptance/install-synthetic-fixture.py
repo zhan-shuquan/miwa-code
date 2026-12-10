@@ -41,8 +41,9 @@ ensure('Company',company,dict(company_name=company,abbr='AQA',default_currency='
 from miwa_ai.employee_product_directory import install as directory_install
 from miwa_ai.selection_product_intake import install as intake_install
 from miwa_ai.selection_product_files import install as files_install
-directory_install();intake_install();files_install()
-root=pathlib.Path('/tmp/aione-selection-acceptance');(root/'86000').mkdir(parents=True,exist_ok=True)
+from miwa_ai.product_path_setup import install as paths_install
+directory_install();intake_install();files_install();paths_install()
+root=pathlib.Path('/home/frappe/frappe-bench/sites/aione-selection-acceptance');(root/'86000').mkdir(parents=True,exist_ok=True)
 from openpyxl import Workbook
 w=Workbook();w.active.append(['美和ERP字段','人工填写'])
 for label in ['采购URL','商品长标题（中文）','单个采购价（CNY）','单个净重（g）','是否上架','是否美工']:
@@ -52,6 +53,7 @@ from miwa_ai import product_paths
 settings=frappe.get_single(product_paths.CONFIG)
 settings.enabled=0
 settings.auto_publish=0
+settings.scan_shortcuts=0
 settings.marker_mode=1
 settings.marker_depth=2
 settings.marker_interval=5

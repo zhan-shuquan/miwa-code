@@ -14,11 +14,11 @@ export function nativeERP(kind,payload,config={}){
   const root=config.productRoot||fileURLToPath(new URL('./isolated-product-files/',import.meta.url));
   if(!isAbsolute(root)||basename(root)!=='isolated-product-files')throw Error('Dedicated isolated file root required');
   mkdirSync(join(root,'86000'),{recursive:true});
-  execFileSync(docker,['cp',app+':/tmp/aione-selection-acceptance/template.xlsx',join(root,'template.xlsx')],{windowsHide:true});
+  execFileSync(docker,['cp',app+':/home/frappe/frappe-bench/sites/aione-selection-acceptance/template.xlsx',join(root,'template.xlsx')],{windowsHide:true});
   if(payload.action==='acknowledge'){
    const code=payload.payload.data.item_code;
    if(!/^(qat|zsq)\d+$/.test(code))throw Error('Unexpected isolated product path');
-   execFileSync(docker,['cp',join(root,'86000',code),app+':/tmp/aione-selection-acceptance/86000/'],{windowsHide:true});
+   execFileSync(docker,['cp',join(root,'86000',code),app+':/home/frappe/frappe-bench/sites/aione-selection-acceptance/86000/'],{windowsHide:true});
   }
  }
  const code=`import os,json,sys,frappe

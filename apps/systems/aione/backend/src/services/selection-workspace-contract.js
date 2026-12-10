@@ -26,6 +26,17 @@ export const BINDINGS = {
   custom_aione_ads: ["operations", "number"],
   custom_aione_other: ["operations", "number"],
 };
+// Optional empty text may be omitted by validation and restored as "" by
+// recognition. That representation change is not a new selection decision.
+export function decisionFacts(value) {
+  const keys = [...Object.keys(BINDINGS).filter(k => !['brand','custom_主要材质1'].includes(k)),
+    'sourceUrl','referenceLinks','referencePrices','salesPlatform','marketReferencePrice',
+    'selectionRationale','operatingStrategy','custom_aione_coupon_mode','custom_aione_coupon_amount'];
+  return Object.fromEntries(keys.map(k => {
+    const v = value?.[k] === '' ? undefined : value?.[k];
+    return [k, v ?? (k === 'custom_aione_coupon_mode' ? '百分比' : k === 'custom_aione_coupon_amount' ? 0 : undefined)];
+  }));
+}
 export const GROUPS = [
   { id: "sales", label: "销售方案", icon: "store", region: "aside" },
   { id: "source", label: "采购来源", region: "main", hidden: true },

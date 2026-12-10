@@ -49,6 +49,7 @@ import {
 } from "../services/selection-file-contract.js";
 import {
   BINDINGS,
+  decisionFacts,
   confirmationIssues,
   fieldsFor,
   defaultLayout,
@@ -967,23 +968,6 @@ export function createSelectionWorkspaceRouter(
           } else data[key] = previous?.selection_workspace.data[key] || "";
       }
     }
-    const decisionKeys = [
-      ...Object.keys(BINDINGS).filter(
-        (k) => !["brand", "custom_主要材质1"].includes(k),
-      ),
-      "sourceUrl",
-      "referenceLinks",
-      "referencePrices",
-      "salesPlatform",
-      "marketReferencePrice",
-      "selectionRationale",
-      "operatingStrategy",
-      "custom_aione_coupon_mode",
-      "custom_aione_coupon_amount",
-    ];
-    const decisionFacts = (value) =>
-      Object.fromEntries(decisionKeys.map((k) => [k, value?.[k] ??
-        (k === 'custom_aione_coupon_mode' ? '百分比' : k === 'custom_aione_coupon_amount' ? 0 : undefined)]));
     const keepConfirmation =
       previous?.selection_workspace.status === "confirmed" &&
       previous.selection_workspace.pricing?.parameterVersion === s.version &&
