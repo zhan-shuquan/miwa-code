@@ -66,8 +66,8 @@ function actorHeaders() {
   return headers;
 }
 
-export async function aioneApi(path, options = {}) {
-  const prefix = '/api/v1/selection-workspace';
+export async function aioneApi(path, options = {}, transport = {}) {
+  const prefix = transport.selectionPrefix || '/api/v1/selection-workspace';
   const relative = path.startsWith(prefix) ? path.slice(prefix.length) : '';
   const transferable = /^\/records\/[^/?]+(?:\/assets)?$/.test(relative) || ['/records','/sku-file','/pool/collect', '/pool/preflight'].includes(relative);
   const transferMethod=/^\/records\/[^/?]+$/.test(relative)?'PATCH':'POST';
@@ -75,28 +75,30 @@ export async function aioneApi(path, options = {}) {
     const bytes = new TextEncoder().encode(options.body);
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
     for (let attempt = 0; attempt < 2; attempt++) {
-    const transfer = await aioneApi(prefix + '/upload-transport', { method: 'POST', body: JSON.stringify({ path: relative, size: bytes.length, sha256: hash }) });
+    const transfer = await aioneApi(prefix + '/upload-transport', { method: 'POST', body: JSON.stringify({ path: relative, size: bytes.length, sha256: hash }) },transport);
     try {
       for (let offset = 0, part = 0; offset < bytes.length; offset += transfer.chunkBytes, part++) {
         let binary = '';
         const chunk = bytes.subarray(offset, offset + transfer.chunkBytes);
         for (let i = 0; i < chunk.length; i += 16384) binary += String.fromCharCode(...chunk.subarray(i, i + 16384));
-        await aioneApi(prefix + '/upload-transport/' + transfer.id + '/' + part, { method: 'PUT', body: JSON.stringify({ base64: btoa(binary) }), signal: options.signal });
+        await aioneApi(prefix + '/upload-transport/' + transfer.id + '/' + part, { method: 'PUT', body: JSON.stringify({ base64: btoa(binary) }), signal: options.signal },transport);
       }
-      return await aioneApi(path, { ...options, body: JSON.stringify({ uploadTransportId: transfer.id }) });
+      return await aioneApi(path, { ...options, body: JSON.stringify({ uploadTransportId: transfer.id }) },transport);
     } catch (error) {
       // Only an explicit pre-execution transport rejection is safe to replay.
       // A renewed transport still requires the same authenticated employee.
       if (attempt || error.status !== 404 || error.message !== '上传已过期或无权限') throw error;
     } finally {
-      await aioneApi(prefix + '/upload-transport/' + transfer.id, { method: 'DELETE' }).catch(() => {});
+      await aioneApi(prefix + '/upload-transport/' + transfer.id, { method: 'DELETE' },transport).catch(() => {});
     }
     }
   }
-  const base = getAioneApiBaseUrl();
+  const base = transport.baseUrl ?? getAioneApiBaseUrl();
+  const headers = new Headers(actorHeaders());
+  new Headers(options.headers || {}).forEach((value,key)=>headers.set(key,value));
   const response = await fetch(`${base}${path}`, {
     ...options,
-    headers: { ...actorHeaders(), ...(options.headers || {}) },
+    headers,
     cache: "no-store"
   });
   let payload = null;

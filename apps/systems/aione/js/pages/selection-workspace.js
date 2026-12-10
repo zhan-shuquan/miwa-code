@@ -1610,7 +1610,7 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
     }
     assessmentWorkspace=createAssessmentWorkspace({root:content,boot,getRecord:()=>record,getData:()=>data,getPricing:()=>pricing,ensureDraft,api,imageUrl,signal,report,icon,renderIcons:renderSemanticIcons,
       onSaved:(saved,rationale)=>{record={...record,...saved};data.selectionRationale=rationale;updateHeader();assessmentWorkspace.show(content.querySelector('[data-workspace-tab][aria-pressed="true"]')?.dataset.workspaceTab||'entry');}});
-    assessmentWorkspace.show('entry');
+    assessmentWorkspace.show(content.querySelector('[data-workspace-tab][aria-pressed="true"]')?.dataset.workspaceTab || 'entry');
     drawProfit();
     options.onReady?.({content,getRecord:()=>record,getData:()=>data,save,switchTab:switchWorkspace,hasUnsavedAssessment:()=>!!assessmentWorkspace?.dirty,dispose:()=>controller.abort()});
   }

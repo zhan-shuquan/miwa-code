@@ -1,4 +1,5 @@
 import { openMaterialImport } from "./material-import.js";
+import { aioneApi } from "../../js/services/aione-api-client.js";
 import { initSelectionWorkspace } from "../../js/pages/selection-workspace.js";
 import { initSelectionPool } from "../../js/pages/selection-pool.js";
 import { mountPersistentMature } from "./mature-bridge.js";
@@ -10,15 +11,11 @@ const request = (path, options = {}) =>
     {...options,headers:{...options.headers,...(formal?{'x-aione-request':'1'}:{})}},
   );
 async function api(path, method = "GET", body) {
-  const r = await fetch(base + path, {
+  return aioneApi(base + path, {
     method,
     headers: { "content-type": "application/json", ...(formal?{"x-aione-request":"1"}:{}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const data = await r.json();
-  if (!r.ok)
-    throw Object.assign(Error(data.error || "请求失败"), { status: r.status });
-  return data;
+  },{baseUrl:'',selectionPrefix:base});
 }
 export async function mountPersistentSelection(root, id, scope = "all") {
   if(formal){
@@ -26,13 +23,23 @@ export async function mountPersistentSelection(root, id, scope = "all") {
     const host=root.querySelector('[data-selection-host]');
     try{
       await api('/mode');
-      if(!id&&scope==='pool'){host.textContent='选品池到录入的候选衔接尚未开放；本轮请从原导航的「选品一览」新增并保存资料。';return;}
+      if(!id&&scope==='pool'){
+        root.classList.remove('pw-mature');
+        await initSelectionPool(host,{
+          initialScope:'pending',
+          api:(p,m,b)=>api('/pool'+p,m,b),
+          workspaceApi:(path,options={})=>api(String(path).replace(/^\/api\/v1\/selection-workspace/,''),options.method||'GET',options.body?JSON.parse(options.body):undefined),
+          imageUrl:async(path)=>{const r=await request(path);if(!r.ok)throw Error('图片读取失败');return URL.createObjectURL(await r.blob());},
+          download:async(path,options={})=>{const r=await request(path);if(!r.ok)throw Error('导出失败');const url=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=url;a.download=options.fileName||'selection-pool.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
+        });
+        return;
+      }
       const draft=new URLSearchParams(location.hash.split('?')[1]).get('new')==='1';
       root.classList.toggle('pw-mature',Boolean(id||draft));
       await initSelectionWorkspace(host,id||draft?'entry':'list',{
         api,fetch:request,query:id?new URLSearchParams({id}).toString():'',allowFinalization:false,
         isolatedList:true,allowCreate:true,allowedListActions:['edit','archive','restore'],
-        onNavigate:(view,target)=>{location.hash='#/product-home?'+new URLSearchParams({view:'entry',scope:'all',...(view==='entry'&&!target?{new:'1'}:{}),...(target?{id:target}:{})});}
+        onNavigate:(view,target)=>{location.hash='#/product-home?'+new URLSearchParams({view:'entry',scope:view==='pool'?'pool':'all',...(view==='entry'&&!target?{new:'1'}:{}),...(target?{id:target}:{})});}
       });
     }catch(e){host.textContent=e.status===401?'请使用本人AIONE账号登录后重试。':e.message;}
     return;

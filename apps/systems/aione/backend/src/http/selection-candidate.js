@@ -37,17 +37,22 @@ export function createSelectionCandidate(pool, auth, {
   router.get('/mode',(_req,res)=>res.json({enabled:true,candidate:true,storage:'isolated',erpWrites:false}));
   router.use((req,res,next)=>{
     const p=req.path,m=req.method;
-    const read=m==='GET'&&(/^\/(bootstrap|records|export)$/.test(p)||/^\/records\/[^/]+(?:\/assets\/[^/]+|\/package)?$/.test(p));
-    const create=m==='POST'&&['/records','/sku-file','/calculate','/import'].includes(p);
+    const read=m==='GET'&&(/^\/(bootstrap|records|export)$/.test(p)||/^\/records\/[^/]+(?:\/assets\/[^/]+|\/package|\/sample-image-index)?$/.test(p));
+    const create=m==='POST'&&['/records','/sku-file','/calculate','/sku-pricing','/identify','/import'].includes(p);
     const draft=m==='PATCH'&&/^\/records\/[^/]+$/.test(p);
     const assets=['POST','PUT','DELETE'].includes(m)&&/^\/records\/[^/]+\/assets(?:\/[^/]+)?$/.test(p);
     const batch=m==='POST'&&p==='/batch'&&['edit','archive','restore'].includes(req.body?.action);
+    const preferences=m==='PUT'&&p==='/preferences';
     const assessment=m==='PUT'&&/^\/records\/[^/]+\/assessments$/.test(p);
-    if(!read&&!create&&!draft&&!assets&&!batch&&!assessment)return res.status(403).json({error:'候选仅开放资料录入和保存；正式确认、ERP提交、连接器及外部自动读取未开放'});
+    const poolRead=m==='GET'&&/^\/pool\/(bootstrap|records|export|records\/[^/]+(?:\/assets\/[^/]+)?)$/.test(p);
+    const poolWrite=m==='POST'&&(['/pool/preflight','/pool/collect'].includes(p)||(p==='/pool/action'&&['claim','return','abandon','archive'].includes(req.body?.action)));
+    const reports=m==='POST'&&/^\/records\/[^/]+\/(market-report|sample-report|sample-logistics)$/.test(p);
+    const upload=(m==='POST'&&p==='/upload-transport')||(m==='PUT'&&/^\/upload-transport\/[^/]+\/\d+$/.test(p))||(m==='DELETE'&&/^\/upload-transport\/[^/]+$/.test(p));
+    if(!read&&!create&&!draft&&!assets&&!batch&&!assessment&&!preferences&&!poolRead&&!poolWrite&&!reports&&!upload)return res.status(403).json({error:'候选不开放正式确认、ERP提交、连接器及人员权限修改'});
     if(assets&&req.body?.sourceUrl)return res.status(403).json({error:'候选不开放外部图片抓取，请上传文件'});
     next();
   });
-  router.use(createSelectionWorkspaceRouter(pool,{costUrl}));
+  router.use(createSelectionWorkspaceRouter(pool,{costUrl,allowRemoteFetch:false,allowReportSync:false}));
   router.use((error,_req,res,_next)=>res.status(error.statusCode||error.status||400).json({error:error.statusCode||error.status?error.message:'候选资料操作失败'}));
   return router;
 }

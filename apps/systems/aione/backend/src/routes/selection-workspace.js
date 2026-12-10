@@ -67,6 +67,8 @@ export function createSelectionWorkspaceRouter(
   {
     allowTestIdentities = false,
     costUrl,
+    allowRemoteFetch = true,
+    allowReportSync = true,
     connectorToken,
     reviewedRuleHash,
     reviewedIdentificationHash,
@@ -350,8 +352,8 @@ export function createSelectionWorkspaceRouter(
       cached:!directory || Date.now()-Date.parse(directory.receivedAt)>180000});
   }));
   mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person,employees,canAssign:req=>admin(req.aioneIdentity)||req.selectionManager});
-  mountMarketReport(router,{run,tx,row,view,pool,config,calculate,event,actor});
-  mountSelectionReport(router,{run,tx,row,view,pool,config,calculate,event,actor},{kind:'sample',label:'样品测试报告',render:sampleReportHtml,prepare:sampleLogisticsComparison});
+  mountMarketReport(router,{run,tx,row,view,pool,config,calculate,event,actor,allowReportSync});
+  mountSelectionReport(router,{run,tx,row,view,pool,config,calculate,event,actor,allowReportSync},{kind:'sample',label:'样品测试报告',render:sampleReportHtml,prepare:sampleLogisticsComparison});
   router.post('/records/:id/sample-logistics',run(async(req,res)=>{const r=await row(req,req.params.id);if(r.record_version!==Number(req.body.version))fail('资料已更新，请重新打开',409);const snapshot=await config('erp'),record=view(r);if(req.body.sample){const prior=record.assessments?.sample||{};const draft=validateSampleExtras(req.body.sample,{rules:snapshot.selectionAssessmentRules||ASSESSMENT_RULES,previous:prior,market:record.assessments?.market||{},assetIds:sampleIds(r),data:record.data,methods:snapshot.settings.logistics.filter(m=>m.enabled),packaging:snapshot.settings.fees.filter(f=>f.enabled&&f.category==='中国包装').map(f=>f.fee_key)});record.assessments={...record.assessments,sample:{...prior,...draft}};}res.json(await sampleLogisticsComparison(record,snapshot,calculate));}));
   router.get(
     "/bootstrap",
@@ -1382,6 +1384,7 @@ export function createSelectionWorkspaceRouter(
       if (b.kind && !["product", "market", "auxiliary", "sample"].includes(b.kind)) fail("附件用途无效");
       const auxiliary = b.kind === "auxiliary", sample = b.kind === "sample";
       if (b.sourceUrl) {
+        if (!allowRemoteFetch) fail('候选请上传原始图片文件，未开放外部图片抓取',403);
         if (b.kind === 'market' || sample || auxiliary || b.base64) fail('图片网址导入请求无效');
         try { b = await fetchSelectionImage(String(b.sourceUrl), uploadPolicy.maxBytes); }
         catch (error) { fail(error.message, 422); }
@@ -1759,6 +1762,7 @@ export function createSelectionWorkspaceRouter(
       snapshot,
       employees,
       employeeTable,
+      allowRemoteFetch,
     }),
   );
   return router;
