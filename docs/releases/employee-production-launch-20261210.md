@@ -2,7 +2,14 @@
 
 状态：工程验收中，未申请执行生产切换，未合并 main。候选验收通过不等于正式上线。
 
-最新代码版本 `c47e41c3af942fdb09be4e04d8b8f5f2402355a8`：干净 Git 导出后本地 Docker Build 成功，镜像内服务依赖加载、断网 XLSX 兼容检查通过；Vercel 候选 `dpl_Gp57rbQbALSJ71tRmmwjBNtykXj8` READY，原页面与新增模块 HTTP 200，匿名运行配置及候选业务接口均 401。最终静态检查范围含检查工具及新增回归，共 107 个文件通过。参见[脱敏证据](evidence/employee-launch-engineering-20261210.json)。这次尚未完成最终提交的云端登录业务复验，不能用 HTTP 200 代替。
+历史构建节点 `c47e41c3af942fdb09be4e04d8b8f5f2402355a8`：干净 Git 导出后本地 Docker Build 成功，镜像内服务依赖加载、断网 XLSX 兼容检查通过；Vercel 候选 `dpl_Gp57rbQbALSJ71tRmmwjBNtykXj8` READY，原页面与新增模块 HTTP 200，匿名运行配置及候选业务接口均 401。最终静态检查范围含检查工具及新增回归，共 107 个文件通过。参见[脱敏证据](evidence/employee-launch-engineering-20261210.json)。这次尚未完成最终提交的云端登录业务复验，不能用 HTTP 200 代替。
+
+
+## 当前收口进度
+
+候选代码已提交并推送 70b455a6d560ebb2060cd80e78145ec41e64b737。117 个发布文件语法/Lint、现有两个运行边界模块 Type Check 及样品 SKU 标签回归通过。前端 dpl_GUYvWBjAMdBHefDfeEtU87YawBV5 READY；后端 Cloud Build 460484f9-b593-4dcf-8da2-971dc10049a3 仍待完成核验。固定候选分支来源配置已准备，涉及正式认证配置，等待经营者批准。尚不宣称最终云端业务复验通过。
+
+已完成的新增证据：[Drive 出站](drive-outbound-cloud-evidence-20261210.md)、[正式数据隔离恢复](formal-isolated-restore-20261210.md)、[迁移及回滚审查](production-data-rollback-review-20261210.md)。下列较早版本检查保留为历史证据，不代表当前部署版本。
 
 ## 交付边界
 
@@ -20,7 +27,7 @@
 
 ## 本轮修正及证据
 
-最新后端提交 `c47e41c3af942fdb09be4e04d8b8f5f2402355a8` 的 Cloud Build `33888a3f-33ed-4964-a653-91a0b743f226` 成功。按镜像摘要部署独立候选服务至 `aione-acceptance-api-00006-qnf`，未更改其数据库配置或正式服务。此前 00005 对应 dcc973e。
+历史后端提交 `c47e41c3af942fdb09be4e04d8b8f5f2402355a8` 的 Cloud Build `33888a3f-33ed-4964-a653-91a0b743f226` 成功。按镜像摘要部署独立候选服务至 `aione-acceptance-api-00006-qnf`，未更改其数据库配置或正式服务。此前 00005 对应 dcc973e。
 
 发现原页面根据域名固定连接 `/api/v1/selection-candidate`。新增经过既有身份认证的 `/api/v1/selection-runtime` 配置接口：默认候选模式，正式模式必须明确开启员工认证和选品服务。前端只接受两种预定义路径，不接受任意外部地址。配置或服务错误不跨库降级；仅旧后端 404 保留原候选兼容行为。正式确认与 ERP 写入仍由独立服务端开关控制，不随网页切换自动开启。
 
@@ -97,12 +104,12 @@
 - 正式员工不同角色及已撤销人员的端到端权限验收；当前账号状态复核。
 - 有效数据清单、隔离迁移演练、正式备份恢复与可执行回滚。
 - 正式选品运行配置、成本服务、资料目录、连接器和 ERP 目标审核；候选 ERP 成功不能代替生产目标审批。
-- Drive 出站复制及远端哈希回执尚未完成。候选 PostgreSQL 手动及定时触发的备份恢复均已通过。
+- Drive 出站实际复制、41/4 份文件远端核对及候选 PostgreSQL 手动/定时恢复已通过。正式 AIONE 只读快照的 84 张表隔离恢复也已通过，见专项证据；最终页面复验仍单列。
 - 新代码的候选部署及云端原页面回归；手机真实员工、中国网络和 PC 商店分别跟进。
 
 ## 待提交的生产变更申请
 
-本轮只读核对正式服务 `aione-backend-current`：就绪 revision `aione-backend-current-00379-jab`，镜像标签 `selection-debfd728f1959eca3ffcb5081631da7f1a4dcd1c`；员工认证与选品服务均为 `true`，`AIONE_FORMAL_ITEM_INTAKE=1`，成本服务为 `http://127.0.0.1:8755`，未配置新增的 `AIONE_SELECTION_RELEASE_MODE`。因此不得直接切换页面：必须先审核正式库迁移、实际 ERP 连接目标、连接器状态与权限，再决定正式确认开放范围。本次未修改这些配置。
+正式实际流量基线为 `aione-backend-current-auth-origin-188c3c`，镜像摘要 `8157cc4f501995ff179993fecd338586b0ec47a456914ed1cbe917160369d2bc`。00379 只是曾观察到的 latestReady，不能据此推断线上参数。正式上线须从实际承接流量的 revision 再核对运行模式、ERP 目标、连接器及权限，不能直接套用候选配置。认证补丁以外的生产配置本轮未修改。
 
 正式运行依赖：本机任务 `MIWA-AIONE-ERP8081-ProductionConnector` 只读检查为 Running，使用 PowerShell 进程。独立候选连接器已常驻云端，不代表正式 ERP 同步也已迁云。正式同步仍有本机运行依赖；本轮没有停止、迁移或修改该生产任务，也没有迁移生产 ERP。此运行依赖须列入生产维护与故障恢复安排，不能宣称正式系统已完全摆脱本机。
 

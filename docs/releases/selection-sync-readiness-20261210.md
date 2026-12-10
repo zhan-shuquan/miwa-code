@@ -1,6 +1,6 @@
 # Candidate selection file synchronization — readiness
 
-Status: historical pre-migration checkpoint. Current cloud runtime and evidence are recorded in `../architecture/aione-cloud-acceptance.md` and `selection-candidate-acceptance-20261210.md`. The dedicated host, isolated ERP and connector have since been deployed and restart recovery verified. Drive outbound copy/readback remains unverified. WPS API integration is explicitly deferred by the owner and is not a prerequisite for the approved selection business loop. This document is not a production release approval.
+Status: historical pre-migration checkpoint. Current cloud runtime and evidence are recorded in `../architecture/aione-cloud-acceptance.md` and `selection-candidate-acceptance-20261210.md`. The dedicated host, isolated ERP and connector have since been deployed and restart recovery verified. Drive outbound copy/readback has since passed for 41 and 4 files; see `drive-outbound-cloud-evidence-20261210.md`. WPS API integration is explicitly deferred by the owner and is not a prerequisite for the approved selection business loop. This document is not a production release approval.
 
 ## Confirmed business contract
 
