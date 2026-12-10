@@ -1,3 +1,4 @@
+import {selectionErpWritesEnabled, requireSelectionErpWrites} from '../services/selection-erp-write-policy.js';
 import {ASSESSMENT_RULES} from '../../../js/services/selection-assessment.js';
 import {connectorAudit} from '../services/connector-audit.js';
 import {validateSampleExtras} from '../services/sample-testing-contract.js';
@@ -270,6 +271,7 @@ export function createSelectionWorkspaceRouter(
     "/connector/claim",
     integration,
     run(async (req, res) => {
+      if (!selectionErpWritesEnabled()) return res.json({jobs:[], paused:true});
       await putConfig("connection", { lastSeen: new Date().toISOString() });
       const jobs = await tx(async (c) => {
         const selected = (
@@ -1114,6 +1116,7 @@ export function createSelectionWorkspaceRouter(
     "/batch",
     run(async (req, res) => {
       const { action, items, patch } = req.body;
+      if (['confirm','submit'].includes(action)) requireSelectionErpWrites();
       if (
         !Array.isArray(items) ||
         !items.length ||

@@ -1,3 +1,4 @@
+import {selectionErpWritesEnabled} from '../services/selection-erp-write-policy.js';
 import { recoverDirectoryFiles } from '../services/selection-directory-recovery.js';
 import { mountCloudStatus } from '../services/selection-cloud-status.js';
 import { Router } from "express";
@@ -50,6 +51,7 @@ export function createSelectionERPCommands({ pool, tx, integration }) {
   router.post(
     "/claim",
     run(async (req, res) => {
+      if (!selectionErpWritesEnabled()) return res.json({jobs:[], paused:true});
       const jobs = await tx(async (c) => {
         await c.query(
           "SELECT pg_advisory_xact_lock(hashtext('selection-number-flow'))",
