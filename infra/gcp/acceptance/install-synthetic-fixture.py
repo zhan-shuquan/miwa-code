@@ -9,12 +9,17 @@ p=json.loads(pathlib.Path('/tmp/candidate-parameters.private.json').read_text())
 assert hashlib.sha256(p['rules']['source'].encode()).hexdigest()==p['rules']['sha256']=='de9b3f839877bf0528f99fbbc44236400d2de32e47b91a8351446c521239ccf1'
 assert not frappe.db.count('Item'),'Initial fixture only; existing business records must be preserved'
 frappe.flags.miwa_automation_internal=True
+for name,parent in [('All Item Groups',''),('Products','All Item Groups')]:
+    if not frappe.db.exists('Item Group',name):
+        frappe.get_doc(dict(doctype='Item Group',item_group_name=name,parent_item_group=parent,is_group=1)).insert(ignore_permissions=True)
 def ensure(kind,name,values):
     if frappe.db.exists(kind,name):return frappe.get_doc(kind,name)
     return frappe.get_doc(dict(doctype=kind,**values)).insert(ignore_permissions=True)
 for name in p['uoms']:ensure('UOM',name,dict(uom_name=name))
 for name in p['brands']:ensure('Brand',name,dict(brand=name))
 for name,value in p['priceLists'].items():ensure('Price List',name,value)
+selling=p['settings']['selling_price_list']
+ensure('Price List',selling,dict(price_list_name=selling,currency='JPY',selling=1,buying=0,enabled=1))
 pending=list(p['categories'])
 while pending:
     ready=[x for x in pending if not x.get('parent_item_group') or frappe.db.exists('Item Group',x['parent_item_group'])]
@@ -30,6 +35,8 @@ for x in p['exchange']:
     ensure('Currency Exchange',x['name'],dict(date=x['date'],from_currency='CNY',to_currency='JPY',exchange_rate=x['exchange_rate'],for_buying=1,for_selling=1))
 ensure('Server Script','AIONE-统一成本定价-TEST',dict(name='AIONE-统一成本定价-TEST',script_type='DocType Event',reference_doctype='Item',doctype_event='Before Validate',script=p['rules']['source'],disabled=0))
 company='AIONE Acceptance'
+ensure('Warehouse Type','Transit',dict(name='Transit'))
+ensure('Gender','Male',dict(gender='Male'))
 ensure('Company',company,dict(company_name=company,abbr='AQA',default_currency='JPY',country='Japan'))
 from miwa_ai.employee_product_directory import install as directory_install
 from miwa_ai.selection_product_intake import install as intake_install
@@ -43,8 +50,16 @@ for label in ['采购URL','商品长标题（中文）','单个采购价（CNY�
 w.save(root/'template.xlsx')
 from miwa_ai import product_paths
 settings=frappe.get_single(product_paths.CONFIG)
+settings.enabled=0
+settings.auto_publish=0
+settings.marker_mode=1
+settings.marker_depth=2
+settings.marker_interval=5
+settings.marker_code_pattern=r'^(qat|zsq)\d+$'
 settings.root=str(root)
-settings.windows_root='/srv/aione-acceptance/isolated-product-files'
+# Preserve the existing ERP Windows-root contract; the cloud adapter maps this
+# explicit synthetic root to its separately validated Linux host directory.
+settings.windows_root=r'C:\AIONE-Candidate'
 settings.custom_selection_directory_map=json.dumps({'zsq':'86000'})
 settings.custom_selection_template='template.xlsx'
 settings.save(ignore_permissions=True)

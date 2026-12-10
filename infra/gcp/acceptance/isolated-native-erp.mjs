@@ -52,5 +52,10 @@ except Exception as error:
 finally:frappe.destroy()
 `;
  const out=execFileSync(docker,['exec','-i','-w','/home/frappe/frappe-bench',app,'env/bin/python','-c',code],{input:JSON.stringify({kind,payload}),encoding:'utf8',maxBuffer:2*1024*1024,windowsHide:true});
- return JSON.parse(out.trim().split('\n').at(-1));
+ const result=JSON.parse(out.trim().split('\n').at(-1));
+ if(kind==='files'&&payload.action!=='acknowledge'&&result.status==='succeeded'){
+  if(result.result?.root!=='C:\\AIONE-Candidate'||config.productRoot!=='/srv/aione-acceptance/isolated-product-files')throw Error('Unapproved candidate host path mapping');
+  result.result.root=config.productRoot;
+ }
+ return result;
 }
