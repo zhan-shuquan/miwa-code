@@ -1058,6 +1058,11 @@ export function createSelectionWorkspaceRouter(
     "/records/:id",
     run(async (req, res) => {
       const r = await row(req, req.params.id);
+      const jobs = (await pool.query(
+        "SELECT id,status,result,updated_at FROM selection_erp_jobs WHERE selection_id=$1 ORDER BY created_at DESC",
+        [r.id],
+      )).rows;
+      r.erp_job_status = jobs[0]?.status;
       const allAssets = (
         await pool.query(
           "SELECT id,filename,content_type,position FROM selection_workspace_assets WHERE selection_id=$1 ORDER BY position,created_at",
@@ -1090,12 +1095,7 @@ export function createSelectionWorkspaceRouter(
             [r.id],
           )
         ).rows,
-        jobs: (
-          await pool.query(
-            "SELECT id,status,result,updated_at FROM selection_erp_jobs WHERE selection_id=$1 ORDER BY created_at DESC",
-            [r.id],
-          )
-        ).rows,
+        jobs,
       });
     }),
   );
