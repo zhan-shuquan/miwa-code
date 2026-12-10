@@ -19,6 +19,7 @@ export function nativeERP(kind,payload,config={}){
    const code=payload.payload.data.item_code;
    if(!/^(qat|zsq)\d+$/.test(code))throw Error('Unexpected isolated product path');
    execFileSync(docker,['cp',join(root,'86000',code),app+':/home/frappe/frappe-bench/sites/aione-selection-acceptance/86000/'],{windowsHide:true});
+   execFileSync(docker,['exec','--user','0',app,'chown','-R','frappe:frappe','/home/frappe/frappe-bench/sites/aione-selection-acceptance/86000/'+code],{windowsHide:true});
   }
  }
  const code=`import os,json,sys,frappe

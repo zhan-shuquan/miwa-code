@@ -21,7 +21,7 @@ trap 'if $was_active; then systemctl start aione-acceptance-worker; fi' EXIT
 docker exec aione-selection-candidate-db sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --single-transaction --routines --events --databases restore_verify' | gzip > "$target/erp.sql.gz.partial"
 gzip -t "$target/erp.sql.gz.partial"
 mv "$target/erp.sql.gz.partial" "$target/erp.sql.gz"
-docker exec aione-selection-candidate-erp tar -C /home/frappe/frappe-bench -czf - sites > "$target/sites.tar.gz.partial"
+docker exec --user 0 aione-selection-candidate-erp tar -C /home/frappe/frappe-bench -czf - sites > "$target/sites.tar.gz.partial"
 gzip -t "$target/sites.tar.gz.partial"
 mv "$target/sites.tar.gz.partial" "$target/sites.tar.gz"
 paths=(state isolated-product-files secrets)
