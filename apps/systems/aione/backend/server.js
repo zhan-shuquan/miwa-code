@@ -23,6 +23,7 @@ import { resolveAioneGoogleIdentity } from "./src/http/google-auth.js";
 import { createSelectionWorkspaceRouter } from './src/routes/selection-workspace.js';
 import {selectionRuntime} from './src/services/selection-runtime.js';
 import {createEmployeeAuthHttp} from './src/http/employee-auth.js';
+import {employeeAuthOrigins} from './src/auth/trusted-origins.js';
 import {createEmployeeAuthAdminRouter} from './src/routes/employee-auth-admin.js';
 
 const app = express();
@@ -110,7 +111,7 @@ const employeeAuthEnabled=process.env.AIONE_EMPLOYEE_AUTH_ENABLED==='true';
 const activationEnabled=process.env.AIONE_EMPLOYEE_ACTIVATION_ENABLED==='true';
 // ERP employment state is the invitation scope; no per-employee deployment allowlist.
 const allowActiveEmployees=true;
-const employeeAuth=employeeAuthEnabled?createEmployeeAuthHttp(pool,{googleClientId:process.env.AIONE_GOOGLE_CLIENT_ID,activationEnabled,allowActiveEmployees}):null;
+const employeeAuth=employeeAuthEnabled?createEmployeeAuthHttp(pool,{origins:employeeAuthOrigins(process.env.AIONE_AUTH_ORIGINS),googleClientId:process.env.AIONE_GOOGLE_CLIENT_ID,activationEnabled,allowActiveEmployees}):null;
 if(employeeAuth) {
   app.use('/api/v1/auth',employeeAuth.router);
 }
