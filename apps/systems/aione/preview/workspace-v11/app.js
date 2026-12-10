@@ -201,7 +201,7 @@ function top() {
   return `<div class="pw-notice"><strong>统一商品工作台 V1.0 · 最终设计验收</strong><span>仅本机演示；业务操作不写入正式系统。</span><label>演示视角 <select data-role>${["employee-a", "employee-b", "manager"].map((id) => `<option value="${id}" ${role === id ? "selected" : ""}>${name(id)}</option>`).join("")}</select></label></div><p><a href="/preview/cooperation/index.html">外部合作端（隔离演示）</a> · <a href="/#/product-home?view=cooperation">内部合作验收</a></p><p><button data-mature-demo>打开成熟模块验收样例（隔离）</button></p><p data-message role="status" hidden></p>`;
 }
 function render() {
-  if(formal && (currentView!=='discovery'||selectedId)){root.textContent='请返回商品发现；其他业务范围本次不变更。';return;}
+  if(formal && !((currentView==='discovery'&&!selectedId)||currentView==='entry')){root.textContent='请返回商品发现；其他业务范围本次不变更。';return;}
   disposeMature();
   root.classList.toggle("pw-mature", Boolean(selectedId && stage === 1));
   root.innerHTML = top();

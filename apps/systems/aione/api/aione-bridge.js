@@ -219,7 +219,12 @@ export default async function handler(req, res) {
     const cloudRunToken = await getCloudRunIdToken(env);
     const body = await readBody(req);
     const query = requestUrl.searchParams.toString();
-    const upstreamUrl = `${env.backendUrl}/api/${rawPath}${query ? `?${query}` : ""}`;
+    // The candidate shares canonical login but never changes the destination of
+    // existing business APIs. Its tagged revision has no production traffic.
+    const candidatePath = /^v1\/selection-candidate(?:\/|$)/.test(rawPath);
+    const upstreamBase = candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : env.backendUrl;
+    if(candidatePath && upstreamBase !== 'https://selection-acceptance---aione-backend-current-jjlnxogxta-an.a.run.app')throw Error('Selection candidate is not enabled');
+    const upstreamUrl = `${upstreamBase}/api/${rawPath}${query ? `?${query}` : ""}`;
     const upstream = await fetch(upstreamUrl, {
       method: req.method,
       headers: forwardHeaders(req, cloudRunToken),

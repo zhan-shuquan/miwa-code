@@ -50,6 +50,7 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
   const request = options.fetch || (options.api ? async () => { throw Error('隔离传输未配置文件读取'); } : window.fetch.bind(window));
   const requestBase = options.api ? '' : getAioneApiBaseUrl();
   const navigate = (view,id) => {
+    if(options.onNavigate)return options.onNavigate(view,id);
     if (options.containerNavigation) location.hash = '#/product-home?' + new URLSearchParams({view:'entry',scope:view==='pool'?'pool':(options.listScope||'all'),...(id?{id}:{})});
     else if (!options.preserveRoute) defaultNavigate(view,id);
   };
@@ -1696,7 +1697,7 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
       if ((options.allowedListActions && !options.allowedListActions.includes(button.dataset.action)) || (options.allowFinalization === false && button.dataset.action === 'submit')) button.remove();
     });
     if (options.isolatedList) {
-      content.querySelector('[data-new]')?.remove();
+      if(!options.allowCreate)content.querySelector('[data-new]')?.remove();
       content.querySelector('[data-import]')?.remove();
       host.querySelectorAll('[data-nav="layout"],[data-nav="sync"]').forEach(button=>button.remove());
     }
