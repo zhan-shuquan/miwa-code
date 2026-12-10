@@ -1,0 +1,81 @@
+{
+  "readOnly": true,
+  "moduleHashes": {
+    "selection_product_intake": "20bbc3143407f3bf2b77943f3ab4bdb6e2d1b76b263b5b9352a14663ee374d61",
+    "selection_product_files": "fc3e4fae5dc8d04c1b30bc415d5538e38160a5b13dab1388cf4afd5e79068329",
+    "selection_numbering": "3939eaf01032945bd565b51066192f5100f06460729ef187bf7fcfa62ab76e51",
+    "quick_variants": "b25e6d159100abd0268e1dabb7fb6b775027a0a7809148dbe4224dc014739910",
+    "selection_provenance": "9962d18b6e73550beb1bc248404417bc90db0f728099496f2be020e5b938a364",
+    "product_paths": "b0d58146eedfd9862d5864756bde4358765cb974e66955a0680ef8944cffbde3",
+    "employee_product_directory": "a5c77c54e82dc8cf7a026a57b6cbe60bbea1e3d124ad34520805418d85d36984",
+    "sku_identity": "1a8d1644dac48e19305271d6dfdcb1dcca8b882bf2d4ffcec6d9ffa985ab6c73"
+  },
+  "missingItemFields": [],
+  "costRule": {
+    "present": true,
+    "enabled": true,
+    "sha256": "de9b3f839877bf0528f99fbbc44236400d2de32e47b91a8351446c521239ccf1"
+  },
+  "folderAutomation": {
+    "enabled": 1,
+    "auto_publish": 1,
+    "marker_mode": 1
+  },
+  "directoryReadiness": [
+    {
+      "memberId": "86000",
+      "prefix": "zsq",
+      "directoryExists": true,
+      "mappingMatches": true
+    },
+    {
+      "memberId": "86001",
+      "prefix": "zjl",
+      "directoryExists": true,
+      "mappingMatches": true
+    },
+    {
+      "memberId": "86004",
+      "prefix": "lby",
+      "directoryExists": true,
+      "mappingMatches": true
+    },
+    {
+      "memberId": "86005",
+      "prefix": "cyh",
+      "directoryExists": true,
+      "mappingMatches": true
+    },
+    {
+      "memberId": "86008",
+      "prefix": "hsj",
+      "directoryExists": true,
+      "mappingMatches": true
+    },
+    {
+      "memberId": "86003",
+      "prefix": "ys",
+      "directoryExists": true,
+      "mappingMatches": true
+    },
+    {
+      "memberId": "86018",
+      "prefix": "sly",
+      "directoryExists": true,
+      "mappingMatches": true
+    },
+    {
+      "memberId": "86009",
+      "prefix": "hff",
+      "directoryExists": true,
+      "mappingMatches": true
+    },
+    {
+      "memberId": "86007",
+      "prefix": "zyl",
+      "directoryExists": true,
+      "mappingMatches": true
+    }
+  ],
+  "templateExists": true
+}

@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "productionTemplateReadOnly": true,
+  "generatedOnlyInMemory": true,
+  "results": [
+    [
+      "是否美工",
+      "禁止美工"
+    ],
+    [
+      "是否上架",
+      "禁止上架"
+    ]
+  ]
+}

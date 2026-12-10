@@ -1,0 +1,9 @@
+{
+  "sourceMain": "b6d69e823b261baf8cdfee01a64e2480b3e98924",
+  "target": "miwa_ai/selection_product_intake.py",
+  "expectedCurrentSha256": "20bbc3143407f3bf2b77943f3ab4bdb6e2d1b76b263b5b9352a14663ee374d61",
+  "candidateSha256": "cd09b758cd8b2f653ea500e2cbd0b48df41c619776163e375f3ab48105871484",
+  "filenameCasesPassed": 6,
+  "databaseConnected": false,
+  "productionApplied": false
+}

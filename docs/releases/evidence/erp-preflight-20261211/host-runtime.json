@@ -1,0 +1,21 @@
+{
+  "host": "DESKTOP-2DF9R22",
+  "state": "Running",
+  "logonType": "Interactive",
+  "multipleInstances": "IgnoreNew",
+  "restartCount": 999,
+  "restartInterval": "PT1M",
+  "startWhenAvailable": true,
+  "disallowBattery": true,
+  "stopOnBattery": true,
+  "triggers": [
+    {
+      "enabled": true,
+      "interval": null
+    },
+    {
+      "enabled": true,
+      "interval": "PT5M"
+    }
+  ]
+}
