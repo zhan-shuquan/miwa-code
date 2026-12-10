@@ -158,7 +158,7 @@ export async function parseIntakeWorkbook(bytes, filename, mapping = {}) {
       mapping[key] ? h === mapping[key] : names.includes(h),
     );
   if (indices.title < 0 && indices.url < 0)
-    throw Error("未识别标题或商品链接列，请配置字段映射");
+    throw Object.assign(Error("未识别标题或商品链接列，请配置字段映射"), { code: "selection_import_headers_unrecognized" });
   const embedded = new Map();
   for (const img of sheet.getImages()) {
     const row = Number(img.range.tl.nativeRow) + 1,

@@ -49,7 +49,13 @@ export function createSelectionDriveReceiver({pool,listFiles=listDriveFolderFile
     const errors=items.filter(i=>['unresolved','invalid','suspected'].includes(i.state)).length;
     await pool.query(`UPDATE selection_import_batches SET status=$2,record_count=$3,created_count=$4,updated_count=$5,skipped_count=$6,error_count=$7,result_data=$8,finished_at=now() WHERE id=$1`,[batchId,errors?'failed':'completed',items.length,items.filter(i=>i.state==='created').length,items.filter(i=>i.state==='updated').length,items.filter(i=>i.state==='duplicate').length,errors,{items}]);
     summaries.push({fileId:file.id,batchId,status:errors?'needs_review':'completed',items});
-   }catch(e){if(batchId)await pool.query("UPDATE selection_import_batches SET status='failed',error_count=1,result_data=$2,finished_at=now() WHERE id=$1",[batchId,{error:e.message}]);summaries.push({fileId:file.id,status:'failed',error:e.message});}
+   }catch(e){
+    // Invalid business input stays visible in the existing batch review queue.
+    // Only transport/database/runtime failures fail the scheduled execution.
+    const review=e.code==='selection_import_headers_unrecognized';
+    if(batchId)await pool.query("UPDATE selection_import_batches SET status='failed',error_count=1,result_data=$2,finished_at=now() WHERE id=$1",[batchId,{error:e.message,code:e.code||null,needsReview:review}]);
+    summaries.push({fileId:file.id,batchId,status:review?'needs_review':'failed',error:e.message});
+   }
   }
   return {scanned:files.length,imports:summaries};
  };

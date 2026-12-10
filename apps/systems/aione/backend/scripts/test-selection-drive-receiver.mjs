@@ -21,5 +21,10 @@ try{
  await pool.query('UPDATE product_opportunities SET owner_person_id=$2,selection_workspace=$3 WHERE id=$1',[id,'86000',ws]);
  bytes=Buffer.from(bytes.toString().replace(',86000,12',',86000,17'));await run();
  const changed=await row();assert.equal(changed.selection_no,original.selection_no);assert.equal(changed.owner_person_id,'86000');assert.equal(changed.selection_workspace.data.custom_单个采购价,99);assert.equal(changed.selection_workspace.data.skus[0].id,'preserved');assert.equal(changed.selection_workspace.assessments.market.keyword,'已填写调研');assert.equal(changed.selection_workspace.pool.sourceFacts.referencePrice,'17');assert.equal(await count(),before);
+ bytes=Buffer.from('订单编号,配送方式\nsynthetic-order,synthetic-carrier');
+ const rejected=await run();assert.equal(rejected.imports[0].status,'needs_review');assert.equal(await count(),before);
+ const batch=(await pool.query('SELECT status,result_data FROM selection_import_batches WHERE id=$1',[rejected.imports[0].batchId])).rows[0];assert.equal(batch.status,'failed');assert.equal(batch.result_data.needsReview,true);
+ const broken=createSelectionDriveReceiver({pool,listFiles:async()=>[file],fetchFile:async()=>{throw Error('synthetic transport failure');}});
+ assert.equal((await broken({folderId:'isolated-folder',allowedMembers:['86000']})).imports[0].status,'failed');
  console.log(JSON.stringify({passed:true,id,checks:['same collector and original object','source group resolves86000; unknown held','repeated delivery creates no duplicate','source refresh preserves number, owner, price, SKU, market research'],transport:'injected fixture; live Google Drive still requires cloud execution'}));
 }finally{await pool.end();}
