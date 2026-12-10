@@ -28,7 +28,7 @@ Detailed record identifiers, source URLs, employee identities and evidence are r
 
 ## Version and operating boundary
 
-Implementation commit: `41db15193f3835bec56ade54f33ad6acb11087f8` on the existing candidate branch. No main merge was performed. Candidate API stays on a tagged zero-production-traffic revision; existing production APIs remain canonical.
+Initial workflow acceptance commit: `41db15193f3835bec56ade54f33ad6acb11087f8` on the existing candidate branch. Subsequent cloud-host acceptance moves the candidate API to a dedicated service and the isolated ERP/connector to a dedicated persistent VM. Current environment evidence and outstanding checks are tracked in [cloud acceptance architecture](../architecture/aione-cloud-acceptance.md). No main merge was performed; existing production APIs remain canonical.
 
 The dedicated candidate credential is limited to the already approved runtime identity. Every connector request verifies candidate database, role and schema. Only existing queue claims, heartbeat, assets and receipts are allowed; general writes, employee synchronization and full snapshot replacement are denied.
 
@@ -36,9 +36,9 @@ The dedicated candidate credential is limited to the already approved runtime id
 
 - Production ERP rollout, formal parameter validation and production migration require separate review. No production ERP changes were made.
 - A historical attribute-master version differs; the selected acceptance variants passed native validation, but all possible product attributes are not certified.
-- WPS and final Google Drive outbound file synchronization receipts remain unverified. Drive inbound intake, local material generation and isolated ERP readback passed.
+- WPS API integration is deferred by the owner because it is not a dependency of the confirmed selection workflow. Final Google Drive outbound file synchronization receipts remain unverified. Drive inbound intake, material generation and isolated ERP readback passed.
 - Physical purchase, delivery and sample testing require real employee evidence; isolated fixture data cannot substitute for those facts.
-- The isolated ERP connector currently depends on the host computer and Docker remaining available. Production recovery schedules were not modified.
+- The isolated ERP connector now runs on the dedicated cloud acceptance VM. Actual host reboot recovery and an isolated ERP backup restore (936 tables, one template plus two variants) passed. Candidate PostgreSQL recovery, alerting and version rollback still require verification. Production recovery schedules were not modified.
 - Employee phone testing, browser-store review and video tutorials remain separate work. No employee mailing, paid AI, purchase or publication was executed.
 
 Rollback retains isolated records and restricted evidence. The candidate frontend and backend tag can be independently restored. Never merge acceptance records into the production catalogue.
