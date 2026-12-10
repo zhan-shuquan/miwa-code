@@ -32,6 +32,9 @@ jobs:
       - name: Syntax check
         run: npm run check
 
+      - name: Verify production and preview selection deployment boundary
+        run: npm run check:selection-release
+
       - name: Verify read-only product cloud receipts
         run: node scripts/test-product-cloud-status.mjs
 
