@@ -22,7 +22,8 @@ export async function mountPersistentSelection(root, id, scope = "all") {
     root.innerHTML='<div class="pw-notice"><strong>选品录入 · 候选验收</strong><span>使用本人账号；资料仅保存在独立测试库。正式确认和ERP建档未开放。</span></div><div data-selection-host></div>';
     const host=root.querySelector('[data-selection-host]');
     try{
-      await api('/mode');
+      const mode=await api('/mode');
+      if(mode.isolatedFinalization)root.querySelector('.pw-notice span').textContent='使用本人账号；资料、编号和ERP建档仅在独立验收环境验证，不写生产ERP。';
       if(!id&&scope==='pool'){
         root.classList.remove('pw-mature');
         await initSelectionPool(host,{
@@ -37,8 +38,8 @@ export async function mountPersistentSelection(root, id, scope = "all") {
       const draft=new URLSearchParams(location.hash.split('?')[1]).get('new')==='1';
       root.classList.toggle('pw-mature',Boolean(id||draft));
       await initSelectionWorkspace(host,id||draft?'entry':'list',{
-        api,fetch:request,query:id?new URLSearchParams({id}).toString():'',allowFinalization:false,
-        isolatedList:true,allowCreate:true,allowedListActions:['edit','archive','restore'],
+        api,fetch:request,query:id?new URLSearchParams({id}).toString():'',allowFinalization:mode.isolatedFinalization===true,
+        isolatedList:true,allowCreate:true,allowedListActions:['edit','archive','restore',...(mode.isolatedFinalization?['confirm','submit']:[])],
         onNavigate:(view,target)=>{location.hash='#/product-home?'+new URLSearchParams({view:'entry',scope:view==='pool'?'pool':'all',...(view==='entry'&&!target?{new:'1'}:{}),...(target?{id:target}:{})});}
       });
     }catch(e){host.textContent=e.status===401?'请使用本人AIONE账号登录后重试。':e.message;}

@@ -120,9 +120,15 @@ if(process.env.AIONE_EMPLOYEE_AUTH_PRIVATE_KEY) {
 }
 import {createEmployeeDeviceGateway} from './src/http/employee-device-gateway.js';
 import {createSelectionCandidate} from './src/http/selection-candidate.js';
+import {createSelectionCandidateConnector} from './src/http/selection-candidate-connector.js';
 import {selectionCandidatePool} from './src/services/selection-candidate-pool.js';
 const candidatePool=selectionCandidatePool();
-if(candidatePool)app.use('/api/v1/selection-candidate',createSelectionCandidate(candidatePool,employeeAuth?.service,{costUrl:process.env.AIONE_SELECTION_CANDIDATE_COST_URL}));
+const candidateConnectorToken=process.env.AIONE_SELECTION_CANDIDATE_CONNECTOR_TOKEN;
+if(candidateConnectorToken&&candidateConnectorToken===process.env.AIONE_CONNECTOR_TOKEN)throw Error('Candidate connector must not reuse production credentials');
+if(candidatePool){
+  app.use('/api/v1/selection-candidate',createSelectionCandidate(candidatePool,employeeAuth?.service,{costUrl:process.env.AIONE_SELECTION_CANDIDATE_COST_URL,enableIsolatedFinalization:!!candidateConnectorToken}));
+  if(candidateConnectorToken)app.use('/api/v1/selection-candidate-connector',createSelectionCandidateConnector(candidatePool,{token:candidateConnectorToken}));
+}
 if(process.env.AIONE_EMPLOYEE_DEVICE_ACCESS_ENABLED==='true')app.use(createEmployeeDeviceGateway(pool,employeeAuth?.service,{origin:'https://aione.miwa-happyhouse.com'}));
 // Production requests resolve a canonical employee, never caller-supplied actor IDs.
 // Cloud Run IAM remains a separate service-to-service boundary in front of this middleware.

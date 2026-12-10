@@ -62,6 +62,12 @@ const digest = (v) => createHash("sha256").update(v).digest("hex");
 const admin = (i) =>
   i?.subjectType === "admin" &&
   ["legacy_admin_bridge", "isolated_test"].includes(i.identitySource);
+/**
+ * @param {import('pg').Pool} pool
+ * @param {{allowTestIdentities?: boolean, costUrl?: string, allowRemoteFetch?: boolean,
+ * allowReportSync?: boolean, connectorToken?: string, formalItemIntake?: boolean,
+ * reviewedRuleHash?: string, reviewedIdentificationHash?: string}} options
+ */
 export function createSelectionWorkspaceRouter(
   pool,
   {
@@ -70,6 +76,7 @@ export function createSelectionWorkspaceRouter(
     allowRemoteFetch = true,
     allowReportSync = true,
     connectorToken,
+    formalItemIntake = process.env.AIONE_FORMAL_ITEM_INTAKE === "1",
     reviewedRuleHash,
     reviewedIdentificationHash,
   } = {},
@@ -1305,7 +1312,7 @@ export function createSelectionWorkspaceRouter(
                     selectorEmployeeId: r.selector_employee_id,
                     ownerEmployeeId: r.owner_employee_id,
                     selectionDate: r.selection_date,
-                    testOnly: process.env.AIONE_FORMAL_ITEM_INTAKE !== "1",
+                    testOnly: !formalItemIntake,
                     allowPublish: false,
                     allowPaidAI: false,
                     allowEmail: false,
@@ -1315,12 +1322,12 @@ export function createSelectionWorkspaceRouter(
             ).rows[0];
             await c.query(
               "UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{status}',to_jsonb($2::text)) WHERE id=$1",
-              [r.id, process.env.AIONE_FORMAL_ITEM_INTAKE === "1" ? "submitting" : "submitted"],
+              [r.id, formalItemIntake ? "submitting" : "submitted"],
             );
             await event(c, req, r, "submit", { jobId: job.id });
             await syncResearchTask(c, { ...r, erp_job_status: job.status,
               selection_workspace: { ...r.selection_workspace,
-                status: process.env.AIONE_FORMAL_ITEM_INTAKE === "1" ? "submitting" : "submitted" } }, actor(req));
+                status: formalItemIntake ? "submitting" : "submitted" } }, actor(req));
             out.push(job);
             continue;
           }

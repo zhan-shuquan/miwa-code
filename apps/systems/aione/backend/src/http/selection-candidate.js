@@ -7,7 +7,7 @@ import {createSelectionWorkspaceRouter} from '../routes/selection-workspace.js';
 export function createSelectionCandidate(pool, auth, {
   origin='https://aione.miwa-happyhouse.com',
   expectedDatabase='aione_selection_candidate', expectedRole='aione_selection_candidate',
-  expectedSchema='public', costUrl,
+  expectedSchema='public', costUrl, enableIsolatedFinalization=false,
 }={}) {
   if(!auth?.session)throw Error('Canonical employee session service required');
   if(costUrl&&!/^http:\/\/127\.0\.0\.1:\d+$/.test(costUrl))throw Error('Candidate rule runner must be loopback only');
@@ -34,25 +34,26 @@ export function createSelectionCandidate(pool, auth, {
       next();
     }catch(error){res.status(error.status||503).json({error:error.status?error.message:'候选验收服务尚未就绪，未写入正式业务数据'});}
   });
-  router.get('/mode',(_req,res)=>res.json({enabled:true,candidate:true,storage:'isolated',erpWrites:false}));
+  router.get('/mode',(_req,res)=>res.json({enabled:true,candidate:true,storage:'isolated',erpWrites:false,isolatedFinalization:enableIsolatedFinalization}));
   router.use((req,res,next)=>{
     const p=req.path,m=req.method;
     const read=m==='GET'&&(/^\/(bootstrap|records|export)$/.test(p)||/^\/records\/[^/]+(?:\/assets\/[^/]+|\/package|\/sample-image-index)?$/.test(p));
     const create=m==='POST'&&['/records','/sku-file','/calculate','/sku-pricing','/identify','/import'].includes(p);
     const draft=m==='PATCH'&&/^\/records\/[^/]+$/.test(p);
     const assets=['POST','PUT','DELETE'].includes(m)&&/^\/records\/[^/]+\/assets(?:\/[^/]+)?$/.test(p);
-    const batch=m==='POST'&&p==='/batch'&&['edit','archive','restore'].includes(req.body?.action);
+    const batch=m==='POST'&&p==='/batch'&&['edit','archive','restore',...(enableIsolatedFinalization?['confirm','submit']:[])].includes(req.body?.action);
+    const confirmation=enableIsolatedFinalization&&m==='POST'&&p==='/confirmation-check';
     const preferences=m==='PUT'&&p==='/preferences';
     const assessment=m==='PUT'&&/^\/records\/[^/]+\/assessments$/.test(p);
     const poolRead=m==='GET'&&/^\/pool\/(bootstrap|records|export|records\/[^/]+(?:\/assets\/[^/]+)?)$/.test(p);
     const poolWrite=m==='POST'&&(['/pool/preflight','/pool/collect'].includes(p)||(p==='/pool/action'&&['claim','return','abandon','archive'].includes(req.body?.action)));
     const reports=m==='POST'&&/^\/records\/[^/]+\/(market-report|sample-report|sample-logistics)$/.test(p);
     const upload=(m==='POST'&&p==='/upload-transport')||(m==='PUT'&&/^\/upload-transport\/[^/]+\/\d+$/.test(p))||(m==='DELETE'&&/^\/upload-transport\/[^/]+$/.test(p));
-    if(!read&&!create&&!draft&&!assets&&!batch&&!assessment&&!preferences&&!poolRead&&!poolWrite&&!reports&&!upload)return res.status(403).json({error:'候选不开放正式确认、ERP提交、连接器及人员权限修改'});
+    if(!read&&!create&&!draft&&!assets&&!batch&&!confirmation&&!assessment&&!preferences&&!poolRead&&!poolWrite&&!reports&&!upload)return res.status(403).json({error:'候选未开放此操作或连接器及人员权限修改'});
     if(assets&&req.body?.sourceUrl)return res.status(403).json({error:'候选不开放外部图片抓取，请上传文件'});
     next();
   });
-  router.use(createSelectionWorkspaceRouter(pool,{costUrl,allowRemoteFetch:false,allowReportSync:false}));
+  router.use(createSelectionWorkspaceRouter(pool,{costUrl,allowRemoteFetch:false,allowReportSync:false,formalItemIntake:enableIsolatedFinalization}));
   router.use((error,_req,res,_next)=>res.status(error.statusCode||error.status||400).json({error:error.statusCode||error.status?error.message:'候选资料操作失败'}));
   return router;
 }
