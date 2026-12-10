@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {evaluateRollout,requiredEvidence} from './rollout-gates.mjs';
+const web=Object.fromEntries(requiredEvidence.web.map(key=>[key,true]));
+assert.equal(evaluateRollout('web',web).businessReady,true);
+assert.equal(evaluateRollout('web',web).sendAllowed,false);
+assert.equal(evaluateRollout('web',{...web,ownerApprovedBulkSend:true}).sendAllowed,true);
+assert.equal(evaluateRollout('mobile',web).businessReady,false);
+const mobile={...web,mobileEmployeeBusinessAcceptance:true,chinaMobileNetworkAcceptance:true};
+assert.equal(evaluateRollout('mobile',mobile).businessReady,true);
+assert.equal(evaluateRollout('pc',mobile).businessReady,false);
+assert.equal(evaluateRollout('web',{...web,productionSmokePassed:'true'}).businessReady,false);
+assert.throws(()=>evaluateRollout('unknown',web));
+console.log('PASS independent web/mobile/PC readiness, strict evidence and owner mail approval');

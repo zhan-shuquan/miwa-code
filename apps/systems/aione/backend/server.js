@@ -21,6 +21,7 @@ import designRouter from "./src/routes/design.js";
 import designCenterRouter from "./src/routes/design-center.js";
 import { resolveAioneGoogleIdentity } from "./src/http/google-auth.js";
 import { createSelectionWorkspaceRouter } from './src/routes/selection-workspace.js';
+import {selectionRuntime} from './src/services/selection-runtime.js';
 import {createEmployeeAuthHttp} from './src/http/employee-auth.js';
 import {createEmployeeAuthAdminRouter} from './src/routes/employee-auth-admin.js';
 
@@ -138,6 +139,11 @@ app.use((req,res,next)=>{
   return resolveAioneGoogleIdentity(req,res,next);
 });
 
+app.get('/api/v1/selection-runtime',(_req,res)=>{
+  res.set('Cache-Control','no-store');
+  try {res.json(selectionRuntime());}
+  catch {res.status(503).json({error:'选品上线配置尚未完成，未切换业务数据库'});}
+});
 if(process.env.AIONE_SELECTION_WORKSPACE_ENABLED==='true') {
   app.use('/api/v1/selection-workspace',createSelectionWorkspaceRouter(pool,{
     costUrl:process.env.ERP_COST_URL,connectorToken:process.env.AIONE_CONNECTOR_TOKEN,

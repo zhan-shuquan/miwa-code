@@ -1,6 +1,6 @@
 # Candidate selection file synchronization — readiness
 
-Status: implementation and isolated regression passed; always-on migration and provider acceptance pending. This is not a production release or a completed cloud synchronization acceptance.
+Status: historical pre-migration checkpoint. Current cloud runtime and evidence are recorded in `../architecture/aione-cloud-acceptance.md` and `selection-candidate-acceptance-20261210.md`. The dedicated host, isolated ERP and connector have since been deployed and restart recovery verified. Drive outbound copy/readback remains unverified. WPS API integration is explicitly deferred by the owner and is not a prerequisite for the approved selection business loop. This document is not a production release approval.
 
 ## Confirmed business contract
 
@@ -42,7 +42,7 @@ New cloud resources require operator authorization. WPS cloud access requires co
 1. Bootstrap a clean isolated ERP using approved configuration and candidate fixtures only.
 2. Deploy the worker and isolated file storage to the dedicated host; verify restart recovery and operation with the current computer disconnected.
 3. Configure a separate candidate Drive destination, perform actual copy and remote hash readback, and show the receipt in the original workspace.
-4. Verify supported WPS upload/download roundtrip without altering the existing production mapping or reading desktop account caches.
+4. WPS API work is deferred; preserve existing mappings and do not read desktop account caches. Do not block the approved selection loop on a new WPS integration.
 5. Re-run the original-page workflow and provide one entry point with actual results.
 
 Rollback keeps files and receipts; stop only the candidate worker and restore the previous candidate revision/configuration. Do not roll back entire databases or delete cloud files.

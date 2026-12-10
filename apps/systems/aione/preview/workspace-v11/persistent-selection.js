@@ -3,8 +3,9 @@ import { aioneApi } from "../../js/services/aione-api-client.js";
 import { initSelectionWorkspace } from "../../js/pages/selection-workspace.js";
 import { initSelectionPool } from "../../js/pages/selection-pool.js";
 import { mountPersistentMature } from "./mature-bridge.js";
+import {loadSelectionRuntime} from '../../js/services/selection-runtime.js';
 const formal=location.hostname!=='miwa-office.taild44d46.ts.net';
-const base = formal?'/api/v1/selection-candidate':'/__intake/selection-api';
+function transport(base) {
 const request = (path, options = {}) =>
   fetch(
     String(path).replace(/^.*\/api\/v1\/selection-workspace/, base),
@@ -17,13 +18,19 @@ async function api(path, method = "GET", body) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   },{baseUrl:'',selectionPrefix:base});
 }
+return {api,request};
+}
 export async function mountPersistentSelection(root, id, scope = "all") {
+  let runtime;
+  try {runtime=formal?await loadSelectionRuntime(p=>aioneApi(p,{}, {baseUrl:''})):null;}
+  catch(error){root.textContent=error.message;return;}
+  const {api,request}=transport(runtime?.apiBase||'/__intake/selection-api');
   if(formal){
-    root.innerHTML='<div class="pw-notice"><strong>选品录入 · 候选验收</strong><span>使用本人账号；资料仅保存在独立测试库。正式确认和ERP建档未开放。</span></div><div data-selection-host></div>';
+    root.innerHTML=(runtime.isolated?'<div class="pw-notice"><strong>选品录入 · 候选验收</strong><span>使用本人账号；资料仅保存在独立测试库。正式确认和ERP建档未开放。</span></div>':'')+'<div data-selection-host></div>';
     const host=root.querySelector('[data-selection-host]');
     try{
-      const mode=await api('/mode');
-      if(mode.isolatedFinalization)root.querySelector('.pw-notice span').textContent='使用本人账号；资料、编号和ERP建档仅在独立验收环境验证，不写生产ERP。';
+      const mode=runtime.isolated?await api('/mode'):{isolatedFinalization:runtime.allowFinalization};
+      if(runtime.isolated&&mode.isolatedFinalization)root.querySelector('.pw-notice span').textContent='使用本人账号；资料、编号和ERP建档仅在独立验收环境验证，不写生产ERP。';
       if(!id&&scope==='pool'){
         root.classList.remove('pw-mature');
         await initSelectionPool(host,{
@@ -39,7 +46,7 @@ export async function mountPersistentSelection(root, id, scope = "all") {
       root.classList.toggle('pw-mature',Boolean(id||draft));
       await initSelectionWorkspace(host,id||draft?'entry':'list',{
         api,fetch:request,query:id?new URLSearchParams({id}).toString():'',allowFinalization:mode.isolatedFinalization===true,
-        isolatedList:true,allowCreate:true,allowedListActions:['edit','archive','restore',...(mode.isolatedFinalization?['confirm','submit']:[])],
+        isolatedList:runtime.isolated,allowCreate:true,allowedListActions:['edit','archive','restore',...(mode.isolatedFinalization?['confirm','submit']:[])],
         onNavigate:(view,target)=>{location.hash='#/product-home?'+new URLSearchParams({view:'entry',scope:view==='pool'?'pool':'all',...(view==='entry'&&!target?{new:'1'}:{}),...(target?{id:target}:{})});}
       });
     }catch(e){host.textContent=e.status===401?'请使用本人AIONE账号登录后重试。':e.message;}
