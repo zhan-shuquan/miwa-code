@@ -32,6 +32,12 @@ jobs:
       - name: Syntax check
         run: npm run check
 
+      - name: Verify production and preview selection deployment boundary
+        run: npm run check:selection-release
+
+      - name: Verify security-patched XLSX compatibility and high-severity dependency gate
+        run: npm run check:dependency-security
+
       - name: Verify read-only product cloud receipts
         run: node scripts/test-product-cloud-status.mjs
 

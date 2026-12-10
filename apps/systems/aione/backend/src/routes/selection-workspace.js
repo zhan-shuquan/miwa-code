@@ -1,3 +1,4 @@
+import {selectionErpWritesEnabled, requireSelectionErpWrites} from '../services/selection-erp-write-policy.js';
 import {ASSESSMENT_RULES} from '../../../js/services/selection-assessment.js';
 import {connectorAudit} from '../services/connector-audit.js';
 import {validateSampleExtras} from '../services/sample-testing-contract.js';
@@ -49,6 +50,7 @@ import {
 } from "../services/selection-file-contract.js";
 import {
   BINDINGS,
+  decisionFacts,
   confirmationIssues,
   fieldsFor,
   defaultLayout,
@@ -62,12 +64,21 @@ const digest = (v) => createHash("sha256").update(v).digest("hex");
 const admin = (i) =>
   i?.subjectType === "admin" &&
   ["legacy_admin_bridge", "isolated_test"].includes(i.identitySource);
+/**
+ * @param {import('pg').Pool} pool
+ * @param {{allowTestIdentities?: boolean, costUrl?: string, allowRemoteFetch?: boolean,
+ * allowReportSync?: boolean, connectorToken?: string, formalItemIntake?: boolean,
+ * reviewedRuleHash?: string, reviewedIdentificationHash?: string}} options
+ */
 export function createSelectionWorkspaceRouter(
   pool,
   {
     allowTestIdentities = false,
     costUrl,
+    allowRemoteFetch = true,
+    allowReportSync = true,
     connectorToken,
+    formalItemIntake = process.env.AIONE_FORMAL_ITEM_INTAKE === "1",
     reviewedRuleHash,
     reviewedIdentificationHash,
   } = {},
@@ -260,6 +271,7 @@ export function createSelectionWorkspaceRouter(
     "/connector/claim",
     integration,
     run(async (req, res) => {
+      if (!selectionErpWritesEnabled()) return res.json({jobs:[], paused:true});
       await putConfig("connection", { lastSeen: new Date().toISOString() });
       const jobs = await tx(async (c) => {
         const selected = (
@@ -350,8 +362,8 @@ export function createSelectionWorkspaceRouter(
       cached:!directory || Date.now()-Date.parse(directory.receivedAt)>180000});
   }));
   mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person,employees,canAssign:req=>admin(req.aioneIdentity)||req.selectionManager});
-  mountMarketReport(router,{run,tx,row,view,pool,config,calculate,event,actor});
-  mountSelectionReport(router,{run,tx,row,view,pool,config,calculate,event,actor},{kind:'sample',label:'样品测试报告',render:sampleReportHtml,prepare:sampleLogisticsComparison});
+  mountMarketReport(router,{run,tx,row,view,pool,config,calculate,event,actor,allowReportSync});
+  mountSelectionReport(router,{run,tx,row,view,pool,config,calculate,event,actor,allowReportSync},{kind:'sample',label:'样品测试报告',render:sampleReportHtml,prepare:sampleLogisticsComparison});
   router.post('/records/:id/sample-logistics',run(async(req,res)=>{const r=await row(req,req.params.id);if(r.record_version!==Number(req.body.version))fail('资料已更新，请重新打开',409);const snapshot=await config('erp'),record=view(r);if(req.body.sample){const prior=record.assessments?.sample||{};const draft=validateSampleExtras(req.body.sample,{rules:snapshot.selectionAssessmentRules||ASSESSMENT_RULES,previous:prior,market:record.assessments?.market||{},assetIds:sampleIds(r),data:record.data,methods:snapshot.settings.logistics.filter(m=>m.enabled),packaging:snapshot.settings.fees.filter(f=>f.enabled&&f.category==='中国包装').map(f=>f.fee_key)});record.assessments={...record.assessments,sample:{...prior,...draft}};}res.json(await sampleLogisticsComparison(record,snapshot,calculate));}));
   router.get(
     "/bootstrap",
@@ -958,23 +970,6 @@ export function createSelectionWorkspaceRouter(
           } else data[key] = previous?.selection_workspace.data[key] || "";
       }
     }
-    const decisionKeys = [
-      ...Object.keys(BINDINGS).filter(
-        (k) => !["brand", "custom_主要材质1"].includes(k),
-      ),
-      "sourceUrl",
-      "referenceLinks",
-      "referencePrices",
-      "salesPlatform",
-      "marketReferencePrice",
-      "selectionRationale",
-      "operatingStrategy",
-      "custom_aione_coupon_mode",
-      "custom_aione_coupon_amount",
-    ];
-    const decisionFacts = (value) =>
-      Object.fromEntries(decisionKeys.map((k) => [k, value?.[k] ??
-        (k === 'custom_aione_coupon_mode' ? '百分比' : k === 'custom_aione_coupon_amount' ? 0 : undefined)]));
     const keepConfirmation =
       previous?.selection_workspace.status === "confirmed" &&
       previous.selection_workspace.pricing?.parameterVersion === s.version &&
@@ -1065,6 +1060,11 @@ export function createSelectionWorkspaceRouter(
     "/records/:id",
     run(async (req, res) => {
       const r = await row(req, req.params.id);
+      const jobs = (await pool.query(
+        "SELECT id,status,result,updated_at FROM selection_erp_jobs WHERE selection_id=$1 ORDER BY created_at DESC",
+        [r.id],
+      )).rows;
+      r.erp_job_status = jobs[0]?.status;
       const allAssets = (
         await pool.query(
           "SELECT id,filename,content_type,position FROM selection_workspace_assets WHERE selection_id=$1 ORDER BY position,created_at",
@@ -1097,12 +1097,7 @@ export function createSelectionWorkspaceRouter(
             [r.id],
           )
         ).rows,
-        jobs: (
-          await pool.query(
-            "SELECT id,status,result,updated_at FROM selection_erp_jobs WHERE selection_id=$1 ORDER BY created_at DESC",
-            [r.id],
-          )
-        ).rows,
+        jobs,
       });
     }),
   );
@@ -1121,6 +1116,7 @@ export function createSelectionWorkspaceRouter(
     "/batch",
     run(async (req, res) => {
       const { action, items, patch } = req.body;
+      if (['confirm','submit'].includes(action)) requireSelectionErpWrites();
       if (
         !Array.isArray(items) ||
         !items.length ||
@@ -1303,7 +1299,7 @@ export function createSelectionWorkspaceRouter(
                     selectorEmployeeId: r.selector_employee_id,
                     ownerEmployeeId: r.owner_employee_id,
                     selectionDate: r.selection_date,
-                    testOnly: process.env.AIONE_FORMAL_ITEM_INTAKE !== "1",
+                    testOnly: !formalItemIntake,
                     allowPublish: false,
                     allowPaidAI: false,
                     allowEmail: false,
@@ -1313,12 +1309,12 @@ export function createSelectionWorkspaceRouter(
             ).rows[0];
             await c.query(
               "UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{status}',to_jsonb($2::text)) WHERE id=$1",
-              [r.id, process.env.AIONE_FORMAL_ITEM_INTAKE === "1" ? "submitting" : "submitted"],
+              [r.id, formalItemIntake ? "submitting" : "submitted"],
             );
             await event(c, req, r, "submit", { jobId: job.id });
             await syncResearchTask(c, { ...r, erp_job_status: job.status,
               selection_workspace: { ...r.selection_workspace,
-                status: process.env.AIONE_FORMAL_ITEM_INTAKE === "1" ? "submitting" : "submitted" } }, actor(req));
+                status: formalItemIntake ? "submitting" : "submitted" } }, actor(req));
             out.push(job);
             continue;
           }
@@ -1382,6 +1378,7 @@ export function createSelectionWorkspaceRouter(
       if (b.kind && !["product", "market", "auxiliary", "sample"].includes(b.kind)) fail("附件用途无效");
       const auxiliary = b.kind === "auxiliary", sample = b.kind === "sample";
       if (b.sourceUrl) {
+        if (!allowRemoteFetch) fail('候选请上传原始图片文件，未开放外部图片抓取',403);
         if (b.kind === 'market' || sample || auxiliary || b.base64) fail('图片网址导入请求无效');
         try { b = await fetchSelectionImage(String(b.sourceUrl), uploadPolicy.maxBytes); }
         catch (error) { fail(error.message, 422); }
@@ -1759,6 +1756,7 @@ export function createSelectionWorkspaceRouter(
       snapshot,
       employees,
       employeeTable,
+      allowRemoteFetch,
     }),
   );
   return router;

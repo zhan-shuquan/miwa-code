@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "发送至AIONE",
+  "description": "本人账号授权设备后，一键发送商品发现；保留原有其他采购操作。",
+  "version": "0.3.1",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "发送至AIONE"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": [
+    "https://aione.miwa-happyhouse.com/*"
+  ]
+}

@@ -294,5 +294,5 @@ export function createEmployeeAuthService(pool,{invitationMemberIds=null,allowAc
       throw e;
     }
   }
-  return {login,googleLogin,bindGoogle,session,changePassword,resetPassword,revokeAll,logout,issueActivation,revokeActivation,activationInfo,activate};
+  return {principal:id=>employee(pool,id),login,googleLogin,bindGoogle,session,changePassword,resetPassword,revokeAll,logout,issueActivation,revokeActivation,activationInfo,activate};
 }

@@ -1,0 +1,18 @@
+{
+  "displayName": "AIONE isolated acceptance runtime and backup failures",
+  "enabled": true,
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "Candidate API or backup error, or explicit isolated delivery probe",
+    "conditionMatchedLog": {
+      "filter": "(resource.type=\"cloud_run_revision\" resource.labels.service_name=\"aione-acceptance-api\" (severity>=ERROR OR httpRequest.status>=500)) OR (resource.type=\"cloud_run_job\" resource.labels.job_name=\"aione-acceptance-postgres-backup\" severity>=ERROR) OR (logName=\"projects/miwa-aione/logs/aione-acceptance-alert-test\" jsonPayload.kind=\"isolated-delivery-probe\" severity=ERROR)"
+    }
+  }],
+  "alertStrategy": {"notificationRateLimit":{"period":"1800s"},"autoClose":"3600s"},
+  "documentation": {
+    "mimeType":"text/markdown",
+    "content":"AIONE 独立验收环境异常。仅检查候选 API 或独立验收备份日志。不要覆盖数据库、重试生产 ERP 建档或扩大 IAM 权限。标记 isolated-delivery-probe 的事件仅为通知送达测试，不代表真实业务故障。"
+  },
+  "userLabels": {"application":"aione","environment":"acceptance"},
+  "notificationChannels": []
+}

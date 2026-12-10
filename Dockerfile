@@ -8,7 +8,9 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 COPY apps/systems/aione/backend/package.json ./package.json
-RUN npm install --omit=dev --no-audit --no-fund
+COPY apps/systems/aione/backend/package-lock.json ./package-lock.json
+COPY apps/systems/aione/backend/scripts/patch-unzipper-stream.mjs ./scripts/patch-unzipper-stream.mjs
+RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY apps/systems/aione/backend/ ./
 # The backend's Rakuten candidate/payload services import the single SKU identity
@@ -25,6 +27,7 @@ COPY apps/systems/aione/js/config/shared-parameter-defaults.js /app/apps/systems
 COPY apps/systems/aione/js/services/market-research.js /app/apps/systems/aione/js/services/market-research.js
 COPY apps/systems/aione/js/services/selection-profit-scenario.js /app/apps/systems/aione/js/services/selection-profit-scenario.js
 COPY apps/systems/aione/assets/brand/miwa-company-mark.svg /app/apps/systems/aione/assets/brand/miwa-company-mark.svg
+COPY apps/systems/aione/preview/workspace-v11/channels.js /app/apps/systems/aione/preview/workspace-v11/channels.js
 COPY data-code/migrations/ /app/data-code/migrations/
 COPY data-code/current/ /app/data-code/current/
 

@@ -27,18 +27,33 @@ const esc = (v) =>
       ],
   );
 const yen = (v) => (v == null ? "—" : "¥" + Number(v).toLocaleString("ja-JP"));
-const api = (path, method = "GET", body) =>
+const defaultApi = (path, method = "GET", body) =>
   aioneApi(BASE + path, {
     method,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-const navigate = (view, id) => {
+const defaultNavigate = (view, id) => {
   location.hash =
     "#/product-home?" + new URLSearchParams({ view, ...(id ? { id } : {}) });
 };
 let disposer;
-export async function initSelectionWorkspace(host, forcedView) {
+export async function initSelectionWorkspace(host, forcedView, options = {}) {
   disposer?.();
+  const transport = options.api || defaultApi;
+  const api = (path, method = "GET", body) => {
+    if (path === '/batch' && options.allowedListActions && !options.allowedListActions.includes(body?.action))
+      return Promise.reject(Error('当前视图不支持此批量操作'));
+    if (options.allowFinalization === false && (path === '/confirmation-check' || (path === '/batch' && ['confirm','submit'].includes(body?.action))))
+      return Promise.reject(Error('隔离验收不允许正式确认或提交ERP'));
+    return transport(path, method, body);
+  };
+  const request = options.fetch || (options.api ? async () => { throw Error('隔离传输未配置文件读取'); } : window.fetch.bind(window));
+  const requestBase = options.api ? '' : getAioneApiBaseUrl();
+  const navigate = (view,id) => {
+    if(options.onNavigate)return options.onNavigate(view,id);
+    if (options.containerNavigation) location.hash = '#/product-home?' + new URLSearchParams({view:'entry',scope:view==='pool'?'pool':(options.listScope||'all'),...(id?{id}:{})});
+    else if (!options.preserveRoute) defaultNavigate(view,id);
+  };
   if (
     !forcedView &&
     new URLSearchParams(location.hash.split("?")[1]).get("view") === "pool"
@@ -69,7 +84,7 @@ export async function initSelectionWorkspace(host, forcedView) {
   const report = (e) => {
     const box = host.querySelector("[data-message]");
     if (box) {
-      box.textContent = e.message || String(e);
+      box.textContent = (options.messagePrefix || '') + (e.message || String(e));
       box.hidden = !box.textContent;
       box.dataset.severity = e instanceof Error || (e && typeof e === "object" && e.message) ? "error" : "success";
       box.setAttribute("role", box.dataset.severity === "error" ? "alert" : "status");
@@ -88,7 +103,7 @@ export async function initSelectionWorkspace(host, forcedView) {
     const link = document.createElement("link");
     link.id = "selection-workspace-css";
     link.rel = "stylesheet";
-    link.href = "./css/pages/selection-workspace.css";
+    link.href = new URL('../../css/pages/selection-workspace.css',import.meta.url).href;
     document.head.append(link);
   }
   host.innerHTML =
@@ -104,12 +119,13 @@ export async function initSelectionWorkspace(host, forcedView) {
     return;
   }
   if (signal.aborted) return;
-  const query = new URLSearchParams(location.hash.split("?")[1] || ""),
+  const query = new URLSearchParams(options.query ?? location.hash.split("?")[1] ?? ""),
     view = forcedView || query.get("view") || "entry";
   host.innerHTML = `<section class="sw ${view === "entry" ? "sw-entry" : ""}"><header class="sw-heading"><div><small>商品之家 · 美和跨境选品</small><h1>${view === "list" ? "选品一览" : view === "layout" ? "表单布局设置" : view === "sync" ? "ERP同步状态" : "选品录入"}</h1></div><nav><button data-nav="pool">选品池</button><button data-nav="entry">选品录入</button><button data-nav="list">选品一览</button>${boot.identity.admin ? '<button data-nav="layout">布局设置</button><button data-nav="sync">同步状态</button>' : ""}${window.AIONE_SELECTION_PREVIEW && !window.AIONE_AUTHENTICATED_DEVELOPMENT ? '<a href="/preview">切换测试身份</a>' : ""}</nav></header><div class="sw-status"><span>${esc(boot.identity.name)}</span><span>${boot.connection.online ? "ERP已连接" : "ERP离线 / 使用最近同步参数"}</span></div><p class="sw-warning">历史参数待验证 · 预计利润仅供选品参考</p><p data-message role="status" hidden></p><div data-content></div></section>`;
   if (view === "entry") { host.querySelector(".sw-heading")?.remove(); host.querySelector(".sw-status")?.remove(); }
   host.querySelectorAll("[data-nav]").forEach((b) =>
     on(b, "click", () => {
+      if (options.preserveRoute) return;
       if (["layout", "sync"].includes(b.dataset.nav))
         location.hash = "#/settings?section=selection-" + b.dataset.nav;
       else navigate(b.dataset.nav);
@@ -117,8 +133,9 @@ export async function initSelectionWorkspace(host, forcedView) {
   );
   const content = host.querySelector("[data-content]");
   const imageUrl = async (id, asset, size = "preview") => {
-    const response = await fetch(
-      getAioneApiBaseUrl() +
+    if (options.imageUrl) return options.imageUrl(id,asset,size);
+    const response = await request(
+      requestBase +
         BASE +
         `/records/${encodeURIComponent(id)}/assets/${asset}?size=${size}`,
       { credentials: "same-origin", headers: await imageHeaders() },
@@ -129,6 +146,7 @@ export async function initSelectionWorkspace(host, forcedView) {
     return url;
   };
   async function imageHeaders() {
+    if (options.api) return {};
     try {
       const s = JSON.parse(
         sessionStorage.getItem("aione.preview.session.v3") || "{}",
@@ -141,7 +159,7 @@ export async function initSelectionWorkspace(host, forcedView) {
     }
   }
   async function download(path, name) {
-    const r = await fetch(getAioneApiBaseUrl() + BASE + path, {
+    const r = await request(requestBase + BASE + path, {
       headers: await imageHeaders(),
     });
     if (!r.ok) {
@@ -657,7 +675,8 @@ export async function initSelectionWorkspace(host, forcedView) {
       content.querySelector('[data-intake-status]').dataset.severity = state.severity;
       const locked = record?.status === 'submitted' || record?.archived;
       content.querySelector('[data-save]').textContent = record?.status === 'submitted' ? '保存运营设置' : '保存草稿';
-      content.querySelector('[data-submit]').disabled = !!locked || ['queued','processing'].includes(record?.jobs?.[0]?.status);
+      content.querySelector('[data-submit]').disabled = options.allowFinalization === false || !!locked || ['queued','processing'].includes(record?.jobs?.[0]?.status);
+      if (options.allowFinalization === false) content.querySelector('[data-confirm-selection]').disabled = true;
       const codeField = content.querySelector('[data-field="item_code"]');
       if (codeField) codeField.readOnly = !!locked || !!record?.formalNumber?.code || record?.status === 'number_pending';
       const historyBox = content.querySelector('[data-history]');
@@ -940,7 +959,7 @@ export async function initSelectionWorkspace(host, forcedView) {
         dialog.showModal();
       }),
     );
-    const specificationsEditor = mountSpecifications({root:content.querySelector("[data-specifications]"),getData:()=>data,attributes:boot.itemAttributes||[],erpSkus:record?.erpResult?.skus||[],api,file64,esc,on,guarded,report});
+    const specificationsEditor = mountSpecifications({root:content.querySelector("[data-specifications]"),getData:()=>data,attributes:boot.itemAttributes||[],erpSkus:record?.erpResult?.skus||[],api,file64,esc,on,guarded,report,importFile:options.importSkuFile ? async file=>{await ensureDraft();return options.importSkuFile(file,record.id);} : undefined});
     let numberingTimer;
     signal.addEventListener("abort", () => clearTimeout(numberingTimer));
     function watchNumber() {
@@ -949,7 +968,7 @@ export async function initSelectionWorkspace(host, forcedView) {
       numberingTimer = setTimeout(async () => {
         if (
           signal.aborted ||
-          new URLSearchParams(location.hash.split("?")[1]).get("id") !==
+          !options.preserveRoute && new URLSearchParams(location.hash.split("?")[1]).get("id") !==
             record.id
         )
           return;
@@ -1024,7 +1043,7 @@ export async function initSelectionWorkspace(host, forcedView) {
           : "草稿 · 确认选品不等于提交ERP";
       content.querySelector("[data-save-state]").textContent =
         record.selectionNo + (hasNewEdits ? " · 有未保存修改 · 版本 " : " · 已保存 · 版本 ") + record.version;
-      history.replaceState(
+      if (!options.preserveRoute) history.replaceState(
         null,
         "",
         "#/product-home?view=entry&id=" + encodeURIComponent(record.id),
@@ -1536,6 +1555,13 @@ export async function initSelectionWorkspace(host, forcedView) {
       const fresh = await api('/records/' + encodeURIComponent(record.id));
       box.replaceChildren();
       for (const asset of fresh.auxiliaryAssets || []) {
+        if (!String(asset.content_type).startsWith('image/')) {
+          const card=document.createElement('div');
+          const button=document.createElement('button');button.type='button';button.textContent='下载 '+asset.filename;
+          button.dataset.download='';card.append(button);box.append(card);
+          on(button,'click',guarded(()=>download('/records/'+encodeURIComponent(record.id)+'/assets/'+encodeURIComponent(asset.id),asset.filename)));
+          continue;
+        }
         const url = await imageUrl(record.id, asset.id);
         if (signal.aborted) return;
         const card = document.createElement('div');
@@ -1568,11 +1594,8 @@ export async function initSelectionWorkspace(host, forcedView) {
           await auxiliaryAssets(); status.textContent = '已保存';
         } catch (error) { status.textContent = '保存失败：' + error.message; throw error; }
       }))});
-    await auxiliaryAssets();
-    await marketAssets();
     drawProfit();
     recalc();
-    await images();
     updateHeader();
     watchNumber();
     if (record?.status === "submitted" || record?.archived) {
@@ -1591,15 +1614,24 @@ export async function initSelectionWorkspace(host, forcedView) {
     }
     assessmentWorkspace=createAssessmentWorkspace({root:content,boot,getRecord:()=>record,getData:()=>data,getPricing:()=>pricing,ensureDraft,api,imageUrl,signal,report,icon,renderIcons:renderSemanticIcons,
       onSaved:(saved,rationale)=>{record={...record,...saved};data.selectionRationale=rationale;updateHeader();assessmentWorkspace.show(content.querySelector('[data-workspace-tab][aria-pressed="true"]')?.dataset.workspaceTab||'entry');}});
-    assessmentWorkspace.show('entry');
+    assessmentWorkspace.show(content.querySelector('[data-workspace-tab][aria-pressed="true"]')?.dataset.workspaceTab || 'entry');
     drawProfit();
+    options.onReady?.({content,getRecord:()=>record,getData:()=>data,save,switchTab:switchWorkspace,hasUnsavedAssessment:()=>!!assessmentWorkspace?.dirty,dispose:()=>controller.abort()});
+    // Core controls and pricing must not wait for every ZIP reference image.
+    // Independent asset groups load together; one unavailable group cannot
+    // prevent the original workspace from becoming usable.
+    const mediaResults = await Promise.allSettled([images(), auxiliaryAssets(), marketAssets()]);
+    if (!signal.aborted) {
+      const failure = mediaResults.find(result => result.status === 'rejected');
+      if (failure) report(failure.reason);
+    }
   }
   async function list() {
-    const stateKey = "aione.selection.list:" + boot.identity.id;
+    const stateKey = "aione.selection.list:" + boot.identity.id + (options.listScope ? ':' + options.listScope : '');
     let saved = {};
     try {
       saved = JSON.parse(sessionStorage.getItem(stateKey) || "{}");
-    } catch {}
+    } catch { /* Ignore obsolete local list preferences. */ }
     let selected = new Map(),
       offset = saved.offset || 0,
       filters = saved.filters || { sort: "createdAt", direction: "desc" },
@@ -1673,6 +1705,14 @@ export async function initSelectionWorkspace(host, forcedView) {
         ),
       ),
     );
+    content.querySelectorAll('[data-action]').forEach(button=>{
+      if ((options.allowedListActions && !options.allowedListActions.includes(button.dataset.action)) || (options.allowFinalization === false && button.dataset.action === 'submit')) button.remove();
+    });
+    if (options.isolatedList) {
+      if(!options.allowCreate)content.querySelector('[data-new]')?.remove();
+      content.querySelector('[data-import]')?.remove();
+      host.querySelectorAll('[data-nav="layout"],[data-nav="sync"]').forEach(button=>button.remove());
+    }
     const peopleControls=document.createElement('span');
     peopleControls.className='sw-toolbar';
     peopleControls.hidden=!(boot.employeeOptions || []).length;
@@ -1698,7 +1738,7 @@ export async function initSelectionWorkspace(host, forcedView) {
     content.querySelector("[data-archived]").checked =
       String(filters.archived) === "true";
     const qs = () =>
-      new URLSearchParams({ ...filters, offset, limit: 25 }).toString();
+      new URLSearchParams({ ...filters, ...(options.listScope?{scope:options.listScope}:{}), offset, limit: 25 }).toString();
     let loadSequence = 0;
     async function load() {
       const currentLoad = ++loadSequence;
@@ -1835,6 +1875,7 @@ export async function initSelectionWorkspace(host, forcedView) {
         .forEach((b) =>
           on(b, "click", () => navigate("entry", b.dataset.open)),
         );
+      if (options.containerNavigation || options.preserveRoute) content.querySelectorAll('.sw-code-link').forEach(link=>on(link,'click',event=>{event.preventDefault();navigate('entry',new URLSearchParams(link.hash.split('?')[1]).get('id'));}));
       content.querySelectorAll("[data-col]").forEach((el) =>
         on(
           el,
@@ -1941,7 +1982,6 @@ export async function initSelectionWorkspace(host, forcedView) {
         guarded(async () => {
           const items = [...selected].map(([id, version]) => ({ id, version }));
           if (!items.length) throw Error("请先选择记录");
-          let patch;
           if (b.dataset.action === "edit") {
             const dialog = document.createElement("dialog");
             dialog.className = "sw";

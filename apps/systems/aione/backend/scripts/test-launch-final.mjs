@@ -29,6 +29,22 @@ await assert.rejects(backfillSkuWorkbook(bytes,[skus[0]]),/未返回/);
 await assert.rejects(backfillSkuWorkbook(filled.bytes,[{...skus[0],name:'different'},skus[1]]),/未覆盖/);
 await assert.rejects(backfillSkuWorkbook(bytes,[...skus,skus[0]]),/不唯一/);
 
+const manualBook=new ExcelJS.Workbook(),manualSheet=manualBook.addWorksheet('SKU');
+manualSheet.addRow(['商品ID','SKU ID','SKU名称','ERP SKU','员工备注']);
+manualSheet.addRow(['offer','','2',null,'保持原值']);
+manualSheet.addRow(['offer','','1']);
+const manualBytes=Buffer.from(await manualBook.xlsx.writeBuffer());
+const manualSkus=[{spec:'1',attributeValues:{Set:'1'}},{spec:'2',attributeValues:{Set:'2'}}];
+const nativeSkus=[{name:'formal-1',attributes:{Set:'1'}},{name:'formal-2',attributes:{Set:'2'}}];
+const manualFilled=await backfillSkuWorkbook(manualBytes,nativeSkus,{offerId:'offer',manualSkus});
+const manualRead=new ExcelJS.Workbook();await manualRead.xlsx.load(manualFilled.bytes);
+assert.equal(manualRead.worksheets[0].getCell('D2').value,'formal-2');
+assert.equal(manualRead.worksheets[0].getCell('D3').value,'formal-1');
+assert.equal(manualRead.worksheets[0].getCell('E2').value,'保持原值');
+assert.equal((await backfillSkuWorkbook(manualFilled.bytes,nativeSkus,{manualSkus})).updated,0);
+await assert.rejects(backfillSkuWorkbook(manualBytes,[...nativeSkus,nativeSkus[0]],{manualSkus}),/不唯一/);
+await assert.rejects(backfillSkuWorkbook(manualBytes,nativeSkus,{manualSkus:[manualSkus[0]]}),/未返回/);
+
 const row={code:'supplier-A',supplierSkuId:'supplier-A',originalName:'【苹果绿】蒜泥拍拍刀',attributeValues:{},supplierImageUrl:'https://example.com/a.jpg',cost:34,weight:500};
 const data={has_variants:false,specificationAttributes:[{attribute:'Colour',sales:true}],skus:[structuredClone(row),{...structuredClone(row),code:'supplier-B',supplierSkuId:'supplier-B',originalName:'粉色'}]};
 fillSingleAttribute(data);

@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-10",
+  "status": "executed_restore_verified",
+  "bucket": "miwa-aione-acceptance-backups",
+  "principal": "serviceAccount:aione-acceptance-api@miwa-aione.iam.gserviceaccount.com",
+  "approvedBucketRoles": ["roles/storage.objectCreator", "roles/storage.objectViewer"],
+  "requiredControls": ["uniform_bucket_level_access", "public_access_prevention_enforced"],
+  "purpose": "Independent acceptance database backup, storage readback and disposable restore verification",
+  "excluded": ["production database permissions", "public access", "object deletion permission", "production ERP changes"],
+  "executionEvidence": {
+    "job": "aione-acceptance-postgres-backup",
+    "execution": "aione-acceptance-postgres-backup-n5frb",
+    "completedAt": "2026-12-10T08:05:37.200825Z",
+    "succeededCount": 1,
+    "durationSeconds": 23.73,
+    "database": "aione_selection_candidate",
+    "backupPrefix": "postgres/20261210T080529Z-a35f4b02-185a-4d61-9818-adf9fcdc7141",
+    "bytes": 47250727,
+    "tableCount": 16,
+    "sha256": "f190875d4c46aec01f2137ffb3b135f39fbe549a0444a782994eda84b0676e80",
+    "storageReadbackVerified": true,
+    "disposableRestoreVerified": true,
+    "uniformBucketLevelAccess": true,
+    "publicAccessPrevention": "enforced",
+    "schedulerEnabled": true,
+    "scheduler": {
+      "name": "aione-acceptance-postgres-backup",
+      "schedule": "0 3 * * *",
+      "timeZone": "Asia/Tokyo",
+      "caller": "aione-acceptance-api@miwa-aione.iam.gserviceaccount.com",
+      "approvedJobScopedRole": "roles/run.invoker",
+      "lastAttemptTime": "2026-12-10T08:12:23.104680Z",
+      "triggerExecution": "aione-acceptance-postgres-backup-6zv2r",
+      "triggerExecutionSucceededCount": 1,
+      "triggerExecutionCompletionTime": "2026-12-10T08:12:50.739139Z"
+    }
+  }
+}

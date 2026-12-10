@@ -1,0 +1,42 @@
+{
+  "classification": "public-sanitized",
+  "date": "2026-12-10",
+  "codeCommit": "c47e41c3af942fdb09be4e04d8b8f5f2402355a8",
+  "mainUnchanged": true,
+  "productionERPChanged": false,
+  "bulkMailSent": false,
+  "branchDiffWhitespace": "passed",
+  "syntaxAndLint": {"files": 107, "passed": true, "runner": "tools/aione-release-checks/check.mjs"},
+  "runtimeTypeCheck": "passed; two release-runtime modules, not whole repository",
+  "existingRegressionSuites": {"count": 13, "passed": true},
+  "originalPageDatabaseChain": "passed in isolated PostgreSQL",
+  "employeeCanonicalRouting": "passed in isolated PostgreSQL with real session service",
+  "workspacePreferences": "passed in real browser; mobile reload and desktop isolation",
+  "excelCompatibility": "passed buffered, streaming and conditional formatting after scoped uuid override",
+  "dockerBuild": {
+    "passed": true,
+    "image": "aione-release-check:c47e41c3",
+    "manifestList": "sha256:fcb360b61d2efb1976277214bf034f45cf236ce610fcdaef653cb4a9a1e56ac5",
+    "serverImportGraph": "passed",
+    "offlineContainerExcelTest": "passed",
+    "cloudPublished": true,
+    "cloudBuild": "33888a3f-33ed-4964-a653-91a0b743f226",
+    "cloudDigest": "sha256:ace59394079543d835046c24f7d4765be9946e5c782569fb446e16606c930201",
+    "candidateRevision": "aione-acceptance-api-00006-qnf"
+  },
+  "vercelPreview": {
+    "deployment": "dpl_Gp57rbQbALSJ71tRmmwjBNtykXj8",
+    "state": "READY",
+    "productionAliasChanged": false,
+    "originalPageHTTP": 200,
+    "runtimeModuleHTTP": 200,
+    "anonymousRuntimeHTTP": 401,
+    "anonymousCandidateHTTP": 401,
+    "authenticatedFinalCommitCloudBusinessTest": "pending"
+  },
+  "officialInstallation": {"pageHTTP":200,"authPageHTTP":200,"packageHashesMatch":true,"employeePhysicalPhoneAcceptance":"pending"},
+  "audit": {"moderate":5,"high":2,"critical":0,"unzipperUpgrade":"rejected after streaming regression; residual advisory retained"},
+  "candidatePostgresRestore": {"passed":true,"execution":"aione-acceptance-postgres-backup-n5frb","tableCount":16,"evidence":"acceptance-backup-authorization-20261210.json"},
+  "canonicalPageLatestCandidateBackend": {"passed":true,"employeeId":"86000","revision":"aione-acceptance-api-00006-qnf","recordId":"selection:597468fd-fb6d-43e7-ae3b-f13b1b92165f","beforeVersion":21,"savedAndReloadedVersion":22,"erpStatusPreserved":true,"skuCount":2,"scope":"Existing canonical frontend and latest candidate backend, not latest preview frontend session"},
+  "notCompleted": ["Drive outbound copy and remote receipt", "final commit cloud authenticated business regression", "production rollback rehearsal", "final production data review", "production deployment approval"]
+}

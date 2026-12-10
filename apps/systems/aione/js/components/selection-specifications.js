@@ -12,7 +12,7 @@ export function specificationIssues(data,index){
  return [];
 }
 
-export function mountSpecifications({root,getData,attributes,api,file64,esc,on,guarded,report,erpSkus=[]}){
+export function mountSpecifications({root,getData,attributes,api,file64,esc,on,guarded,report,erpSkus=[],importFile}){
  root.classList.add('sw-specifications');
  const options=attributes.filter(a=>!a.disabled),batch=new Set();let importing=false;
  const init=()=>{const d=getData();d.specificationAttributes||=[];d.fixedSpecifications||={};d.skuSourceFiles||=[];d.skus||=[];d.has_variants=!!d.has_variants||d.skus.filter(s=>s.selected!==false).length>1;return d;};
@@ -58,6 +58,7 @@ export function mountSpecifications({root,getData,attributes,api,file64,esc,on,g
   on(root.querySelector('[data-spec-file]'),'change',guarded(async e=>{
    const file=e.target.files[0];if(!file||importing)return;importing=true;draw();
    try{
+    if(importFile){await importFile(file);return;}
     const parsed=await api('/sku-file','POST',{filename:file.name,base64:await file64(file),sourceUrl:getData().sourceUrl});
     if(!parsed.source||!Array.isArray(parsed.skus)||!parsed.skus.length)throw Error('表格未返回有效SKU，请检查表头和数据行');
     const data=getData();if(data.skuSourceFiles.some(s=>s.sha256===parsed.source.sha256)){report('该表格已导入，现有人工修正保持不变');return;}

@@ -1,0 +1,8 @@
+import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+globalThis.window={location:{hostname:'aione.example'},AIONEPreviewIdentity:{}};globalThis.localStorage={removeItem(){}};globalThis.sessionStorage={getItem(){return null}};
+const calls=[];globalThis.fetch=async(url,options)=>{calls.push({url,method:options.method,headers:options.headers,body:options.body});return new Response(JSON.stringify(url.endsWith('/upload-transport')?{id:'candidate-transfer',chunkBytes:1024*1024}:{ok:true}),{headers:{'content-type':'application/json'}})};
+const source=await readFile(new URL('../../js/services/aione-api-client.js',import.meta.url),'utf8');const {aioneApi}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+await aioneApi('/api/v1/selection-candidate/pool/collect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:'x'.repeat(4*1024*1024)})},{baseUrl:'',selectionPrefix:'/api/v1/selection-candidate'});
+assert(calls.length>5);assert(calls.every(c=>c.url.startsWith('/api/v1/selection-candidate/')));assert(calls.every(c=>c.headers.get('content-type')==='application/json'));assert(calls.every(c=>c.headers.get('x-aione-request')==='1'));assert(calls.some(c=>c.url.endsWith('/pool/collect')&&JSON.parse(c.body).uploadTransportId==='candidate-transfer'));
+await aioneApi('/api/v1/discovery/workspace/records',{method:'GET'});assert.equal(calls.at(-1).url,'/api/v1/discovery/workspace/records');
+console.log('PASS candidate chunk transport stays scoped; JSON headers are unique; discovery same-origin unchanged');

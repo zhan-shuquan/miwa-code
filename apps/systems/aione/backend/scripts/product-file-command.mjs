@@ -24,7 +24,7 @@ export async function executeProductFiles(command, { erp, api }) {
       const originalManifest=await readFile(join(folder,'aione-manifest.json'));
       const manifest=JSON.parse(originalManifest);
       if(manifest.selectionId!==payload.selectionId)throw Error('SKU表关联另一选品，未覆盖');
-      const patched=await backfillSkuWorkbook(original,config.erpSkus,{offerId:String(payload.data.sourceUrl||'').match(/\/offer\/(\d+)\.html/)?.[1]});
+      const patched=await backfillSkuWorkbook(original,config.erpSkus,{offerId:String(payload.data.sourceUrl||'').match(/\/offer\/(\d+)\.html/)?.[1],manualSkus:payload.data.skus});
       const hash=digest(patched.bytes);
       const entry=manifest.assets.find(a=>a.name==='SKU.xlsx');
       if(!entry)throw Error('商品清单缺少SKU表');
@@ -57,8 +57,9 @@ export async function executeProductFiles(command, { erp, api }) {
   for (const [i,a] of payload.assets.entries()) {
     const bytes = await api('/connector/commands/'+command.id+'/assets/'+a.id, undefined, true);
     if (digest(bytes) !== a.sha256) throw Error('商品参考图片已变化，未写入本地目录');
-    const extension = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[a.content_type];
-    if (!extension) throw Error('商品图片格式不支持');
+    const imageExtension = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[a.content_type];
+    if (!imageExtension && a.role !== 'auxiliary') throw Error('商品图片格式不支持');
+    const extension = imageExtension || ({'application/zip':'zip','application/pdf':'pdf','text/plain':'txt','text/csv':'csv','video/mp4':'mp4','video/quicktime':'mov','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'xlsx'}[a.content_type]) || 'bin';
     // Same reference names as the existing AIONE package, flattened without image subfolders.
     const name = a.role === 'auxiliary' ? 'aux-'+a.id+'.'+extension : String(i+1).padStart(3,'0')+'-'+a.id+'.'+extension;
     add(name, 'reference', bytes, a.role === 'auxiliary' ? 'auxiliary' : undefined);

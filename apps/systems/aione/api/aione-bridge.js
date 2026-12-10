@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
 import { getVercelOidcToken } from "@vercel/oidc";
+import { previewSelectionBoundary } from './selection-deployment-boundary.js';
 
 const STS_URL = "https://sts.googleapis.com/v1/token";
 const IAM_CREDENTIALS_BASE = "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts";
@@ -7,7 +8,7 @@ const CURRENT_BACKEND_URL = "https://aione-backend-current-jjlnxogxta-an.a.run.a
 const ALLOWED_API_PATH = /^(?:v1(?:\/|$)|product-opportunities(?:\/|$))/;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
-let cachedRunIdToken = { token: "", expiresAt: 0 };
+const cachedRunIdTokens = new Map();
 
 function requiredEnv() {
   const env = {
@@ -96,6 +97,7 @@ async function exchangeVercelOidcForFederatedToken(env) {
 }
 
 async function getCloudRunIdToken(env) {
+  const cachedRunIdToken = cachedRunIdTokens.get(env.backendUrl) || {token:'',expiresAt:0};
   if (cachedRunIdToken.token && cachedRunIdToken.expiresAt > Date.now() + 120000) {
     return cachedRunIdToken.token;
   }
@@ -117,11 +119,12 @@ async function getCloudRunIdToken(env) {
     throw error;
   }
 
-  cachedRunIdToken = {
+  const cached = {
     token: payload.token,
     expiresAt: decodeJwtExpiry(payload.token) || Date.now() + 45 * 60 * 1000
   };
-  return cachedRunIdToken.token;
+  cachedRunIdTokens.set(env.backendUrl,cached);
+  return cached.token;
 }
 
 function enforceBodyLimit(value) {
@@ -216,10 +219,23 @@ export default async function handler(req, res) {
       return sendJson(res, 404, { error: "aione_bridge_path_not_allowed" });
     }
 
-    const cloudRunToken = await getCloudRunIdToken(env);
+    const boundary = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV);
+    if (boundary) return sendJson(res, boundary.status, boundary.body);
+
     const body = await readBody(req);
     const query = requestUrl.searchParams.toString();
-    const upstreamUrl = `${env.backendUrl}/api/${rawPath}${query ? `?${query}` : ""}`;
+    // Preview runtime uses the existing authenticated candidate mode endpoint,
+    // independent of the production service's version or release-mode switch.
+    const previewRuntime = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV, 200)?.body.mode === 'candidate';
+    const routedPath = previewRuntime ? 'v1/selection-candidate/mode' : rawPath;
+    const candidatePath = /^v1\/selection-candidate(?:-connector)?(?:\/|$)/.test(routedPath);
+    const upstreamBase = candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : env.backendUrl;
+    const legacyCandidate='https://selection-acceptance---aione-backend-current-jjlnxogxta-an.a.run.app';
+    const dedicatedCandidate='https://aione-acceptance-api-jjlnxogxta-an.a.run.app';
+    if(candidatePath && ![legacyCandidate,dedicatedCandidate].includes(upstreamBase))throw Error('Selection candidate is not enabled');
+    const audience=candidatePath&&upstreamBase===dedicatedCandidate?dedicatedCandidate:env.backendUrl;
+    const cloudRunToken = await getCloudRunIdToken({...env,backendUrl:audience});
+    const upstreamUrl = `${upstreamBase}/api/${routedPath}${query ? `?${query}` : ""}`;
     const upstream = await fetch(upstreamUrl, {
       method: req.method,
       headers: forwardHeaders(req, cloudRunToken),
@@ -227,11 +243,17 @@ export default async function handler(req, res) {
       redirect: "manual"
     });
 
+    const runtimeBoundary = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV, upstream.status);
+    if (runtimeBoundary) {
+      await upstream.body?.cancel();
+      return sendJson(res, runtimeBoundary.status, runtimeBoundary.body);
+    }
+
     if (!upstream.ok && !rawPath.startsWith('v1/auth/') && !rawPath.startsWith('v1/employee-auth-admin/')) {
       let upstreamBody = "";
-      try { upstreamBody = (await upstream.clone().text()).slice(0, 600); } catch (_) {}
+      try { upstreamBody = (await upstream.clone().text()).slice(0, 600); } catch (_) { /* Diagnostic text is optional. */ }
       let backendHost = "";
-      try { backendHost = new URL(env.backendUrl).host; } catch (_) {}
+      try { backendHost = new URL(upstreamBase).host; } catch (_) { /* Preserve the original upstream error. */ }
       console.warn("AIONE bridge upstream non-2xx", {
         method: req.method,
         rawPath,

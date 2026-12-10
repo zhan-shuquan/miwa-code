@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "real auth service: anonymous401, other member403, authenticated86000 accepted",
+    "server rejects ERP, connector, confirmation and CSRF",
+    "original AIONE shell: new draft, database save owner86000, full refresh, ERP button disabled",
+    "no password/session tables copied to candidate store",
+    "canonical session revocation immediately blocks candidate"
+  ],
+  "id": "selection:3dc4b51e-29fe-48bd-a5dd-296fa2c049b1",
+  "unsafe": [],
+  "errors": [],
+  "identity": "synthetic 86000 in disposable auth schema; not production operator login",
+  "published": false
+}

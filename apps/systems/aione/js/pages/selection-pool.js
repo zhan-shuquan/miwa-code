@@ -1,7 +1,7 @@
 import {
-  aioneApi,
-  aioneImageBlobUrl,
-  aioneDownload,
+  aioneApi as defaultWorkspaceApi,
+  aioneImageBlobUrl as defaultImageUrl,
+  aioneDownload as defaultDownload,
 } from "../services/aione-api-client.js";
 import { renderSemanticIcons } from "../config/semantic-icons.js";
 import { tableSortState, nextTableSort } from "../components/table-sort.js";
@@ -39,12 +39,17 @@ const stateLabel = {
   number_pending: "待生成正式货号",
   submitted: "已提交ERP",
 };
-const api = (path, method = "GET", body) =>
-  aioneApi(base + path, {
+const defaultApi = (path, method = "GET", body) =>
+  defaultWorkspaceApi(base + path, {
     method,
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-export async function initSelectionPool(host) {
+export async function initSelectionPool(host, options = {}) {
+  const api = options.api || defaultApi;
+  const missingTransport = async () => { throw Error('隔离传输未配置，已阻止回退默认接口'); };
+  const aioneImageBlobUrl = options.imageUrl || (options.api ? missingTransport : defaultImageUrl);
+  const aioneDownload = options.download || (options.api ? missingTransport : defaultDownload);
+  const aioneApi = options.workspaceApi || (options.api ? missingTransport : defaultWorkspaceApi);
   const controller = new AbortController(),
     signal = controller.signal;
   window.addEventListener("hashchange", () => controller.abort(), {
@@ -57,7 +62,7 @@ export async function initSelectionPool(host) {
     const css = document.createElement("link");
     css.id = "selection-workspace-css";
     css.rel = "stylesheet";
-    css.href = "./css/pages/selection-workspace.css";
+    css.href = new URL('../../css/pages/selection-workspace.css', import.meta.url).href;
     document.head.append(css);
   }
   const boot = await api("/bootstrap");
@@ -73,7 +78,7 @@ export async function initSelectionPool(host) {
   const savedColumns = Number(localStorage.getItem(preferenceKey + ".columns"));
   let columns = [4, 6, 8].includes(savedColumns) ? savedColumns : 6;
   let scope =
-      new URLSearchParams(location.hash.split("?")[1]).get("scope") ||
+      options.initialScope || new URLSearchParams(location.hash.split("?")[1]).get("scope") ||
       "pending",
     mode = localStorage.getItem(preferenceKey + ".mode") || "cards",
     offset = 0,
@@ -465,8 +470,8 @@ export async function initSelectionPool(host) {
     bindFileIntake({ zone, input, onFiles: addFiles, signal });
     on(host.querySelector("[data-upload]"), "click", () => input.click());
     on(host.querySelector("[data-add-images]"), "click", () => input.click());
-    on(host.querySelector("[data-import]"), "click", () =>
-      host.querySelector("[data-import-file]").click(),
+    on(host.querySelector("[data-import]"), "click", guarded(async () =>
+      options.importMaterials ? await options.importMaterials(undefined, load) : host.querySelector("[data-import-file]").click()),
     );
     on(
       host.querySelector("[data-import-file]"),

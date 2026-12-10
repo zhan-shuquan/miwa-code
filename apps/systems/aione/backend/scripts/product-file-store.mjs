@@ -85,7 +85,8 @@ export async function saveProductFiles(config, request) {
   // Validate everything before creating a product directory.
   for (const f of files) {
     validName(f.name);
-    if (!Buffer.isBuffer(f.bytes) || f.bytes.length > 25 * 1024 * 1024 || digest(f.bytes) !== f.sha256)
+    const maxBytes = f.role === 'reference' && f.purpose === 'auxiliary' ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
+    if (!Buffer.isBuffer(f.bytes) || f.bytes.length > maxBytes || digest(f.bytes) !== f.sha256)
       throw Error('商品文件内容或大小校验失败');
     if (!['workbook', 'reference', 'manifest', 'report'].includes(f.role)) throw Error('此流程不能写入正式美工成品');
     if(f.role==='report' && (!f.name.endsWith('.pdf') || f.bytes.toString('ascii',0,5)!=='%PDF-'))throw Error('报告只允许PDF');

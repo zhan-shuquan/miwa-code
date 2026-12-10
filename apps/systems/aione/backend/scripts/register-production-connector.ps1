@@ -12,9 +12,10 @@ if (!(Test-Path -LiteralPath $shellPath)) { throw 'Windows PowerShell is require
 # user policy. RemoteSigned still requires signatures for downloaded scripts.
 $action = New-ScheduledTaskAction -Execute $shellPath -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "{0}" -PrivateConfig "{1}"' -f $scriptPath,$configPath) -WorkingDirectory $PSScriptRoot
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)
+$recoveryTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $principal = New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable
-$task = New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings
+$task = New-ScheduledTask -Action $action -Trigger @($trigger,$recoveryTrigger) -Principal $principal -Settings $settings
 $task.Settings.Enabled = $false
 Register-ScheduledTask -TaskName $taskName -InputObject $task | Out-Null
 Write-Output 'Registered DISABLED. Enable/start only after approved production cutover. No ERP port is exposed.'

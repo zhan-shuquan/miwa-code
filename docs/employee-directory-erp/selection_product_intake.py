@@ -2,6 +2,8 @@
 import base64
 import hashlib
 import json
+import re
+from pathlib import PurePosixPath
 import frappe
 from miwa_ai.employee_master import require_directory_access
 
@@ -12,6 +14,17 @@ FIELDS = ('item_code', 'item_name', 'item_group', 'brand', 'stock_uom',
     'custom_miwa_selection_notes', 'custom_miwa_auxiliary_info', 'custom_aione_coupon', 'custom_aione_coupon_mode', 'custom_aione_coupon_amount', 'custom_aione_points', 'custom_aione_ads', 'custom_aione_other')
 COMPARE = ('custom_到日本仓成本', 'custom_运营后毛利润',
            'custom_目标毛利率达标售价', 'custom_运营后保本售价')
+
+def attachment_filename(source):
+    """ERP attachments use a leaf name; archive provenance stays in AIONE assets."""
+    original = str(source or '')
+    leaf = PurePosixPath(original.replace('\\', '/')).name
+    leaf = re.sub(r'[\x00-\x1f\x7f<>:"|?*]', '_', leaf).strip(' .')
+    if not leaf:
+        leaf = 'attachment'
+    suffix = PurePosixPath(leaf).suffix[:16]
+    stem = leaf[:-len(suffix)] if suffix else leaf
+    return hashlib.sha256(original.encode()).hexdigest()[:12] + '-' + stem[:100] + suffix
 
 def install():
     frappe.only_for('System Manager')
@@ -172,7 +185,7 @@ def receive(request):
         doc.insert()  # Native required fields, links, numbering guard and cost hooks apply.
         from frappe.utils.file_manager import save_file
         for index, (asset, content) in enumerate(decoded):
-            file = save_file(asset['filename'], content, 'Item', doc.name, is_private=1)
+            file = save_file(attachment_filename(asset['filename']), content, 'Item', doc.name, is_private=1)
             if index == 0:
                 doc.db_set('image', file.file_url, update_modified=False)
         if sku_rows:
@@ -208,7 +221,7 @@ def receive(request):
             raw = base64.b64decode(source['base64'],validate=True)
             if hashlib.sha256(raw).hexdigest() != source['sha256']:
                 raise ValueError('供应商原始文件校验失败')
-            save_file(source['filename'],raw,'Item',doc.name,is_private=1)
+            save_file(attachment_filename(source['filename']),raw,'Item',doc.name,is_private=1)
         manifest = {'selectionId':selection,'fixedSpecifications':fixed,'skus':sku_rows}
         save_file('aione-confirmed-specifications.json',json.dumps(manifest,ensure_ascii=False).encode(),
                   'Item',doc.name,is_private=1)

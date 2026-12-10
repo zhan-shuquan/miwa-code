@@ -1,3 +1,4 @@
+import {renderSemanticIcons} from '../config/semantic-icons.js';
 /* ========================================
    Object Presenter｜标准对象卡片与列表唯一渲染组件
    支持标准卡片与Rich Media卡片；页面只传字段/数据/动作配置。
@@ -9,15 +10,22 @@ function valueOf(field, item) {
   return item?.[field.key];
 }
 function htmlOf(field, item) {
+  if(field.actions){return field.result?.(item)?`<span class="miwa-object-result">${esc(field.result(item))}</span>`:field.actions.map(a=>actionHtml(a,item)).join('');}
+  if(field.link){const href=field.link(item);const label=esc(valueOf(field,item)??'—');return /^https?:\/\//i.test(href||'')?`<span class="miwa-table-source"><span title="${label}">${label}</span><a href="${esc(href)}" title="${esc(href)}" aria-label="打开原始商品页面" target="_blank" rel="noopener noreferrer"><span data-icon="external"></span></a></span>`:label;}
   if (typeof field.renderHtml === "function") return field.renderHtml(item);
   return esc(valueOf(field, item) ?? "—");
 }
 function actionHtml(action, item) {
   if (action.visible && !action.visible(item)) return "";
+  if (action.items) {
+    const items = action.items.map(child => actionHtml(child, item)).join("");
+    return items ? `<details class="miwa-object-actions-menu"><summary aria-label="更多操作">⋯</summary>${items}</details>` : "";
+  }
+  if(action.icon){return `<button type="button" class="miwa-object-icon-action" data-object-action="${esc(action.key)}" data-object-id="${esc(item.id)}" title="${esc(action.label)}" aria-label="${esc(action.label)}"><span data-icon="${esc(action.icon)}"></span></button>`;}
   const label = typeof action.label === "function" ? action.label(item) : action.label;
   const href = typeof action.href === "function" ? action.href(item) : action.href;
   if (href) return `<a href="${esc(href)}" ${action.external ? 'target="_blank" rel="noopener noreferrer"' : ""}>${esc(label || "打开")}</a>`;
-  return `<button type="button" data-object-action="${esc(action.key || "action")}" data-object-id="${esc(item.id || "")}">${esc(label || "操作")}</button>`;
+  return `<button type="button" class="${action.primary ? "miwa-object-primary" : ""}" data-object-action="${esc(action.key || "action")}" data-object-id="${esc(item.id || "")}">${esc(label || "操作")}</button>`;
 }
 function visualHtml(item, options, title) {
   const image = options.image?.(item) || item.image || item.imageUrl || item.representativeImage?.url || "";
@@ -33,21 +41,23 @@ function renderRichCard(item, options = {}) {
   const title = options.title?.(item) ?? item.name ?? item.title ?? "未命名";
   const type = options.type?.(item) ?? item.type ?? options.objectName ?? "对象";
   const state = options.state?.(item) ?? item.state ?? item.status ?? "待确认";
+  const href = options.sourceHref?.(item);
+  const sourceLink = content => href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${content}</a>` : content;
   const goal = options.goal?.(item) || "";
   const result = options.result?.(item) || null;
-  return `<article class="miwa-object-card miwa-object-card--rich-media${options.focusId && String(options.focusId) === String(item.id) ? " is-focused" : ""}" data-object-id="${esc(item.id || "")}">
-    <header class="miwa-object-card__rich-head"><h3 title="${esc(title)}">${esc(title)}</h3><span class="miwa-object-card__state">${esc(state)}</span></header>
+  return `<article class="miwa-object-card miwa-object-card--rich-media${options.density === 'compact' ? ' miwa-object-card--compact' : ''}${options.naturalHeight?' miwa-object-card--natural':''}${options.focusId && String(options.focusId) === String(item.id) ? " is-focused" : ""}" data-object-id="${esc(item.id || "")}">
+    <header class="miwa-object-card__rich-head"><h3 title="${esc(title)}">${sourceLink(esc(title))}</h3>${href ? `<a class="miwa-object-card__source-icon" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="打开原商品链接" aria-label="打开原商品链接">↗</a>` : ""}${options.hideState?"":`<span class="miwa-object-card__state">${esc(state)}</span>`}${(options.headerActions||[]).map(a=>actionHtml(a,item)).join("")}</header>
     <div class="miwa-object-card__rich-identity">
-      <div class="miwa-object-card__rich-visual">${visualHtml(item, options, title)}</div>
+      ${options.media===false || (options.hideMissingImage && !options.image?.(item)) ? "" : `<div class="miwa-object-card__rich-visual">${sourceLink(visualHtml(item, options, title))}</div>`}
       <div class="miwa-object-card__rich-meta">
         <span class="miwa-object-card__type">${esc(type)}</span>
-        ${metaFields.map((field) => `<div><span>${esc(field.label || "")}</span><strong title="${esc(valueOf(field, item) ?? "")}">${esc(valueOf(field, item) ?? "—")}</strong></div>`).join("")}
+        ${metaFields.filter(field=>!field.visible || field.visible(item)).map((field) => `<div><span>${esc(field.label || "")}</span><strong title="${esc(valueOf(field, item) ?? "")}">${esc(valueOf(field, item) ?? "—")}</strong></div>`).join("")}
       </div>
     </div>
     ${goal ? `<div class="miwa-object-card__goal"><strong>目标：</strong><span>${esc(goal)}</span></div>` : ""}
     ${fields.length ? `<div class="miwa-object-card__facts">${fields.map((field) => `<div><span>${esc(field.label)}</span><strong title="${esc(valueOf(field, item) ?? "")}">${esc(valueOf(field, item) ?? "—")}</strong></div>`).join("")}</div>` : ""}
     ${result ? `<div class="miwa-object-card__result is-${esc(result.tone || "neutral")}"><span>${esc(result.label || "待形成")}</span>${result.reason ? `<p><strong>判断依据：</strong>${esc(result.reason)}</p>` : ""}</div>` : ""}
-    ${actions.length ? `<footer>${actions.map((action) => actionHtml(action, item)).join("")}</footer>` : ""}
+    ${options.resultLabel?.(item)?`<footer><span class="miwa-object-result">${esc(options.resultLabel(item))}</span></footer>`:actions.length ? `<footer>${actions.map((action) => actionHtml(action, item)).join("")}</footer>` : ""}
   </article>`;
 }
 
@@ -72,20 +82,26 @@ export function renderObjectCards(host, items = [], options = {}) {
   const renderCard = (item) => options.variant === "rich-media" ? renderRichCard(item, options) : standardCardHtml(item, options);
   if (groups) {
     host.innerHTML = groups.map((group) => `<div class="miwa-object-group-heading"><strong>${esc(group.label || "未分组")}</strong><span>${Number(group.items?.length || 0)}</span></div>${(group.items || []).map(renderCard).join("")}`).join("");
-    return;
+    if(host.querySelectorAll)renderSemanticIcons(host);return;
   }
   host.innerHTML = items.map(renderCard).join("");
+  if(host.querySelectorAll)renderSemanticIcons(host);
 }
 
 export function renderObjectList(head, body, items = [], options = {}) {
   if (!head || !body) return;
   const fields = Array.isArray(options.fields) ? options.fields : [];
   const actions = Array.isArray(options.actions) ? options.actions : [];
-  const columnCount = fields.length + (actions.length ? 1 : 0);
-  const rowHtml = (item) => `<tr data-object-id="${esc(item.id || "")}" class="${esc(options.rowClass?.(item) || "")}">${fields.map((field) => `<td class="${esc(field.className || "")}">${htmlOf(field, item)}</td>`).join("")}${actions.length ? `<td>${actions.map((action) => actionHtml(action, item)).join("")}</td>` : ""}</tr>`;
-  head.innerHTML = `<tr>${fields.map((field) => `<th>${esc(field.label)}</th>`).join("")}${actions.length ? "<th>操作</th>" : ""}</tr>`;
+  const selection=!!options.selectionColumn,controlled=options.density==='compact';
+  const table=head.closest?.('table');table?.classList.toggle('miwa-object-table--controlled',controlled);
+  table?.querySelector('colgroup')?.remove();
+  if(controlled&&table){const cols=document.createElement('colgroup');const widths=[...(selection?[32]:[]),...fields.map(f=>Number(f.width)||100),...(actions.length?[options.actionWidth||156]:[])];cols.innerHTML=widths.map(w=>`<col style="width:${w}px">`).join('');table.prepend(cols);table.style.minWidth=widths.reduce((a,b)=>a+b,0)+'px';}
+  const columnCount = fields.length + (actions.length ? 1 : 0)+(selection?1:0);
+  const rowHtml = (item) => `<tr data-object-id="${esc(item.id || "")}" class="${esc(options.rowClass?.(item) || "")}">${selection ? '<td class="miwa-table-selection" data-table-selection></td>' : ""}${fields.map((field) => `<td class="${esc(field.className || "")}" title="${esc(field.fullValue?.(item) ?? valueOf(field,item) ?? "")}">${field.visible&&!field.visible(item)?"—":htmlOf(field, item)}</td>`).join("")}${actions.length ? `<td class="miwa-table-actions"><div>${actions.map((action) => actionHtml(action, item)).join("")}</div></td>` : ""}</tr>`;
+  head.innerHTML = `<tr>${selection ? '<th class="miwa-table-selection" aria-label="选择"></th>' : ""}${fields.map((field) => `<th class="${esc(field.className||'')}">${esc(field.label)}</th>`).join("")}${actions.length ? '<th class="miwa-table-actions">操作</th>' : ""}</tr>`;
   const groups = Array.isArray(options.groups) && options.groups.length ? options.groups : null;
   body.innerHTML = groups
     ? groups.map((group) => `<tr class="miwa-object-group-row"><td colspan="${columnCount}"><strong>${esc(group.label || "未分组")}</strong><span>${Number(group.items?.length || 0)}</span></td></tr>${(group.items || []).map(rowHtml).join("")}`).join("")
     : items.map(rowHtml).join("");
+  if(body.querySelectorAll)renderSemanticIcons(body);
 }

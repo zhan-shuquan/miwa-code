@@ -1,0 +1,20 @@
+import fs from 'node:fs/promises';
+import {content as c,releaseGate} from './content.mjs';
+const out=new URL('./generated/',import.meta.url);await fs.mkdir(out,{recursive:true});
+const labels={install:'手机安装页面及完整操作指南',phoneAuth:'① iPhone 授权指令',phoneSend:'② iPhone 商品分享指令',pcChrome:'PC 插件安装（Chrome Web Store 非公开链接，兼容 Chrome / Edge）',phoneVideo:'手机安装、授权及首次发送视频',pcVideo:'PC 安装、授权及首次发送视频',businessVideo:'商品发现业务操作视频',discovery:'打开 AIONE 商品发现',devices:'管理本人设备授权'};
+const missing=Object.keys(labels).filter(k=>!c.links[k]);
+const checks=Object.entries(releaseGate).filter(([k,v])=>typeof v==='boolean'&&!v).map(([k])=>k);
+const mdLink=k=>c.links[k]?`[${labels[k]}](${c.links[k]})`:`${labels[k]}：【待发布真实链接，禁止发送此草稿】`;
+let body=c.introduction.join('\n\n')+'\n\n';
+body+='## 安装与使用入口\n\n'+Object.keys(labels).map(k=>'- '+mdLink(k)).join('\n')+'\n\n';
+for(const s of c.sections){body+='## '+s.title+'\n\n';body+=(s.paragraphs||[]).join('\n\n')+'\n\n';body+=(s.steps||[]).map((t,i)=>`${i+1}. ${t}`).join('\n')+'\n\n';body+=(s.notes||[]).map(t=>'**'+t+'**').join('\n\n')+'\n\n';}
+const notice='> 内部草稿 · 未发送。手机与 PC 员工实际业务验收、正式商店链接、真实视频及经营者群发确认未齐备。\n\n';
+await fs.writeFile(new URL('employee-email.md',out),(notice+'主题：'+c.subject+'\n\n'+body).trimEnd()+'\n');
+await fs.writeFile(new URL('installation-guide.md',out),(notice+'# AIONE 商品发现安装与使用指南\n\n'+body).trimEnd()+'\n');
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const htmlLinks=Object.keys(labels).map(k=>`<li>${c.links[k]?`<a href="${esc(c.links[k])}">${esc(labels[k])}</a>`:`${esc(labels[k])}：待发布（当前草稿不可发送）`}</li>`).join('');
+let html='<section data-aione-install-content="'+c.version+'"><p role="status">内部草稿，未通过发布检查，不可用于正式安装通知。</p>'+c.introduction.map(t=>'<p>'+esc(t)+'</p>').join('')+'<h2>安装与使用入口</h2><ul>'+htmlLinks+'</ul>';
+for(const s of c.sections)html+='<section><h2>'+esc(s.title)+'</h2>'+(s.paragraphs||[]).map(t=>'<p>'+esc(t)+'</p>').join('')+((s.steps||[]).length?'<ol>'+s.steps.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>':'')+(s.notes||[]).map(t=>'<p><strong>'+esc(t)+'</strong></p>').join('')+'</section>';
+await fs.writeFile(new URL('installation-content.fragment.html',out),html+'</section>\n');
+await fs.writeFile(new URL('release-gate.json',out),JSON.stringify({...releaseGate,missingLinks:missing,failedChecks:checks,sendAllowed:!missing.length&&!checks.length},null,2));
+if(process.argv.includes('--check-ready')&&(missing.length||checks.length)){console.error('禁止发送：尚未完成真实验收、商店/视频发布或经营者确认。');process.exitCode=2;}else console.log(JSON.stringify({generated:4,status:releaseGate.status,sendAllowed:false,missingLinks:missing}));

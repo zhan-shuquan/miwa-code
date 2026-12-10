@@ -1,0 +1,84 @@
+import {showActionToast} from '../../js/components/action-toast.js';
+import {renderContributionBenefits} from '../../js/data/contribution-benefits.js';
+import {enhancePageHeader} from '../../js/components/page-header.js';
+import {personDisplayName} from '../../js/components/person-display.js';
+import {createObjectWorkspace} from '../../js/components/universal-workspace.js';
+import {openPageHelp} from '../../js/components/page-help.js';
+import {discoveryHelp} from './discovery-help.js';
+import {channels} from './channels.js';
+const date=v=>new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+export function mountDiscoveryWorkspace({root,host,me,modal,command,reload}){
+  let rows=[],state='all';
+  root.querySelectorAll('[data-scope]').forEach(el=>el.closest('nav')?.remove());
+  const heading=root.querySelector('[data-page-primary-header]');
+  heading.classList.add('miwa-page-help-heading');
+  const primary=heading.querySelector('h1').parentElement;primary.classList.add('miwa-page-heading__primary');
+  const add=heading.querySelector('[data-add]');add.textContent='＋ 添加';primary.append(add);
+  heading.querySelector('.miwa-page-heading__help')?.remove();
+  const help=document.createElement('div');help.className='miwa-page-heading__help';heading.append(help);
+  for(const [kind,label] of [['guide','操作指南'],['videos','视频教程'],['benefits','积分与收益']]){
+    heading.querySelector('[data-help="'+kind+'"]')?.remove();const b=document.createElement('button');b.dataset.help=kind;b.textContent=label;b.onclick=()=>{if(kind==='benefits'){const d=modal('积分与收益');renderContributionBenefits(d.querySelector('[data-dialog-body]'));}else openPageHelp({modal,content:discoveryHelp,kind});};help.append(b);
+  }
+  enhancePageHeader(heading,{description:'发现商品 → 一键添加 → 找同款 → 加入1688选品库',helpActions:[{button:help.querySelector('[data-help=guide]'),icon:'knowledge'},{button:help.querySelector('[data-help=videos]'),icon:'playCircle'},{button:help.querySelector('[data-help=benefits]'),icon:'wallet'}]});
+  host.replaceChildren();
+  const stateBar=document.createElement('nav');stateBar.className='miwa-workspace-tabs miwa-workspace-tabs--underline';stateBar.setAttribute('aria-label','业务状态');
+  const status=document.createElement('p');status.setAttribute('role','status');status.hidden=true;host.append(stateBar,status);
+  const matches=(r,key)=>key==='all'||!!r.libraryCompletion===(key==='completed');
+  const searchText=r=>[r.title,...r.sources.map(s=>s.url),r.discovererName].join(' ');
+  const matchesFilters=(r,s)=>((me.role==='external'?me.personId:s.filters.discoverer)===''||r.discoverer===(me.role==='external'?me.personId:s.filters.discoverer))&&(!s.filters.channel||r.sources[0]?.channelId===s.filters.channel)&&searchText(r).toLowerCase().includes(s.query.toLowerCase());
+  const canComplete=r=>!r.libraryCompletion&&['manager','employee'].includes(me.role)&&(me.role==='manager'||!r.owner||r.owner===me.personId);
+  const canDelete=r=>me.role!=='external'&&!r.libraryCompletion&&!r.selectionId&&r.discoverer===me.personId;
+  const deletion={key:'delete',label:'删除',icon:'trash',visible:canDelete};
+  const fields=[
+    {label:'发现人',value:r=>r.discovererName||r.discoverer},
+    {label:'发现时间',value:r=>date(r.createdAt)},
+    {label:'找同款',visible:r=>!!r.libraryCompletion?.finderId,value:r=>r.libraryCompletion?.finderName},
+    {label:'加选品库',visible:r=>!!r.libraryCompletion&&me.role!=='external',value:r=>r.libraryCompletion?.addedByName},
+    {label:'完成时间',visible:r=>!!r.libraryCompletion,value:r=>r.libraryCompletion?date(r.libraryCompletion.at):''},
+  ];
+  const actions=[{key:'complete-library',label:'已加1688选品库',primary:true,visible:canComplete}];
+  const workspace=createObjectWorkspace(host,{
+    pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'collection',allowImport:false,allowExport:false,
+    filters:[{key:'discoverer',label:'发现人',allLabel:'全部人员',value:me.personId,allowAll:me.role!=='external',disabled:me.role==='external',options:[{value:me.personId,label:me.name+'（本人）'}]},{key:'channel',label:'发现渠道',allLabel:'全部渠道',options:channels.map(c=>({value:c.id,label:c.name}))}],
+    filterItem:(r,s)=>matches(r,state)&&matchesFilters(r,s),
+    onVisibleItems:()=>drawTabs(),
+    batch:me.role==='external'?null:{canSelect:canComplete,label:'已加1688选品库',onConfirm:records=>finish(records),secondaryActions:[{key:'delete',label:'删除',onConfirm:records=>remove(records,true)}]},
+    searchText,searchPlaceholder:'搜索商品机会',
+    cardGroups:visible=>state==='all'?[{label:'待处理',items:visible.filter(r=>!r.libraryCompletion)},{label:'已完成',items:visible.filter(r=>r.libraryCompletion)}]:null,
+    card:{variant:'rich-media',density:'compact',naturalHeight:true,media:false,hideState:true,headerActions:[deletion],resultLabel:r=>r.libraryCompletion?'已加1688选品库':'',title:r=>channels.find(c=>c.id===r.sources[0]?.channelId)?.name||'其他来源',sourceHref:r=>r.sources[0]?.url,
+      type:()=>'',
+      state:r=>r.libraryCompletion?'✓ 已加1688选品库':'待处理',metaFields:fields,actions},
+    list:{density:'compact',fields:[{...fields[0],width:100,value:r=>personDisplayName(r.discovererName||r.discoverer)},{label:'发现渠道',width:130,value:r=>channels.find(c=>c.id===r.sources[0]?.channelId)?.name||'其他来源',link:r=>r.sources[0]?.url},...fields.slice(1).map(f=>({...f,width:110,fullValue:f.value,value:r=>f.label.includes('时间')?f.value(r):personDisplayName(f.value(r))})),{label:'结果',width:190,className:'miwa-table-actions',actions:[...actions,deletion],result:r=>r.libraryCompletion?'已加1688选品库':''}],actions:[]},
+    mountActions:({item:r,host:footer})=>{
+      const card=footer.closest('[data-object-id]');
+      const button=footer.querySelector('[data-object-action="complete-library"]');
+      if(button)button.onclick=async()=>{button.disabled=true;await finish([r]);};
+      const deleteButton=card.querySelector('[data-object-action=delete]');if(deleteButton)deleteButton.onclick=async()=>{deleteButton.disabled=true;try{await remove([r]);}catch(e){status.hidden=false;status.textContent=e.message;deleteButton.disabled=false;}};
+      if(r.libraryCompletion)card.classList.add('is-complete');
+    },
+  });
+  async function remove(records,batch=false){
+    if(records.some(r=>!canDelete(r)))throw Error('仅可删除本人发现、未完成且未关联选品的记录');
+    if(batch&&!await new Promise(resolve=>{const d=modal('确认批量删除'),body=d.querySelector('[data-dialog-body]');const p=document.createElement('p');p.textContent='确认删除 '+records.length+' 条待处理记录？';const yes=document.createElement('button');yes.textContent='删除 '+records.length+' 条';body.append(p,yes);let accepted=false;yes.onclick=()=>{accepted=true;d.close();};d.addEventListener('close',()=>resolve(accepted),{once:true});}))return false;
+    const deleted=[];try{for(const r of records){await command(r.id,{action:'delete'});deleted.push(r.id);}}finally{await reload();if(deleted.length)showActionToast({message:'已删除',onAction:async()=>{for(const id of deleted)await command(id,{action:'restore'});await reload();}});}
+    return true;
+  }
+  async function finish(records,detail={}){
+    status.hidden=false;status.textContent='正在保存…';const errors=[];let saved=0;
+    for(const r of records){try{await command(r.id,{action:'complete-library',...detail});saved++;}catch(e){errors.push((r.title||r.id)+'：'+e.message);}}
+    await reload();status.textContent='已确认 '+saved+' 条已加1688选品库'+(errors.length?'；'+errors.join('；'):'');return !errors.length;
+  }
+  function drawTabs(){
+    stateBar.replaceChildren();const scoped=rows.filter(r=>matchesFilters(r,workspace.getState()));
+    for(const [key,text] of [['all','全部'],['pending','待处理'],['completed','已完成']]){
+      const b=document.createElement('button');b.dataset.discoveryState=key;b.textContent=text+' · '+scoped.filter(r=>matches(r,key)).length;b.setAttribute('aria-pressed',String(state===key));b.onclick=()=>{workspace.batch?.cancel();state=key;workspace.setItems(rows);};stateBar.append(b);
+    }
+  }
+  return {setItems(next){
+    rows=[...next].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+    const selected=workspace.getState().filters.discoverer,people=new Map([[me.personId,me.name+'（本人）']]);
+    if(me.role!=='external')for(const r of rows)if(!people.has(r.discoverer))people.set(r.discoverer,r.discovererName||r.discoverer);
+    workspace.setFilterOptions('discoverer',[...people].map(([value,label])=>({value,label})),me.role==='external'?me.personId:selected);
+    workspace.setItems(rows);
+  }};
+}

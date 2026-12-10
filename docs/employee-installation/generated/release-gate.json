@@ -1,0 +1,27 @@
+{
+  "status": "BLOCKED_DRAFT_DO_NOT_SEND",
+  "mobileEmployeeBusinessAcceptance": false,
+  "pcEmployeeBusinessAcceptance": false,
+  "chinaNetworkAcceptance": false,
+  "accountActivationAndRecipientAudit": false,
+  "pcStorePublished": false,
+  "realVideosPublished": false,
+  "ownerApprovedBulkSend": false,
+  "note": "经营者本机86000历史验收不替代本次员工手机和PC真实验收。86001已获单独授权发送的一封手机测试邮件仅为特定测试例外，不构成全员推广或其他邮件发送授权。所有项目及真实链接齐备后仍须经营者明确确认群发；不能自动发送。",
+  "missingLinks": [
+    "pcChrome",
+    "phoneVideo",
+    "pcVideo",
+    "businessVideo"
+  ],
+  "failedChecks": [
+    "mobileEmployeeBusinessAcceptance",
+    "pcEmployeeBusinessAcceptance",
+    "chinaNetworkAcceptance",
+    "accountActivationAndRecipientAudit",
+    "pcStorePublished",
+    "realVideosPublished",
+    "ownerApprovedBulkSend"
+  ],
+  "sendAllowed": false
+}
