@@ -43,11 +43,11 @@ try{
  await page.waitForSelector('[data-share]');
  // Provide an unchanged original 1688 workbook; never commit employee source files.
  const workbook=process.env.AIONE_1688_TEST_WORKBOOK || 'preview-evidence/1688-original.xlsx';
- 
+
  await (await page.$('[data-import-file]')).uploadFile(workbook);
- 
+
  await page.waitForFunction(()=>document.querySelector('[data-intake-summary]').textContent.includes('.xlsx'));
- 
+
  const importing=page.waitForResponse(r=>r.url().endsWith('/pool/collect')&&r.request().method()==='POST');await page.click('[data-collect]');
  const imported=await importing;assert.equal(imported.status(),201);const importedItems=(await imported.json()).items;assert(importedItems.length>0);assert(importedItems.every(i=>['created','duplicate'].includes(i.state)),JSON.stringify(importedItems));
  checks.push('original pool file picker imports unmodified real 1688 XLSX through shared collector');
@@ -110,6 +110,10 @@ try{
  assert.equal(Number((await candidate.query('SELECT count(*) n FROM selection_erp_commands WHERE selection_id=$1',[item.id])).rows[0].n),0);
  checks.push('market and sample reports reference same selection; zero ERP commands/jobs for this chain');
 
+
+ for(const format of ['csv','xlsx']){const r=await fetch(origin+endpoint+'/export?format='+format,{headers:{cookie}});assert.equal(r.status,200);assert((await r.arrayBuffer()).byteLength>100);}
+ for(const action of ['archive','restore']){const record=await poolRow();const r=await fetch(origin+endpoint+'/batch',{method:'POST',headers:{cookie,origin,'x-aione-request':'1','content-type':'application/json'},body:JSON.stringify({action,items:[{id:item.id,version:record.record_version}]})});assert.equal(r.status,200,await r.text());assert.equal(Boolean((await poolRow()).archived_at),action==='archive');}
+ checks.push('existing CSV/XLSX exports and versioned batch archive/restore persist in isolated database');
  await auth.service.revokeAll({personId:'86000',actor:'isolated-test'});assert.equal((await fetch(origin+endpoint+'/records',{headers:{cookie}})).status,401);checks.push('canonical session revocation immediately blocks candidate');
  assert.deepEqual(unsafe,[]);assert.deepEqual(errors,[]);await writeFile('preview-evidence/selection-candidate-business.json',JSON.stringify({checks,id,unsafe,errors,identity:'synthetic 86000 in disposable auth schema; not production operator login',published:false},null,2));console.log(JSON.stringify({checks,id}));
 }catch(error){console.error(error);for(const p of await browser?.pages()||[])console.log("FAIL PAGE",p.url(),(await p.$eval("body",e=>e.innerText)).slice(-2500));throw error;}finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));await fixture.pool.end();await candidate.end();}

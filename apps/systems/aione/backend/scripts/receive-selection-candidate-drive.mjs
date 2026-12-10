@@ -14,6 +14,7 @@ try{
  const ddl=migration.match(/CREATE TABLE IF NOT EXISTS public\.selection_import_batches \([\s\S]*?\n\);/)?.[0];
  if(!ddl)throw Error('Existing import batch contract missing');await pool.query(ddl);
  const receive=createSelectionDriveReceiver({pool});
- const result=await receive({folderId:'1_hCOozd_Het_7LqMXxHBwdk4ku37JFHs',driveId:'0AIPSFkmR2vB_Uk9PVA',fileIds:['1feGZO4LPaOEX9TY-y-5owCABhAPUa0ts'],allowedMembers:['86000']});
+ const result=await receive({folderId:'1_hCOozd_Het_7LqMXxHBwdk4ku37JFHs',driveId:'0AIPSFkmR2vB_Uk9PVA',fileIds:process.env.AIONE_CANDIDATE_DRIVE_FILE_IDS?.split(',').filter(Boolean),allowedMembers:['86000']});
  console.log(JSON.stringify({database,erpWrites:false,...result}));
+ if(result.imports.some(x=>x.status==='failed'))process.exitCode=1;
 }finally{await pool.end();}
