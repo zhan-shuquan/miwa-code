@@ -1594,11 +1594,8 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
           await auxiliaryAssets(); status.textContent = '已保存';
         } catch (error) { status.textContent = '保存失败：' + error.message; throw error; }
       }))});
-    await auxiliaryAssets();
-    await marketAssets();
     drawProfit();
     recalc();
-    await images();
     updateHeader();
     watchNumber();
     if (record?.status === "submitted" || record?.archived) {
@@ -1620,13 +1617,21 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
     assessmentWorkspace.show(content.querySelector('[data-workspace-tab][aria-pressed="true"]')?.dataset.workspaceTab || 'entry');
     drawProfit();
     options.onReady?.({content,getRecord:()=>record,getData:()=>data,save,switchTab:switchWorkspace,hasUnsavedAssessment:()=>!!assessmentWorkspace?.dirty,dispose:()=>controller.abort()});
+    // Core controls and pricing must not wait for every ZIP reference image.
+    // Independent asset groups load together; one unavailable group cannot
+    // prevent the original workspace from becoming usable.
+    const mediaResults = await Promise.allSettled([images(), auxiliaryAssets(), marketAssets()]);
+    if (!signal.aborted) {
+      const failure = mediaResults.find(result => result.status === 'rejected');
+      if (failure) report(failure.reason);
+    }
   }
   async function list() {
     const stateKey = "aione.selection.list:" + boot.identity.id + (options.listScope ? ':' + options.listScope : '');
     let saved = {};
     try {
       saved = JSON.parse(sessionStorage.getItem(stateKey) || "{}");
-    } catch {}
+    } catch { /* Ignore obsolete local list preferences. */ }
     let selected = new Map(),
       offset = saved.offset || 0,
       filters = saved.filters || { sort: "createdAt", direction: "desc" },
@@ -1977,7 +1982,6 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
         guarded(async () => {
           const items = [...selected].map(([id, version]) => ({ id, version }));
           if (!items.length) throw Error("请先选择记录");
-          let patch;
           if (b.dataset.action === "edit") {
             const dialog = document.createElement("dialog");
             dialog.className = "sw";

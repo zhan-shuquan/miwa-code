@@ -24,7 +24,7 @@ export async function executeProductFiles(command, { erp, api }) {
       const originalManifest=await readFile(join(folder,'aione-manifest.json'));
       const manifest=JSON.parse(originalManifest);
       if(manifest.selectionId!==payload.selectionId)throw Error('SKU表关联另一选品，未覆盖');
-      const patched=await backfillSkuWorkbook(original,config.erpSkus,{offerId:String(payload.data.sourceUrl||'').match(/\/offer\/(\d+)\.html/)?.[1]});
+      const patched=await backfillSkuWorkbook(original,config.erpSkus,{offerId:String(payload.data.sourceUrl||'').match(/\/offer\/(\d+)\.html/)?.[1],manualSkus:payload.data.skus});
       const hash=digest(patched.bytes);
       const entry=manifest.assets.find(a=>a.name==='SKU.xlsx');
       if(!entry)throw Error('商品清单缺少SKU表');
