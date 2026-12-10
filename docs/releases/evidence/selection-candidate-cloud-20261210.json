@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-10",
+  "commit": "d0899b53ed6958faa37be1db5cd52517c46f5b9a",
+  "frontendDeployment": "dpl_Da6qfqXLqNk3nR1x4zTu46TUxuYJ",
+  "frontendState": "READY",
+  "entry": "https://aione.miwa-happyhouse.com/preview/workspace-v11/index.html#/product-home?view=entry&scope=all",
+  "browser": "Existing authenticated Edge session; original AIONE UI, no injected browser code",
+  "identity": {"personId":"86000","displayName":"占树全","purpose":"business","identitySource":"canonical_database"},
+  "uiChecks": ["Clicked New in original selection list", "Typed item name and test source URL", "Clicked Save draft", "Full page refresh retained name, source URL, selection number and person 86000", "Return to selection list showed one matching record", "ERP submit disabled"],
+  "selectionNo": "zsq261210001",
+  "bootstrapExecution": "aione-selection-acceptance-prepare-d9z64",
+  "bootstrap": {"records":0,"credentialsCopied":false,"sourceReadOnly":true,"erpWrites":false,"privileges":{"rolcreatedb":false,"rolcreaterole":false,"rolreplication":false,"rolsuper":false},"productionAccess":{"business_data":false,"create_objects":false,"credentials":false}},
+  "auditExecution": "aione-selection-acceptance-prepare-pb58c",
+  "audit": {
+    "readOnly": true,
+    "target": {"database":"aione_selection_candidate","role":"aione_selection_candidate"},
+    "rows": [{"id":"selection:8e507ed7-c8d9-439d-8f55-2b92e9cc5a2e","created_by_person_id":"86000","owner_person_id":"86000","record_version":2,"item_name":"云端验收-86000-20261210-A","source_url":"https://example.invalid/aione-acceptance-20261210"}],
+    "safety": {"erp_jobs":0,"no_credentials":true,"no_sessions":true}
+  },
+  "productionTrafficUnchanged":true,
+  "mainMerged":false,
+  "erpModified":false,
+  "bootstrapJobProductionSecretRemoved":true,
+  "scope":"Cloud draft create/save/refresh/list persistence accepted. Not full selection workflow or Stage 03 closure."
+}
