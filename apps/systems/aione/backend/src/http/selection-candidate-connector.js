@@ -19,8 +19,9 @@ export function createSelectionCandidateConnector(pool,{
     const supplied=String(req.get('x-aione-connector-token')||'');
     if(Buffer.byteLength(supplied)!==Buffer.byteLength(token)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(token)))return res.status(401).json({error:'candidate_connector_identity_required'});
     const p=req.path;
-    const post=req.method==='POST'&&(/^\/connector\/(claim|health|commands\/claim)$/.test(p)||/^\/connector\/jobs\/[^/]+\/result$/.test(p)||/^\/connector\/commands\/[^/]+\/(result|heartbeat)$/.test(p));
-    const get=req.method==='GET'&&(/^\/connector\/jobs\/[^/]+\/assets\/[^/]+$/.test(p)||/^\/connector\/commands\/[^/]+\/(assets\/[^/]+|sku-images\/\d+)$/.test(p));
+    const cloudReceipt=/^\/connector\/commands\/cloud-status\/[a-f0-9-]{36}$/i.test(p);
+    const post=req.method==='POST'&&(/^\/connector\/(claim|health|commands\/claim)$/.test(p)||/^\/connector\/jobs\/[^/]+\/result$/.test(p)||/^\/connector\/commands\/[^/]+\/(result|heartbeat)$/.test(p)||cloudReceipt);
+    const get=req.method==='GET'&&(/^\/connector\/jobs\/[^/]+\/assets\/[^/]+$/.test(p)||/^\/connector\/commands\/[^/]+\/(assets\/[^/]+|sku-images\/\d+)$/.test(p)||p==='/connector/commands/cloud-status/pending');
     if(!post&&!get)return res.status(403).json({error:'candidate_connector_operation_denied'});
     try{
       const {rows:[target]}=await pool.query('SELECT current_database() AS db,current_user AS role,current_schema() AS schema');

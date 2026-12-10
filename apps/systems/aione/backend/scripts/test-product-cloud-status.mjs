@@ -3,7 +3,7 @@ import {mkdtemp,mkdir,writeFile,readFile,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {verifyCloudFiles,flushCloudReceipts} from './product-cloud-status.mjs';
+import {verifyCloudFiles,flushCloudReceipts,processCloudStatus} from './product-cloud-status.mjs';
 import {validateCloudReceipt,cloudGeneration} from '../src/services/selection-cloud-status.js';
 const hash=(b,a='sha256')=>createHash(a).update(b).digest('hex');
 const root=await mkdtemp(join(tmpdir(),'aione-cloud-test-')),folder=join(root,'employee','qat999');await mkdir(folder,{recursive:true});
@@ -25,4 +25,19 @@ await assert.rejects(flushCloudReceipts(dir,async()=>{throw Error('offline')}));
 await flushCloudReceipts(dir,async(_p,r)=>assert.equal(r.receiptId,good.receiptId));assert.equal((await readdir(dir)).length,0);
 await writeFile(path,JSON.stringify({jobId:job.id,receipt:good}));await flushCloudReceipts(dir,async()=>{throw Object.assign(Error('stale'),{status:409})});assert.equal((await readdir(dir)).length,0);
 assert.equal(hash(await readFile(join(folder,'aione-manifest.json'))),hash(manifest));
+await writeFile(join(folder,'SKU.xlsx'),content);
+const candidate={...cfg,scope:'selection-candidate',remote:'aione-selection-candidate:',rootFolderId:'isolated-fixture-root'};
+let requests=0;
+await processCloudStatus({stateRoot:join(root,'candidate-state'),config:candidate,run:async(exe,args)=>{
+ assert.equal(args[1],'aione-selection-candidate:employee/qat999');return run(exe,args);
+},api:async(path,receipt)=>{
+ requests++;
+ if(!receipt){assert.equal(path,'/connector/commands/cloud-status/pending');return {jobs:[job]};}
+ assert.equal(path,'/connector/commands/cloud-status/'+job.id);
+ assert.equal(receipt.googleDrive.state,'verified');validateCloudReceipt(receipt,job);
+}});
+assert.equal(requests,2);
+assert.equal((await verifyCloudFiles(job,{...candidate,remote:'miwa-products:'},()=>{throw Error('must not call production remote')})).googleDrive.state,'unavailable');
+assert.equal((await verifyCloudFiles(job,{...cfg,remote:candidate.remote},run)).googleDrive.state,'unavailable');
+assert.equal((await verifyCloudFiles(job,{...candidate,rootFolderId:undefined},run)).googleDrive.state,'unavailable');
 console.log('PASS cloud verification: full hashes, missing/duplicate/unknown hashes, network, local/concurrent edits, traversal, WPS honesty, stale receipts and durable retry');

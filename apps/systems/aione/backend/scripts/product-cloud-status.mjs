@@ -23,8 +23,11 @@ export async function verifyCloudFiles(job,cfg,run=exec) {
     if(expected.length<2||expected.length>1000||new Set(expected.map(f=>f.name.toLowerCase())).size!==expected.length||expected.some(f=>!safeName(f.name)||!(/^[a-f0-9]{64}$/i.test(f.sha256))))throw Error('Invalid manifest');
     const before=[];
     for(const f of expected){const path=join(folder,f.name);if((await lstat(path)).isSymbolicLink())throw Error('Symlink');const b=await readFile(path);if(hash(b)!==f.sha256.toLowerCase()){receipt.googleDrive.state='local_changed';return receipt;}before.push({name:f.name,size:b.length,md5:hash(b,'md5'),sha256:hash(b)});}
-    if(cfg.remote!=='miwa-products:')throw Error('Unexpected remote');
-    const {stdout}=await run(cfg.rcloneExe,['lsjson',cfg.remote+rel.replaceAll('\\','/'),'--files-only','--hash','--config',cfg.rcloneConfig,'--contimeout','15s','--timeout','30s','--retries','1'],{windowsHide:true,timeout:60000,maxBuffer:8*1024*1024});
+    const expectedRemote=cfg.scope==='selection-candidate'?'aione-selection-candidate:':'miwa-products:';
+    if(cfg.remote!==expectedRemote)throw Error('Unexpected remote');
+    if(cfg.scope==='selection-candidate'&&!/^[A-Za-z0-9_-]{10,}$/.test(cfg.rootFolderId||''))throw Error('Dedicated candidate folder required');
+    const scopeArgs=cfg.scope==='selection-candidate'?['--drive-root-folder-id',cfg.rootFolderId]:[];
+    const {stdout}=await run(cfg.rcloneExe,['lsjson',cfg.remote+rel.replaceAll('\\','/'),'--files-only','--hash','--config',cfg.rcloneConfig,...scopeArgs,'--contimeout','15s','--timeout','30s','--retries','1'],{windowsHide:true,timeout:60000,maxBuffer:8*1024*1024});
     const remote=JSON.parse(stdout);
     if(!Array.isArray(remote))throw Error('Invalid remote list');
     // Duplicate names, missing hashes or partial uploads must not count as success.
@@ -41,11 +44,13 @@ export async function flushCloudReceipts(dir,api) {
     catch(e){if(e.status===409||e.status===404)await unlink(path);else throw e;}
   }
 }
-export async function processCloudStatus({api,stateRoot,run}) {
+export async function processCloudStatus({api,stateRoot,run,config}) {
   if(!stateRoot)return;
   const dir=join(stateRoot,'cloud-receipts');await mkdir(dir,{recursive:true});
   await flushCloudReceipts(dir,api);
-  const cfg=JSON.parse(await readFile(join(dirname(stateRoot),'product-cloud-sync','copy-config.json'),'utf8'));
+  // Isolated deployments supply their own directory/remote configuration.
+  // Existing production callers retain their original configuration path.
+  const cfg=config||JSON.parse(await readFile(join(dirname(stateRoot),'product-cloud-sync','copy-config.json'),'utf8'));
   const {jobs}=await api('/connector/commands/cloud-status/pending');
   for(const job of jobs){
     if(!/^[a-f0-9-]{36}$/i.test(job.id))throw Error('Invalid job ID');
