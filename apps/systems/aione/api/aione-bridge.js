@@ -224,15 +224,18 @@ export default async function handler(req, res) {
 
     const body = await readBody(req);
     const query = requestUrl.searchParams.toString();
-    // Candidate routing never changes the destination of existing business APIs.
-    const candidatePath = /^v1\/selection-candidate(?:-connector)?(?:\/|$)/.test(rawPath);
+    // Preview runtime uses the existing authenticated candidate mode endpoint,
+    // independent of the production service's version or release-mode switch.
+    const previewRuntime = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV, 200)?.body.mode === 'candidate';
+    const routedPath = previewRuntime ? 'v1/selection-candidate/mode' : rawPath;
+    const candidatePath = /^v1\/selection-candidate(?:-connector)?(?:\/|$)/.test(routedPath);
     const upstreamBase = candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : env.backendUrl;
     const legacyCandidate='https://selection-acceptance---aione-backend-current-jjlnxogxta-an.a.run.app';
     const dedicatedCandidate='https://aione-acceptance-api-jjlnxogxta-an.a.run.app';
     if(candidatePath && ![legacyCandidate,dedicatedCandidate].includes(upstreamBase))throw Error('Selection candidate is not enabled');
     const audience=candidatePath&&upstreamBase===dedicatedCandidate?dedicatedCandidate:env.backendUrl;
     const cloudRunToken = await getCloudRunIdToken({...env,backendUrl:audience});
-    const upstreamUrl = `${upstreamBase}/api/${rawPath}${query ? `?${query}` : ""}`;
+    const upstreamUrl = `${upstreamBase}/api/${routedPath}${query ? `?${query}` : ""}`;
     const upstream = await fetch(upstreamUrl, {
       method: req.method,
       headers: forwardHeaders(req, cloudRunToken),
