@@ -9,6 +9,7 @@ RUN apt-get update \
 
 COPY apps/systems/aione/backend/package.json ./package.json
 COPY apps/systems/aione/backend/package-lock.json ./package-lock.json
+COPY apps/systems/aione/backend/scripts/patch-unzipper-stream.mjs ./scripts/patch-unzipper-stream.mjs
 RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY apps/systems/aione/backend/ ./

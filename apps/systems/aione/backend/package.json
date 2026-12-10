@@ -30,7 +30,9 @@
     "test:selection-pool": "node scripts/test-selection-pool.mjs",
     "check:employee-master": "node --check src/services/employee-master.js && node --check scripts/employee-development-server.mjs && node --check scripts/test-employee-master.mjs",
     "test:employee-master": "node scripts/test-employee-master.mjs",
-    "test:selection-pool:v2": "node scripts/test-selection-pool-v2-integration.mjs"
+    "test:selection-pool:v2": "node scripts/test-selection-pool-v2-integration.mjs",
+    "postinstall": "node scripts/patch-unzipper-stream.mjs",
+    "check:dependency-security": "node scripts/test-excel-dependency-compatibility.mjs && node scripts/test-unzipper-security.mjs && npm audit --omit=dev --audit-level=high"
   },
   "dependencies": {
     "exceljs": "4.4.0",
@@ -44,7 +46,8 @@
   },
   "overrides": {
     "exceljs": {
-      "uuid": "11.1.1"
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5"
     }
   }
 }
