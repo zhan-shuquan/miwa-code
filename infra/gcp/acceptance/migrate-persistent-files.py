@@ -10,6 +10,7 @@ frappe.set_user('Administrator')
 try:
     from miwa_ai import product_paths
     from miwa_ai.product_path_setup import install
+    from miwa_ai.marker_intake import install as marker_install
     old = pathlib.Path('/tmp/aione-selection-acceptance')
     target = pathlib.Path('/home/frappe/frappe-bench/sites/aione-selection-acceptance')
     current = frappe.get_single(product_paths.CONFIG)
@@ -27,6 +28,7 @@ try:
             shutil.copy2(source, destination)
     assert (target / 'template.xlsx').is_file()
     install()
+    marker_install()
     current = frappe.get_single(product_paths.CONFIG)
     current.root = str(target)
     current.windows_root = r'C:\AIONE-Candidate'

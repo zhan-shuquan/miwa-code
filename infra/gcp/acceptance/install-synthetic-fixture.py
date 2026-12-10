@@ -42,7 +42,8 @@ from miwa_ai.employee_product_directory import install as directory_install
 from miwa_ai.selection_product_intake import install as intake_install
 from miwa_ai.selection_product_files import install as files_install
 from miwa_ai.product_path_setup import install as paths_install
-directory_install();intake_install();files_install();paths_install()
+from miwa_ai.marker_intake import install as marker_install
+directory_install();intake_install();files_install();paths_install();marker_install()
 root=pathlib.Path('/home/frappe/frappe-bench/sites/aione-selection-acceptance');(root/'86000').mkdir(parents=True,exist_ok=True)
 from openpyxl import Workbook
 w=Workbook();w.active.append(['美和ERP字段','人工填写'])
