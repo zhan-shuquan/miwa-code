@@ -221,7 +221,7 @@ export default async function handler(req, res) {
     const query = requestUrl.searchParams.toString();
     // The candidate shares canonical login but never changes the destination of
     // existing business APIs. Its tagged revision has no production traffic.
-    const candidatePath = /^v1\/selection-candidate(?:\/|$)/.test(rawPath);
+    const candidatePath = /^v1\/selection-candidate(?:-connector)?(?:\/|$)/.test(rawPath);
     const upstreamBase = candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : env.backendUrl;
     if(candidatePath && upstreamBase !== 'https://selection-acceptance---aione-backend-current-jjlnxogxta-an.a.run.app')throw Error('Selection candidate is not enabled');
     const upstreamUrl = `${upstreamBase}/api/${rawPath}${query ? `?${query}` : ""}`;
