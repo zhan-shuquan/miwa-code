@@ -1,3 +1,4 @@
+import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
 import {createSelectionCollector} from '../services/selection-collector.js';
 import { Router } from "express";
 import ExcelJS from "exceljs";
@@ -119,6 +120,10 @@ export function createSelectionPoolRouter({
       });
     }),
   );
+  const permissionWriteback=createEmployeePermissionWriteback({pool});
+  router.get('/grants/current',run(async(req,res)=>res.set('Cache-Control','no-store').json(await permissionWriteback.list(req.aioneIdentity))));
+  router.post('/grants/requests',run(async(req,res)=>res.status(202).json(await permissionWriteback.submit(req.aioneIdentity,req.body))));
+  router.post('/grants/status',run(async(req,res)=>res.json(await permissionWriteback.status(req.aioneIdentity,req.body?.requestIds))));
   router.put(
     "/grants",
     run(async (req, res) => {

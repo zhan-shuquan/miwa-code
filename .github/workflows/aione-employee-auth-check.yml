@@ -36,10 +36,12 @@ jobs:
           node scripts/test-employee-auth-http.mjs
           node scripts/test-employee-auth-envelope.mjs
           node scripts/test-employee-permissions.mjs
+          node scripts/test-employee-permission-writeback.mjs
           node ../tests/test-connector-proxy-headers.mjs
       - name: Isolated first-password invitations
         run: |
           node --input-type=module -e "import pg from 'pg';const c=new pg.Client({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/postgres'});await c.connect();await c.query('CREATE DATABASE aione_activation_test');await c.end();"
+          node scripts/test-employee-permission-ui.mjs
           node scripts/test-employee-activation.mjs
           node scripts/test-invitation-email.mjs
           node scripts/test-invitation-delivery.mjs

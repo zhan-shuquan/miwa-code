@@ -1,3 +1,4 @@
+import {processEmployeePermissions} from './employee-permission-writeback.mjs';
 // Local ERP agent: outbound HTTPS on the Windows host, local Docker stdin only.
 // This leaves the existing ERP network guard and all publishing workers untouched.
 import { spawn, execFileSync } from "node:child_process";
@@ -38,6 +39,7 @@ async function erp(filename, input) {
         "exec",
         "-i",
         "-e", `MIWA_CONNECTOR_SITE=${target.site}`,
+        "-e", `AIONE_EMPLOYEE_PERMISSION_WRITEBACK=${process.env.AIONE_EMPLOYEE_PERMISSION_WRITEBACK==='true'?'true':'false'}`,
         "-w",
         "/home/frappe/frappe-bench",
         target.container,
@@ -96,6 +98,10 @@ async function once() {
   if(process.env.AIONE_EMPLOYEE_AUTH_MANAGEMENT==='true') {
     try {await processEmployeeAuthManagement({base,token,erp});}
     catch {console.warn('Employee account management pending; existing business synchronization continues');}
+  }
+  if(process.env.AIONE_EMPLOYEE_PERMISSION_WRITEBACK==='true') {
+    try {await processEmployeePermissions({api,erp});}
+    catch {console.warn('Employee business permission writeback pending; existing synchronization continues');}
   }
   const snapshot = await erp("export-erp-selection-snapshot.py");
   const version = await api("/connector/snapshot", snapshot);
@@ -193,4 +199,4 @@ do {
       Math.max(10, Number(process.env.AIONE_SYNC_SECONDS) || 60) * 1000,
     ),
   );
-} while (true);
+} while (true); // eslint-disable-line no-constant-condition -- continuous connector with explicit exit and recovery breaks

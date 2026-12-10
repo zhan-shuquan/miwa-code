@@ -1,3 +1,4 @@
+import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
 import {selectionErpWritesEnabled, requireSelectionErpWrites} from '../services/selection-erp-write-policy.js';
 import {ASSESSMENT_RULES} from '../../../js/services/selection-assessment.js';
 import {connectorAudit} from '../services/connector-audit.js';
@@ -205,6 +206,9 @@ export function createSelectionWorkspaceRouter(
     if (!response.ok) fail(result.error || "ERP规则计算失败", 422);
     return { ...result, reconciliation: reconcileCosts(result) };
   };
+  const employeePermissionWriteback=createEmployeePermissionWriteback({pool});
+  router.get('/connector/employee-permissions/commands',integration,run(async(_req,res)=>res.json(await employeePermissionWriteback.commands())));
+  router.post('/connector/employee-permissions/receipt',integration,run(async(req,res)=>res.json(await employeePermissionWriteback.receipt(req.body))));
   router.get('/connector/audit',integration,run(async(_req,res)=>{
     res.set('Cache-Control','no-store').json(await connectorAudit(pool));
   }));
