@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {acceptanceSession} from '../src/auth/acceptance-session.js';
+const token='a'.repeat(43);
+let requests=0,queries=0;
+const identity={personId:'86000',identitySource:'canonical_database',displayName:'Acceptance tester'};
+let reply={purpose:'business',identity};
+let status=200;
+const pool={async query(sql){queries++;assert.match(sql,/selection_workspace_config/);return {rows:[{value:{employees:[{memberId:'86000',employeeId:'TEST-86000',prefix:'qat',status:'Active'}]}}]};}};
+const service=acceptanceSession(pool,{request:async(url,options)=>{
+  requests++;assert.equal(url,'https://aione.miwa-happyhouse.com/api/v1/auth/session');
+  assert.equal(options.redirect,'error');assert.equal(options.headers.cookie,'__Host-aione-session='+token);
+  return {status,ok:status===200,json:async()=>reply};
+}});
+assert.equal(await service.session('bad\r\ncookie'),null);assert.equal(requests,0);
+assert.equal((await service.session(token)).employee.employeeId,'TEST-86000');
+assert.equal(queries,1);
+reply={purpose:'activate',identity};assert.equal(await service.session(token),null);
+reply={purpose:'business',identity:{...identity,personId:'86001'}};assert.equal(await service.session(token),null);
+reply={purpose:'business',identity:{...identity,identitySource:'client'}};assert.equal(await service.session(token),null);
+assert.equal(queries,1);
+status=401;assert.equal(await service.session(token),null);
+status=503;await assert.rejects(service.session(token),/unavailable/);
+console.log('PASS acceptance canonical session validation without production database access');

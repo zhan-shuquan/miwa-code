@@ -45,4 +45,4 @@ if (embedded) {
   }
   if (!ready) { stop(1); throw Error('Reviewed ERP cost host did not start'); }
 }
-if (!stopping) launch(process.execPath, [fileURLToPath(new URL('../server.js', import.meta.url))]);
+if (!stopping) launch(process.execPath, [fileURLToPath(new URL(process.env.AIONE_ACCEPTANCE_ONLY==='true'?'../acceptance-server.js':'../server.js', import.meta.url))]);

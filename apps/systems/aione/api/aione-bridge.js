@@ -7,7 +7,7 @@ const CURRENT_BACKEND_URL = "https://aione-backend-current-jjlnxogxta-an.a.run.a
 const ALLOWED_API_PATH = /^(?:v1(?:\/|$)|product-opportunities(?:\/|$))/;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
-let cachedRunIdToken = { token: "", expiresAt: 0 };
+const cachedRunIdTokens = new Map();
 
 function requiredEnv() {
   const env = {
@@ -96,6 +96,7 @@ async function exchangeVercelOidcForFederatedToken(env) {
 }
 
 async function getCloudRunIdToken(env) {
+  const cachedRunIdToken = cachedRunIdTokens.get(env.backendUrl) || {token:'',expiresAt:0};
   if (cachedRunIdToken.token && cachedRunIdToken.expiresAt > Date.now() + 120000) {
     return cachedRunIdToken.token;
   }
@@ -117,11 +118,12 @@ async function getCloudRunIdToken(env) {
     throw error;
   }
 
-  cachedRunIdToken = {
+  const cached = {
     token: payload.token,
     expiresAt: decodeJwtExpiry(payload.token) || Date.now() + 45 * 60 * 1000
   };
-  return cachedRunIdToken.token;
+  cachedRunIdTokens.set(env.backendUrl,cached);
+  return cached.token;
 }
 
 function enforceBodyLimit(value) {
@@ -216,14 +218,16 @@ export default async function handler(req, res) {
       return sendJson(res, 404, { error: "aione_bridge_path_not_allowed" });
     }
 
-    const cloudRunToken = await getCloudRunIdToken(env);
     const body = await readBody(req);
     const query = requestUrl.searchParams.toString();
-    // The candidate shares canonical login but never changes the destination of
-    // existing business APIs. Its tagged revision has no production traffic.
+    // Candidate routing never changes the destination of existing business APIs.
     const candidatePath = /^v1\/selection-candidate(?:-connector)?(?:\/|$)/.test(rawPath);
     const upstreamBase = candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : env.backendUrl;
-    if(candidatePath && upstreamBase !== 'https://selection-acceptance---aione-backend-current-jjlnxogxta-an.a.run.app')throw Error('Selection candidate is not enabled');
+    const legacyCandidate='https://selection-acceptance---aione-backend-current-jjlnxogxta-an.a.run.app';
+    const dedicatedCandidate='https://aione-acceptance-api-jjlnxogxta-an.a.run.app';
+    if(candidatePath && ![legacyCandidate,dedicatedCandidate].includes(upstreamBase))throw Error('Selection candidate is not enabled');
+    const audience=candidatePath&&upstreamBase===dedicatedCandidate?dedicatedCandidate:env.backendUrl;
+    const cloudRunToken = await getCloudRunIdToken({...env,backendUrl:audience});
     const upstreamUrl = `${upstreamBase}/api/${rawPath}${query ? `?${query}` : ""}`;
     const upstream = await fetch(upstreamUrl, {
       method: req.method,
