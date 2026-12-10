@@ -60,7 +60,7 @@ ERP 数据库 network=none，应用及 Redis 共享其网络命名空间；不�
 
 本轮不开展 WPS / 金山文档 API 接入或开放平台申请。当前选品流程没有调用该 API；`product-cloud-status.mjs` 与 `selection-cloud-status.js` 仅保留 `manual_required` 状态，不作为业务提交、计算或隔离 ERP 建档的前置条件。Excel/ZIP 读写复用现有文件服务，不需要 WPS 在线接口。自动同步到 WPS 云端及其可靠回执属于后续待明确业务需求，不阻塞本轮验收，也不得报告为已经实现。
 
-2026-12-10 部署进度：专用 `aione-acceptance-api` 修订 `00003-djx` 已部署。86000 已通过原页面保存、刷新、确认及提交，隔离 ERP 返回一个母商品、两个 SKU；资料清单与三个文件散列核对通过，API 回读 `erpStatus=succeeded`、`fileSync.status=succeeded`、`erpVerified=true`。测试资料不代表正式选品决策或生产 ERP 建档。
+2026-12-10 部署进度：专用 `aione-acceptance-api` 修订 `00004-22d` 已部署。86000 已通过原页面保存、刷新、确认及提交，隔离 ERP 返回一个母商品、两个 SKU；资料清单与三个文件散列核对通过，API 回读 `erpStatus=succeeded`、`fileSync.status=succeeded`、`erpVerified=true`。测试资料不代表正式选品决策或生产 ERP 建档。
 
 主机于 06:23 UTC 实际重启，连接器自动恢复，在 06:25:36 UTC 完成资料任务重试并回传成功。该结果证明此次链路不依赖经营者电脑上的连接器进程；不代表所有外部资料同步均已完成。
 
@@ -79,3 +79,10 @@ ERPNext、HRMS 与既有 MIWA 应用已在隔离空站点安装。空库没有�
 每日 17:30 UTC 运行逻辑备份，包含隔离 ERP SQL、站点持久资料、连接器状态及恢复必需的本地配置；凭证只进入受限候选备份，不进入 Repo。首次恢复在另一无网络容器内完成，恢复 936 张表、0 个商品（建档前基线）；第二次在独立无网络容器恢复 936 张表、3 条商品记录（母商品及两个 SKU），校验备份散列通过，恢复容器已停止且未覆盖运行中的 ERP。候选 PostgreSQL 的备份恢复、告警、版本回滚及 Drive 出站同步仍待完成。
 
 隔离 ERP 原有成本计算依赖唯一已审核 Server Script。初始化及迁移先校验脚本名称与 SHA-256，再在回环连接、暂停调度的隔离站点启用；不启用未知脚本，不改变正式 ERP 配置。资料根位于持久 sites 卷，不能继续使用容器 /tmp 作为长期资料目录。
+
+### 独立 PostgreSQL 备份准备（尚未完成实际恢复验收）
+
+当前实例版本为 PostgreSQL 18。专用备份镜像使用同主版本客户端，连接固定验收库及受限角色，导出只读一致性快照。目标为私有 `miwa-aione-acceptance-backups` 桶；使用唯一名称及 `ifGenerationMatch=0`，不覆盖既有备份。上传后按对象 generation 回读并核对 SHA-256，再恢复到任务内新建、不开 TCP 监听的临时数据库，对比快照内各表记录数。只有全部通过才写 COMPLETE 清单。
+
+任务使用现有候选 API 运行身份和候选数据库密钥，不新增生产连接方式。新桶的 Object Creator / Object Viewer 授权待经营者确认；部署脚本不自行授予权限。尚未执行实际备份恢复，也尚未启用该任务的定时调度。Google Storage 写入条件依据：[Objects insert](https://docs.cloud.google.com/storage/docs/json_api/v1/objects/insert)。
+
