@@ -6,7 +6,7 @@ const database='aione_selection_candidate', role=database;
 const host=process.env.INSTANCE_UNIX_SOCKET;
 if(!host?.startsWith('/cloudsql/miwa-aione:asia-northeast1:'))throw Error('Unexpected Cloud SQL target');
 const password=process.env.CANDIDATE_PASSWORD;
-if(!/^[a-f0-9]{64}$/.test(password||''))throw Error('Candidate secret missing');
+if(!/^[A-Za-z0-9_-]{60}aA1!$/.test(password||''))throw Error('Candidate secret must meet the Cloud SQL password policy');
 // Read-only capability audit verified this existing account already has CREATEDB
 // and CREATEROLE. Do not reset postgres or grant it any new production rights.
 const admin=new pg.Pool({host,database:'postgres',user:'aione_app',password:process.env.DB_PASS,max:1});

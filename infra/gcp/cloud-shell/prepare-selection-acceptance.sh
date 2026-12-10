@@ -14,7 +14,7 @@ gcloud builds submit --project="$project" --tag="$image" .
 if ! gcloud secrets describe "$secret" --project="$project" >/dev/null 2>&1; then
   secret_file=$(mktemp)
   chmod 600 "$secret_file"
-  python3 -c 'import secrets,sys; open(sys.argv[1],"w").write(secrets.token_hex(32))' "$secret_file"
+  python3 -c 'import secrets,sys; open(sys.argv[1],"w").write(secrets.token_urlsafe(45)+"aA1!")' "$secret_file"
   gcloud secrets create "$secret" --project="$project" --replication-policy=automatic --data-file="$secret_file"
   rm -f "$secret_file"
 fi
