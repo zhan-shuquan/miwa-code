@@ -1,4 +1,4 @@
-import {requireSelectionErpWrites} from './selection-erp-write-policy.js';
+import {requireSelectionErpRecord} from './selection-erp-write-policy.js';
 import { randomUUID } from "node:crypto";
 import { numberingMember } from './selection-numbering-person.js';
 import { allocateSelectionNo } from "./selection-number-service.js";
@@ -239,7 +239,7 @@ export async function syncResearchTask(c, r, actor) {
   return { available: true, id, url: metadata.url };
 }
 export async function requestFormalNumber(c, r, actor) {
-  requireSelectionErpWrites();
+  requireSelectionErpRecord(r.id, actor);
   if (r.selection_workspace.formalNumber?.code || (r.selection_workspace.status === "confirmed" && r.selection_workspace.data.item_code))
     return { status: "confirmed", code: r.selection_workspace.data.item_code };
   await c.query(

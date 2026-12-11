@@ -1,5 +1,5 @@
 import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
-import {selectionErpWritesEnabled, requireSelectionErpWrites} from '../services/selection-erp-write-policy.js';
+import {selectionErpWritesEnabled, requireSelectionErpWrites, selectionErpPilot, requireSelectionErpRecord} from '../services/selection-erp-write-policy.js';
 import {ASSESSMENT_RULES} from '../../../js/services/selection-assessment.js';
 import {connectorAudit} from '../services/connector-audit.js';
 import {validateSampleExtras} from '../services/sample-testing-contract.js';
@@ -276,12 +276,13 @@ export function createSelectionWorkspaceRouter(
     integration,
     run(async (req, res) => {
       if (!selectionErpWritesEnabled()) return res.json({jobs:[], paused:true});
+      const pilot = selectionErpPilot();
       await putConfig("connection", { lastSeen: new Date().toISOString() });
       const jobs = await tx(async (c) => {
         const selected = (
           await c.query(
-            "SELECT * FROM selection_erp_jobs WHERE (status='queued' OR (status='processing' AND lease_until<now())) AND (payload->>'testOnly')=$1 ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 5",
-            [req.body.formal === true ? 'false' : 'true'],
+            "SELECT * FROM selection_erp_jobs WHERE (status='queued' OR (status='processing' AND lease_until<now())) AND (payload->>'testOnly')=$1 AND ($2::text IS NULL OR selection_id=$2) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 5",
+            [req.body.formal === true ? 'false' : 'true', pilot?.selectionId || null],
           )
         ).rows;
         for (const j of selected) {
@@ -1128,6 +1129,8 @@ export function createSelectionWorkspaceRouter(
         new Set(items.map((x) => x.id)).size !== items.length
       )
         fail("请选择1至100条不同记录");
+      if (['confirm','submit'].includes(action))
+        for (const item of items) requireSelectionErpRecord(item.id, actor(req));
       const s = await snapshot();
       const result = await tx(async (c) => {
         await c.query(
