@@ -39,7 +39,7 @@ try {
   const page=await browser.newPage();const wrong=[];
   await page.setRequestInterception(true);page.on('request',r=>{if(r.url().includes('/selection-candidate')){wrong.push(r.url());return r.abort();}if(!r.url().startsWith(origin)&&!r.url().startsWith('data:')&&!r.url().startsWith('blob:'))return r.abort();r.continue();});
   await page.setCookie({name:'__Host-aione-session',value:cookie.split('=')[1],url:origin,secure:true,httpOnly:true,path:'/'});
-  await page.goto(origin+'/preview/workspace-v11/index.html#/product-home?view=entry&scope=all');await page.waitForSelector('[data-new]');await page.click('[data-new]');await page.waitForSelector('[data-save]');
+  await page.goto(origin+'/preview/workspace-v11/index.html#/product-home?view=entry&scope=all');await page.waitForSelector('[data-new]');assert.equal(await page.$('a[href="/preview"]'),null,'employee session must not expose test identity switch');await page.click('[data-new]');await page.waitForSelector('[data-save]');
   const title='隔离正式路由86001-'+Date.now();await page.$eval('[data-field="item_name"]',(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));},title);await page.click('[data-save]');await page.waitForFunction(()=>location.hash.includes('id='));
   const id=await page.evaluate(()=>new URLSearchParams(location.hash.split('?')[1]).get('id'));assert.equal((await pool.query('SELECT owner_person_id FROM product_opportunities WHERE id=$1',[id])).rows[0].owner_person_id,'86001');
   await page.reload();await page.waitForSelector('[data-save]');assert.equal(await page.$eval('[data-field="item_name"]',e=>e.value),title);assert.equal(await page.$('[data-selection-host] .pw-notice'),null);assert(await page.$eval('[data-submit]',e=>e.disabled));assert.equal(wrong.length,0);
@@ -52,3 +52,4 @@ try {
   for(const row of prior)await pool.query('UPDATE selection_workspace_config SET value=$2 WHERE key=$1',[row.key,row.value]);
   await pool.end();await fixture.pool.end();
 }
+
