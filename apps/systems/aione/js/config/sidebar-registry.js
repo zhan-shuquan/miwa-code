@@ -129,7 +129,12 @@ function buildRegistryHomeItems(rootId) {
       label: item.label,
       route: item.route || `${rootId}?center=${encodeURIComponent(item.id)}`,
       icon: item.icon || "",
-      children: rootId === "product-home" && item.id === "product-center" ? [
+      children: rootId === "product-home" && item.id === "selection-center" && selectionWorkspaceEnabled() ? [
+        { id: "product-discovery", label: "商品发现", route: "product-home?view=discovery", icon: "search" },
+        { id: "product-pool", label: "选品池", route: "product-home?view=pool", icon: "product" },
+        { id: "product-entry", label: "选品录入", route: "product-home?view=entry&new=1", icon: "file" },
+        { id: "product-selections", label: "选品一览", route: "product-home?view=list", icon: "list" }
+      ] : rootId === "product-home" && item.id === "product-center" ? [
         { id: "product-list", label: "商品一览", route: "product-home?center=product-center&view=1", icon: "list" },
         { id: "sku-list", label: "SKU一览", route: "product-home?center=product-center&view=2", icon: "layers" }
       ] : [],
@@ -153,7 +158,7 @@ function buildRegistryHomeItems(rootId) {
 
 function buildPlatformItems(rootId) {
   if(window.AIONE_PRODUCT_WORKSPACE_PREVIEW === true && rootId === 'product-home') return PRODUCT_WORKSPACE_SIDEBAR;
-  if(selectionWorkspaceEnabled()) {
+  if(window.AIONE_SELECTION_PREVIEW === true && !window.AIONE_EMPLOYEE_AUTH_ENABLED) {
     const definitions={
       'product-home':[['选品池','product-home?view=pool'],['选品录入','product-home?view=entry'],['选品一览','product-home?view=list']],
       'talent-home':[['我的档案','talent-home?section=my-profile'],...(window.AIONE_MANAGE_INVITATIONS?[['员工账号邀请','talent-home?section=account-invitations']]:[])],
@@ -180,7 +185,15 @@ function buildPlatformItems(rootId) {
 
   return [
     { id: `${rootId}-home`, label: homeLabel, route: rootId, icon: PLATFORM_CONTEXT_META[rootId]?.icon || "apps", children: [] },
-    ...children
+    ...children,
+    ...(selectionWorkspaceEnabled() && rootId === 'talent-home' ? [
+      {id:'talent-my-profile',label:'我的档案',route:'talent-home?section=my-profile',icon:'',children:[]},
+      ...(window.AIONE_MANAGE_INVITATIONS ? [{id:'talent-account-invitations',label:'员工账号邀请',route:'talent-home?section=account-invitations',icon:'',children:[]}] : [])
+    ] : []),
+    ...(selectionWorkspaceEnabled() && rootId === 'settings' ? [
+      {id:'settings-selection-sync',label:'ERP连接与同步',route:'settings?section=selection-sync',icon:'',children:[]},
+      {id:'settings-selection-layout',label:'表单布局',route:'settings?section=selection-layout',icon:'',children:[]}
+    ] : [])
   ];
 }
 

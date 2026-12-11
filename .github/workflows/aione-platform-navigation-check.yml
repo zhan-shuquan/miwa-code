@@ -15,4 +15,5 @@ jobs:
         with:
           node-version: '22'
       - run: node apps/systems/aione/tests/test-home-navigation-local-environment.mjs
+      - run: node apps/systems/aione/tests/test-formal-app-shell.mjs
       - run: node apps/systems/aione/tests/test-unified-work-home.mjs

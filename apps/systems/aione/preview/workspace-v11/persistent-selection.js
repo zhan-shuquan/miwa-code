@@ -20,7 +20,7 @@ async function api(path, method = "GET", body) {
 }
 return {api,request};
 }
-export async function mountPersistentSelection(root, id, scope = "all") {
+export async function mountPersistentSelection(root, id, scope = "all", options = {}) {
   let runtime;
   try {runtime=formal?await loadSelectionRuntime(p=>aioneApi(p,{}, {baseUrl:''})):null;}
   catch(error){root.textContent=error.message;return;}
@@ -42,7 +42,7 @@ export async function mountPersistentSelection(root, id, scope = "all") {
         });
         return;
       }
-      const draft=new URLSearchParams(location.hash.split('?')[1]).get('new')==='1';
+      const draft=options.create===true||new URLSearchParams(location.hash.split('?')[1]).get('new')==='1';
       root.classList.toggle('pw-mature',Boolean(id||draft));
       await initSelectionWorkspace(host,id||draft?'entry':'list',{
         api,fetch:request,query:id?new URLSearchParams({id}).toString():'',allowFinalization:mode.isolatedFinalization===true,
