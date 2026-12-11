@@ -1696,7 +1696,9 @@ export function createSelectionWorkspaceRouter(
       const w = new ExcelJS.Workbook();
       if (String(req.body.filename).endsWith(".csv")) {
         const { Readable } = await import("node:stream");
-        await w.csv.read(Readable.from([bytes]));
+        // Preserve identifiers, leading zeros and JSON exactly; validateData
+        // performs the existing field-specific numeric conversion afterwards.
+        await w.csv.read(Readable.from([bytes]), { map: value => value });
       } else await w.xlsx.load(bytes);
       const quick = readQuickWorkbook(w, req.body.filename);
       if (quick) {
