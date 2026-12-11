@@ -22,3 +22,28 @@ assert.ok(rows[1].warning);
 assert.equal(rows[1].error,undefined);
 assert.equal(rows[2].source,null,'不能把其他平台商品ID推断为1688商品');
 console.log('PASS: 原始列名、超链接、嵌入图、明确平台ID补链接、价格区间保留及跨平台保护');
+
+// Adjacent IDs beyond 2^53 and leading zeros must survive both import and export.
+const ids = ['9902026121186008', '9902026121186009', '000123456789012345678901234567890'];
+const csv = '商品标题,商品ID,商品链接,平台,所属分组,商品价格\n' + ids.map((id,i) =>
+  `"超长ID,商品${i}",${id},${i===0 ? `https://detail.1688.com/offer/${id}.html` : ''},1688,86000,12.50`).join('\n');
+const exact = (await parseIntakeWorkbook(Buffer.from(csv),'超长ID.csv')).rows;
+assert.equal(exact.length, ids.length);
+for (const [i,row] of exact.entries()) {
+  assert.equal(row.sourceFacts.platformId,ids[i]);
+  assert.equal(row.source.platformId,ids[i]);
+  assert.equal(row.source.url,`https://detail.1688.com/offer/${ids[i]}.html`);
+  assert.equal(row.sourceFacts.group,'86000');
+  assert.equal(row.referencePrice,12.5);
+}
+assert.equal(new Set(exact.map(r=>r.source.key)).size,ids.length);
+const exportBook = new ExcelJS.Workbook();
+const exportSheet = exportBook.addWorksheet('选品资料');
+exportSheet.addRow(['商品标题','商品ID','商品链接','平台']);
+exact.forEach(r=>exportSheet.addRow([r.title,r.sourceFacts.platformId,r.source.url,'1688']));
+for(const [filename,bytes] of [['roundtrip.csv',await exportBook.csv.writeBuffer()],['roundtrip.xlsx',await exportBook.xlsx.writeBuffer()]]) {
+  const back=(await parseIntakeWorkbook(bytes,filename)).rows;
+  assert.deepEqual(back.map(r=>r.sourceFacts.platformId),ids);
+  assert.deepEqual(back.map(r=>r.source.platformId),ids);
+}
+console.log('PASS: CSV long IDs, adjacent IDs, leading zeros, quoted fields, numeric conversion and CSV/XLSX roundtrip');
