@@ -132,7 +132,9 @@ export async function parseIntakeWorkbook(bytes, filename, mapping = {}) {
   const book = new ExcelJS.Workbook();
   if (/\.csv$/i.test(filename)) {
     const { Readable } = await import("node:stream");
-    await book.csv.read(Readable.from(bytes));
+    // CSV identifiers are text. ExcelJS's default numeric inference rounds IDs
+    // beyond Number.MAX_SAFE_INTEGER before validation or persistence can run.
+    await book.csv.read(Readable.from(bytes), { map: value => value });
   } else if (/\.xlsx$/i.test(filename)) await book.xlsx.load(bytes);
   else throw Error("请选择原始xlsx或csv文件");
   const sheet = book.worksheets[0];
