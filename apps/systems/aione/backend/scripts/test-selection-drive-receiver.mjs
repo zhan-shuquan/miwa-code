@@ -35,6 +35,31 @@ try{
  bytes=Buffer.from('订单编号,配送方式\nsynthetic-order,synthetic-carrier');
  const rejected=await run();assert.equal(rejected.imports[0].status,'needs_review');assert.equal(await count(),before);
  const batch=(await pool.query('SELECT status,result_data FROM selection_import_batches WHERE id=$1',[rejected.imports[0].batchId])).rows[0];assert.equal(batch.status,'failed');assert.equal(batch.result_data.needsReview,true);
+ // Fixed personal folder integration: original records and identity index are shared.
+ const child={id:'personal-86000',name:'renamed-folder',mimeType:'application/vnd.google-apps.folder'};
+ const personalFile={id:'personal-file-'+source,name:'personal.csv',mimeType:'text/csv'};
+ const personalSource=source+'86000';
+ let personalBytes=Buffer.from('商品标题,商品ID,商品链接,平台,商品价格\n隔离个人目录验收,'+personalSource+',https://detail.1688.com/offer/'+personalSource+'.html,1688,12');
+ const visited=[];
+ const personal=createSelectionDriveReceiver({pool,listFiles:async({folderId})=>{visited.push(folderId);return folderId==='root'?[child,{id:'unbound',name:'86001',mimeType:child.mimeType}]:[personalFile];},fetchFile:async()=>({stream:Readable.from([personalBytes])})});
+ const boundRun=()=>personal({folderId:'root',allowedMembers:['86000'],folderBindings:{'personal-86000':'86000'}});
+ const personalFirst=await boundRun();
+ const created=personalFirst.imports[0].items[0];assert.equal(created.state,'created');
+ const personalRow=async()=>(await pool.query('SELECT * FROM product_opportunities WHERE id=$1',[created.id])).rows[0];
+ const attributed=await personalRow();assert.equal(attributed.created_by_person_id,'86000');assert.equal(attributed.owner_person_id,null);
+ assert.equal(attributed.selection_workspace.pool.sourceFacts.drive.folderId,child.id);
+ assert.equal(attributed.selection_workspace.pool.sourceFacts.drive.attribution,'fixed-folder-binding');
+ assert.equal(attributed.selection_workspace.pool.source.platformId,personalSource);
+ assert.ok(!visited.includes('unbound'));
+ const personalCount=await count();await boundRun();assert.equal(await count(),personalCount);assert.equal((await personalRow()).selection_no,attributed.selection_no);
+ // Copying the same product from the root retains the same canonical object.
+ const rootDuplicate=createSelectionDriveReceiver({pool,listFiles:async()=>[{...personalFile,id:personalFile.id+'-root'}],fetchFile:async()=>({stream:Readable.from([Buffer.from(personalBytes.toString().replace('商品价格','所属分组,商品价格').replace(',1688,12',',1688,86000,12'))])})});
+ await rootDuplicate({folderId:'root',allowedMembers:['86000']});assert.equal(await count(),personalCount);
+ personalBytes=Buffer.from('商品标题,商品ID,平台,所属分组\n冲突不可入库,'+personalSource+'1,1688,86009');
+ const conflict=await boundRun();assert.equal(conflict.imports[0].status,'needs_review');assert.match(conflict.imports[0].items[0].reason,/冲突/);assert.equal(await count(),personalCount);
+ const missing=await personal({folderId:'root',folderBindings:{missing:'86000'}});assert.equal(missing.imports[0].status,'needs_review');assert.ok(!visited.includes('missing'));
+ const ineligible=await personal({folderId:'root',allowedMembers:[],folderBindings:{'personal-86000':'86000'}});assert.equal(ineligible.imports[0].status,'needs_review');
+ console.log('PASS personal fixed-folder: missing group, member86000, exact long ID, unchanged selection number, replay and cross-root dedup, conflict hold, unbound/moved/ineligible folders skipped');
  const broken=createSelectionDriveReceiver({pool,listFiles:async()=>[file],fetchFile:async()=>{throw Error('synthetic transport failure');}});
  assert.equal((await broken({folderId:'isolated-folder',allowedMembers:['86000']})).imports[0].status,'failed');
  console.log(JSON.stringify({passed:true,id,checks:['same collector and original object','source group resolves86000; unknown held','repeated delivery creates no duplicate','source refresh preserves number, owner, price, SKU, market research','ZIP source files and original archive stored; replay deduplicated; versions preserve internal edits','ZIP traversal and symlink rejected; invalid format held; transport error fails'],transport:'injected fixture; live Google Drive still requires cloud execution'}));
