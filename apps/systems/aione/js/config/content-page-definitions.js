@@ -60,6 +60,7 @@ export const CONTENT_PAGE_DEFINITIONS = Object.freeze({
       { key: "updated", label: "最近更新", value: "按真实数据" }
     ],
     seedObjects: [
+      HELP_CENTER_ARTICLES.EMPLOYEE_PRODUCT_DAILY_OPERATIONS,
       HELP_CENTER_ARTICLES.AIONE_GLOBAL_NAVIGATION_CONTEXT_V1,
       HELP_CENTER_ARTICLES.WORK_HOME_MANUAL_V2,
       { id: "KNOW-MIWA-METHODOLOGY", title: "美和方法论", type: "方法论", status: "验证中", version: "持续演进", owner: "待确认", summary: "指导美和经营、系统建设、AI应用、标准制定、组织与业务设计的最高方法论体系。", linkType: "internal", url: "" },
