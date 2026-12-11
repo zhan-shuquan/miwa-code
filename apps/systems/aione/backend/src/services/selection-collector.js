@@ -229,7 +229,6 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
                   }
                 }
               }
-              if(a.state==='duplicate'&&a.id)
               items.push({ state: a.state, id:a.id, line: row.line, reason: a.reason });
               continue;
             }
