@@ -399,7 +399,7 @@
     font-size: 17px;
   }
 }
-html {
+html:has(.pw) {
   scroll-padding-top: calc(var(--desktop-header-total) + 24px);
 }
 .pw:not(.pw-mature) button,

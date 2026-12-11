@@ -98,7 +98,7 @@ async function renderSelectionView(stage,label,index){
   }catch(error){stage.innerHTML=`${loadError(error)}${index===0?`<div class="phc-overview-grid">${metric("已验证身份链",`${SELECTION_REF} → ${PRODUCT_REF} → ${SKU_REF}`,"Google Drive CURRENT 运行时证据")}</div>`:""}`;}
 }
 function workbenchFacts(workbench){
-  const product=workbench?.product||{},data=product.productData||{};return [["Product Code",product.productCode||PRODUCT_REF],["商品名称",product.name||"冬款男袜6双套装"],["SKU Code",SKU_REF],["生命周期",product.lifecycleStatus||"draft"],["销售 SKU 结构","1个SKU"],["套装颜色","白色｜米色｜卡其｜军绿｜深灰｜黑色"],["素材目录","01_SKU图｜02_产品图｜03_实拍图"],["Rakuten normal-item","574列 Contract｜平台规则仍在验证"]];
+  const product=workbench?.product||{};return [["Product Code",product.productCode||PRODUCT_REF],["商品名称",product.name||"冬款男袜6双套装"],["SKU Code",SKU_REF],["生命周期",product.lifecycleStatus||"draft"],["销售 SKU 结构","1个SKU"],["套装颜色","白色｜米色｜卡其｜军绿｜深灰｜黑色"],["素材目录","01_SKU图｜02_产品图｜03_实拍图"],["Rakuten normal-item","574列 Contract｜平台规则仍在验证"]];
 }
 function objectSection(section,workbench){
   const facts=workbenchFacts(workbench);
@@ -137,10 +137,24 @@ function renderRoot(host,view){
   host.querySelector("[data-open-product]")?.addEventListener("click",()=>navigate({center:"product-center",product:PRODUCT_REF}));host.querySelectorAll("[data-root-view]").forEach(button=>button.addEventListener("click",()=>navigate({view:button.dataset.rootView})));
 }
 export async function initProductHomeCurrent(){
-  const {selectionWorkspaceEnabled}=await import('../config/selection-navigation.js');
-  if(selectionWorkspaceEnabled()){
-    const {initSelectionWorkspace}=await import('./selection-workspace.js');
-    await initSelectionWorkspace(document.getElementById('app-main-host'));
+  const {selectionWorkspaceEnabled,productBusinessRoute}=await import('../config/selection-navigation.js');
+  const businessRoute=selectionWorkspaceEnabled() ? productBusinessRoute(location.hash) : null;
+  if(businessRoute){
+    const host=document.getElementById('app-main-host');
+    host.innerHTML='<div class="pw" data-product-business-host></div>';
+    const root=host.querySelector('[data-product-business-host]');
+    if(businessRoute.view==='discovery'){
+      const {mountPersistentDiscovery}=await import('../../preview/workspace-v11/intake-client.js');
+      const {modal}=await import('../../preview/workspace-v11/dialog.js');
+      root.innerHTML='<div class="pw-heading" data-page-primary-header><div><h1>商品发现</h1></div><button class="pw-primary" data-add>＋ 添加</button></div><div data-discovery-content></div>';
+      await mountPersistentDiscovery(root,{scope:businessRoute.scope,modal});
+    }else{
+      const {mountPersistentSelection}=await import('../../preview/workspace-v11/persistent-selection.js');
+      await mountPersistentSelection(root,businessRoute.id,businessRoute.scope,{create:businessRoute.create});
+    }
+    document.querySelectorAll('a[href*="knowledge-home"]').forEach(link=>{
+      if(link.href.includes('type=') && !link.href.includes('focus='))link.href+='&focus=KNOW-AIONE-PRODUCT-DAILY-OPERATIONS';
+    });
     window.dispatchEvent(new CustomEvent('aione:page-aside-context',{detail:{state:'hidden'}}));return true;
   }
   const host=document.getElementById("app-main-host");if(!host)return false;document.body.dataset.productHome="current";

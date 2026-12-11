@@ -29,6 +29,12 @@
       <div id="miwa-ai-layer-host"></div>
       <div id="global-settings-host"></div>
     </div>
-    <script type="module" src="/preview/workspace-v11/app.js"></script>
+    <script type="module">
+      if (location.hostname === 'miwa-office.taild44d46.ts.net') {
+        await import('/preview/workspace-v11/app.js');
+      } else {
+        location.replace('/index.html' + location.search + (location.hash || '#/product-home?view=discovery'));
+      }
+    </script>
   </body>
 </html>

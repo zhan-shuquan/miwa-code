@@ -17,6 +17,22 @@ export function selectionRouteAllowed(route) {
 export function selectionWorkspaceEnabled() {
   return window.AIONE_SELECTION_PREVIEW === true || window.AIONE_SELECTION_WORKSPACE_ENABLED === true;
 }
+// Selection is a business scope inside the platform, not a replacement App Shell.
+export function productBusinessRoute(hash) {
+  const query = new URLSearchParams(String(hash).split('?')[1] || '');
+  const center = query.get('center');
+  if (query.has('product') || (center && center !== 'selection-center')) return null;
+  const view = query.get('view');
+  if (view === 'discovery') return { view: 'discovery', scope: query.get('scope') || 'all' };
+  if (view === 'pool') return { view: 'selection', scope: 'pool', id: '' };
+  if (view === 'list') return { view: 'selection', scope: 'all', id: '' };
+  if (view === 'entry') return {
+    view: 'selection', scope: query.get('scope') || 'all', id: query.get('id') || '',
+    create: !query.has('id') && !query.has('scope')
+  };
+  if (center === 'selection-center' && (!view || view === '1')) return { view: 'selection', scope: 'all', id: '' };
+  return null;
+}
 export async function configureSelectionNavigation() {
   if (!selectionWorkspaceEnabled()) return;
   const allowed = new Set([...Object.keys(HOME_REGISTRY), 'calendar', 'ai-office', 'notifications', 'settings']);
