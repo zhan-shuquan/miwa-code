@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {sourceIdentity} from './selection-intake-contract.js';
+import {sourceIdentity,fingerprint} from './selection-intake-contract.js';
 
 export function discoveryPurchase(r){
  const raw=r.purchaseSource?.url || (r.sources||[]).find(s=>s.platform==='1688'||s.channelId==='1688')?.url;
@@ -36,10 +36,14 @@ export async function recordDiscoveryIntake(c,{selectionId,row,actor,evidence}){
  let actual;try{actual=sourceIdentity(p.source_url);}catch{return;}
  if(actual.key!==row.source.key)return;
  const w=p.selection_workspace;
- const receipt={platformId:actual.platformId,by:actor,at:new Date().toISOString(),evidence};
- if(!w.pool.received1688){w.pool.received1688=receipt;
+ const receiptKey=fingerprint(JSON.stringify({actor,evidence}));
+ const history=w.pool.received1688History||[];
+ if(!history.length&&w.pool.received1688)history.push(w.pool.received1688);
+ let receipt=history.find(x=>x.receiptKey===receiptKey);
+ if(!receipt){receipt={receiptKey,platformId:actual.platformId,by:actor,at:new Date().toISOString(),evidence};history.push(receipt);
+  w.pool.received1688 ||= receipt;w.pool.received1688History=history;
   await c.query('UPDATE product_opportunities SET selection_workspace=$2,record_version=record_version+1,updated_at=now() WHERE id=$1',[p.id,w]);}
- await completeMatchingDiscoveries(c,actual,p,w.pool.received1688);
+ await completeMatchingDiscoveries(c,actual,p,receipt);
 }
 export async function completeMatchingDiscoveries(c,source,p,receipt,onlyId){
  if(!receipt||receipt.platformId!==source.platformId||!p.selection_no||p.archived_at)return;
@@ -60,5 +64,5 @@ export async function completeMatchingDiscoveries(c,source,p,receipt,onlyId){
 export async function reconcileDiscovery(c,r){
  const source=discoveryPurchase(r);if(!source)return;
  const matches=(await c.query('SELECT p.* FROM product_opportunities p JOIN selection_identity_keys k ON k.selection_id=p.id WHERE k.identity_key=$1 AND p.archived_at IS NULL',[source.key])).rows;
- if(matches.length===1)await completeMatchingDiscoveries(c,source,matches[0],matches[0].selection_workspace?.pool?.received1688,r.id);
+ if(matches.length===1)await completeMatchingDiscoveries(c,source,matches[0],matches[0].selection_workspace?.pool?.received1688History?.at(-1)||matches[0].selection_workspace?.pool?.received1688,r.id);
 }
