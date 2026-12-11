@@ -112,7 +112,7 @@ function buildRegistryHomeItems(rootId) {
   if (!definition || definition.template === "personal-work-home") return null;
 
   const items = [];
-  // 商品之家的根级入口属于 Main 横向导航，不进入承载16个业务中心的 Sidebar。
+  // Product Home uses its accepted shared business navigation above this generic builder.
   if (definition.overview?.enabled && rootId !== "product-home") {
     items.push({
       id: `${rootId}-overview`,
@@ -129,15 +129,7 @@ function buildRegistryHomeItems(rootId) {
       label: item.label,
       route: item.route || `${rootId}?center=${encodeURIComponent(item.id)}`,
       icon: item.icon || "",
-      children: rootId === "product-home" && item.id === "selection-center" && selectionWorkspaceEnabled() ? [
-        { id: "product-discovery", label: "商品发现", route: "product-home?view=discovery", icon: "search" },
-        { id: "product-pool", label: "选品池", route: "product-home?view=pool", icon: "product" },
-        { id: "product-entry", label: "选品录入", route: "product-home?view=entry&new=1", icon: "file" },
-        { id: "product-selections", label: "选品一览", route: "product-home?view=list", icon: "list" }
-      ] : rootId === "product-home" && item.id === "product-center" ? [
-        { id: "product-list", label: "商品一览", route: "product-home?center=product-center&view=1", icon: "list" },
-        { id: "sku-list", label: "SKU一览", route: "product-home?center=product-center&view=2", icon: "layers" }
-      ] : [],
+      children: [],
       sectionGapBefore: Boolean(item.sectionGapBefore)
     });
   });
@@ -157,15 +149,7 @@ function buildRegistryHomeItems(rootId) {
 }
 
 function buildPlatformItems(rootId) {
-  if(window.AIONE_PRODUCT_WORKSPACE_PREVIEW === true && rootId === 'product-home') return PRODUCT_WORKSPACE_SIDEBAR;
-  if(window.AIONE_SELECTION_PREVIEW === true && !window.AIONE_EMPLOYEE_AUTH_ENABLED) {
-    const definitions={
-      'product-home':[['选品池','product-home?view=pool'],['选品录入','product-home?view=entry'],['选品一览','product-home?view=list']],
-      'talent-home':[['我的档案','talent-home?section=my-profile'],...(window.AIONE_MANAGE_INVITATIONS?[['员工账号邀请','talent-home?section=account-invitations']]:[])],
-      settings:[['ERP连接与同步','settings?section=selection-sync'],['表单布局','settings?section=selection-layout']]
-    };
-    if(definitions[rootId])return definitions[rootId].map(([label,route],i)=>({id:rootId+'-'+i,label,route,icon:'',children:[]}));
-  }
+  if((selectionWorkspaceEnabled() || window.AIONE_PRODUCT_WORKSPACE_PREVIEW === true) && rootId === 'product-home') return PRODUCT_WORKSPACE_SIDEBAR;
   const root = ROUTE_REGISTRY[rootId];
   if (!root && !HOME_REGISTRY[rootId]) return [];
   if (rootId === "company") return MIWA_COMPANY_NAVIGATION;

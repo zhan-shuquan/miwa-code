@@ -1,4 +1,4 @@
-// Product Freeze V1.1 navigation amendment. Runtime activation remains Preview-only.
+// Accepted product navigation. Formal routing preserves service release gates; preview data is never promoted.
 export const PRODUCT_WORKSPACE_NAVIGATION = [
   {
     view: "discovery",
