@@ -95,7 +95,6 @@
   "apps/systems/aione/js/services/selection-runtime.js",
   "apps/systems/aione/preview/cooperation/model.js",
   "apps/systems/aione/preview/cooperation/view.js",
-  "apps/systems/aione/preview/workspace-v11/app.js",
   "apps/systems/aione/preview/workspace-v11/browser-handoff.js",
   "apps/systems/aione/preview/workspace-v11/channels.js",
   "apps/systems/aione/preview/workspace-v11/discovery-channels.js",

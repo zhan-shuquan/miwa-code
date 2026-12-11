@@ -1,6 +1,7 @@
 import { HOME_REGISTRY } from './home-registry.js';
 import { ROUTE_REGISTRY } from './route-registry.js';
 import { aioneApi } from '../services/aione-api-client.js';
+import { PRODUCT_WORKSPACE_NAVIGATION } from './product-workspace-navigation.js';
 
 // Platform routes are shared by all employees. Business APIs retain authorization.
 export function selectionRouteAllowed(route) {
@@ -19,19 +20,17 @@ export function selectionWorkspaceEnabled() {
 }
 // Selection is a business scope inside the platform, not a replacement App Shell.
 export function productBusinessRoute(hash) {
-  const query = new URLSearchParams(String(hash).split('?')[1] || '');
-  const center = query.get('center');
-  if (query.has('product') || (center && center !== 'selection-center')) return null;
-  const view = query.get('view');
-  if (view === 'discovery') return { view: 'discovery', scope: query.get('scope') || 'all' };
-  if (view === 'pool') return { view: 'selection', scope: 'pool', id: '' };
-  if (view === 'list') return { view: 'selection', scope: 'all', id: '' };
-  if (view === 'entry') return {
-    view: 'selection', scope: query.get('scope') || 'all', id: query.get('id') || '',
-    create: !query.has('id') && !query.has('scope')
-  };
-  if (center === 'selection-center' && (!view || view === '1')) return { view: 'selection', scope: 'all', id: '' };
-  return null;
+  const query=new URLSearchParams(String(hash).split('?')[1]||'');
+  const center=query.get('center');
+  const legacyCenters={'selection-center':'entry','product-center':'products','design-center':'images','publish-center':'listing','operations-center':'operations','profit-center':'entry','sampling-center':'entry'};
+  const view=legacyCenters[center]||query.get('view')||'discovery';
+  if(view==='products')return {view:'products',scope:center==='product-center'&&query.get('view')==='2'?'sku':query.get('scope')||'all',create:query.get('new')==='1'};
+  if(view==='pool')return {view:'selection',scope:query.get('scope')||'pool',id:''};
+  if(view==='list')return {view:'selection',scope:query.get('scope')||'all',id:''};
+  if(view==='entry')return {view:'selection',scope:query.get('scope')||'all',id:query.get('id')||'',create:!query.has('id')&&query.get('new')==='1'};
+  if(['images','video','listing','operations'].includes(view))return {view:'unreleased',label:PRODUCT_WORKSPACE_NAVIGATION.find(item=>item.view===view).label};
+  // Superseded overview/handbook and unknown old center bookmarks cannot render a second product home.
+  return {view:'discovery',scope:query.get('scope')||'channels'};
 }
 export async function configureSelectionNavigation() {
   if (!selectionWorkspaceEnabled()) return;

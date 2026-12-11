@@ -70,5 +70,5 @@ function bind(){
   document.getElementById("mobile-workbench-menu")?.addEventListener("click",()=>{drawer?.classList.add("open");backdrop?.classList.add("open");});
   document.getElementById("drawer-close")?.addEventListener("click",close);backdrop?.addEventListener("click",close);drawer?.addEventListener("click",e=>{if(e.target.closest("a"))close();});
 }
-function render(){renderSidebar();renderMobile();document.documentElement.dataset.sidebarArchitecture="home-registry-current-20260908";}
+function render(){renderSidebar();renderMobile();document.documentElement.dataset.sidebarArchitecture="unified-current";}
 export function initPrimaryNavigation(){render();bind();window.addEventListener("aione:platform-context-change",render);window.addEventListener("hashchange",()=>{syncPlatformContextFromRoute({reason:"sidebar-route"});render();});return true;}
