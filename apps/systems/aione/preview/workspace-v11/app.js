@@ -250,6 +250,14 @@ let acceptedHash = location.hash;
 function allowLeave() { if (canLeaveMature()) return true; message("调研／样品有未保存修改，请先使用原页面的保存操作再切换业务范围。"); return false; }
 function route() {
   if (!allowLeave()) { window.history.replaceState(null,"",acceptedHash); window.dispatchEvent(new Event("aione:platform-context-change")); return; }
+  // Help belongs to the existing platform reader, not the product-only router.
+  const [routePath, routeQuery = ""] = location.hash.slice(1).split("?");
+  const helpParams = new URLSearchParams(routeQuery);
+  if (routePath === "/knowledge-home" && helpParams.get("type") === "帮助中心") {
+    if (!helpParams.has("focus")) helpParams.set("focus", "KNOW-AIONE-PRODUCT-DAILY-OPERATIONS");
+    location.assign("../../index.html#/knowledge-home?" + helpParams.toString());
+    return;
+  }
   const resolved = workspaceRoute(location.hash);
   if (location.hash !== resolved.hash) {
     window.history.replaceState(null, "", resolved.hash);
