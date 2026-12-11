@@ -493,7 +493,7 @@ export function createIntakeStore(pool) {
       } else if (action === "candidate") {
         if(!own)fail('请先认领',403);
         if(r.selectionId)fail('已入池，不能更改关联',409);
-        const source=safeSource(body.url);
+        let source;try{if(typeof body.url!=='string'||body.url.length>4000)throw Error();source=safeSource(body.url);}catch{fail('请粘贴有效的1688商品链接');}
         if(source.platform!=='1688'||!source.platformId)fail('请粘贴包含商品ID的1688商品链接');
         if(r.sources[0]?.channelId==='1688')fail('1688来源自动继承原始链接，无需重复粘贴');
         if(r.purchaseSource?.key===source.key)return {ok:true,id:r.id,state:r.state};

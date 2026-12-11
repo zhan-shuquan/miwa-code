@@ -29,7 +29,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS discovery_number_unique ON discovery_records((
 CREATE OR REPLACE FUNCTION discovery_number_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE b jsonb:=NEW.body::jsonb; old_no text;
 BEGIN
- IF TG_OP='UPDATE' THEN old_no:=OLD.body::jsonb->>'discoveryNo'; END IF;
+ IF TG_OP='UPDATE' THEN old_no:=OLD.body::jsonb->>'discoveryNo';
+ ELSE SELECT body::jsonb->>'discoveryNo' INTO old_no FROM discovery_records WHERE id=NEW.id; END IF;
  IF old_no IS NOT NULL THEN b:=b||jsonb_build_object('discoveryNo',old_no);
  ELSIF TG_OP='INSERT' THEN b:=b||jsonb_build_object('discoveryNo',allocate_discovery_no((b->>'createdAt')::timestamptz)); END IF;
  NEW.body:=b::text; RETURN NEW;

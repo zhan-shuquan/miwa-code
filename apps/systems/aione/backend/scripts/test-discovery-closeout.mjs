@@ -12,6 +12,7 @@ try{
  await p.query('INSERT INTO discovery_records VALUES($1,$2)',['historical',JSON.stringify({id:'historical',createdAt:'2026-12-11T15:00:00Z',sources:[],discoverer:'old',libraryCompletion:{at:'2026-12-12T00:00:00Z'}})]);
  await migrate('0215_discovery_business_closeout.sql');await migrate('0215_discovery_business_closeout.sql');
  const hist=JSON.parse((await p.query("SELECT body FROM discovery_records WHERE id='historical'")).rows[0].body);assert.equal(hist.discoveryNo,'FX261212001');assert.equal(hist.libraryCompletion,null);assert(hist.legacyLibraryCompletion);
+ const seqBefore=(await p.query("SELECT last_value FROM discovery_number_counters WHERE day_key='261212'")).rows[0].last_value;await p.query('INSERT INTO discovery_records VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET body=EXCLUDED.body',['historical',JSON.stringify(hist)]);assert.equal((await p.query("SELECT last_value FROM discovery_number_counters WHERE day_key='261212'")).rows[0].last_value,seqBefore);
  const store=createIntakeStore(p),actors=[];
  for(const personId of ['86000','86009'])actors.push(await store.authenticate(await store.issue({personId,displayName:personId,role:'employee'})));
  const [a,b]=actors,cmd=(who,id,action,extra={})=>store.command(who,id,{action,...extra},randomUUID());

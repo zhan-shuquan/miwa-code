@@ -97,7 +97,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submi
       const b=document.createElement('button');b.dataset.discoveryState=key;b.textContent=text+' · '+scoped.filter(r=>matches(r,key)).length;b.setAttribute('aria-pressed',String(state===key));b.onclick=()=>{workspace.batch?.cancel();state=key;workspace.setItems(rows);};stateBar.append(b);
     }
   }
-  if(internal){const all=document.createElement('button');all.textContent='查看全部待认领';all.onclick=()=>{state='pending';workspace.setFilter('','discoverer');workspace.setFilter('unclaimed','progress');workspace.setItems(rows);};host.insertBefore(all,status);}
+  if(internal){const all=document.createElement('button');all.textContent='查看全部待认领';all.onclick=()=>{state='pending';workspace.resetQueryState();workspace.setFilter('','discoverer');workspace.setFilter('unclaimed','progress');workspace.setItems(rows);};host.insertBefore(all,status);}
   return {setItems(next){
     rows=[...next].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
     const selected=workspace.getState().filters.discoverer,people=new Map([[me.personId,me.name+'（本人）']]);
