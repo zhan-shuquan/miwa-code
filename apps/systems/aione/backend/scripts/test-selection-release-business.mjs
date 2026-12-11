@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import pg from 'pg';
+import ExcelJS from 'exceljs';
+import {Readable} from 'node:stream';
 import puppeteer from 'puppeteer-core';
 import {fileURLToPath} from 'node:url';
 import {activationFixture} from './activation-test-fixture.mjs';
@@ -35,6 +37,24 @@ try {
   const login=async account=>{const r=await fetch(origin+'/api/v1/auth/login',{method:'POST',headers:{origin,'x-aione-request':'1','content-type':'application/json'},body:JSON.stringify({account,password})});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
   assert.equal((await fetch(origin+'/api/v1/selection-runtime')).status,401);
   const cookie=await login('86001'),ownerCookie=await login('86000');
+  const longId='9902026121186009', exactName='000123456789012345678901234567890';
+  const sourceUrl=`https://detail.1688.com/offer/${longId}.html`;
+  const csvBytes=Buffer.from(`item_name,sourceUrl,custom_单个采购价\n${exactName},${sourceUrl},12.50`);
+  const imported=await fetch(origin+'/api/v1/selection-workspace/import',{method:'POST',headers:{cookie,origin,'x-aione-request':'1','content-type':'application/json'},body:JSON.stringify({filename:'long-id.csv',base64:csvBytes.toString('base64'),commit:true})});
+  assert.equal(imported.status,200);const importResult=await imported.json();assert.deepEqual(importResult.errors,[]);assert.equal(importResult.ok,true);
+  const importedId=importResult.items[0].id;
+  const stored=(await pool.query('SELECT selection_workspace FROM product_opportunities WHERE id=$1',[importedId])).rows[0].selection_workspace.data;
+  assert.equal(stored.item_name,exactName);assert.equal(stored.sourceUrl,sourceUrl);assert.equal(stored.custom_单个采购价,12.5);
+  for(const format of ['csv','xlsx']) {
+    const response=await fetch(origin+'/api/v1/selection-workspace/export?format='+format+'&q='+exactName,{headers:{cookie}});assert.equal(response.status,200);
+    const bytes=Buffer.from(await response.arrayBuffer()), exported=new ExcelJS.Workbook();
+    if(format==='csv')await exported.csv.read(Readable.from([bytes]),{map:value=>value});else await exported.xlsx.load(bytes);
+    const table=exported.worksheets[0],headers=table.getRow(1).values;
+    const match=table.getRows(2,table.rowCount-1).find(r=>r.getCell(headers.indexOf('选品ID')).value===importedId);assert.ok(match);
+    assert.equal(match.getCell(headers.indexOf('item_name')).value,exactName);
+    assert.equal(match.getCell(headers.indexOf('sourceUrl')).value,sourceUrl);
+  }
+  console.log('PASS: authenticated CSV import -> PostgreSQL exact text -> actual CSV and XLSX export endpoints');
   browser=await puppeteer.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox']});
   const page=await browser.newPage();const wrong=[];
   await page.setRequestInterception(true);page.on('request',r=>{if(r.url().includes('/selection-candidate')){wrong.push(r.url());return r.abort();}if(!r.url().startsWith(origin)&&!r.url().startsWith('data:')&&!r.url().startsWith('blob:'))return r.abort();r.continue();});
@@ -52,4 +72,3 @@ try {
   for(const row of prior)await pool.query('UPDATE selection_workspace_config SET value=$2 WHERE key=$1',[row.key,row.value]);
   await pool.end();await fixture.pool.end();
 }
-
