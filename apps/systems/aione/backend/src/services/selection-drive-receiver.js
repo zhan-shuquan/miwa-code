@@ -4,6 +4,7 @@ import {recordSelectionWork} from './selection-workflow.js';
 import {listDriveFolderFiles,fetchDriveFileStream} from '../integrations/google-drive-client.js';
 import {uploadPolicy} from './selection-upload-policy.js';
 import {createSelectionZipReceiver} from './selection-source-zip.js';
+import {personalDriveBindings} from './selection-drive-folder-bindings.js';
 
 // Transport adapter only: Drive and the existing pool use one collector,
 // identity index, number allocator, product object and work evidence service.
@@ -19,13 +20,23 @@ export function createSelectionDriveReceiver({pool,listFiles=listDriveFolderFile
   event:async(c,req,r,action,detail)=>{await c.query('INSERT INTO selection_workspace_events(selection_id,actor_id,action,version,detail) VALUES($1,$2,$3,$4,$5)',[r.id,person(req),action,r.record_version,detail]);await recordSelectionWork(c,r,action,{personId:person(req),detail});},
   allowRemoteFetch:false,refreshSourceFacts:true,
  });
- return async function receive({folderId,driveId,fileIds,allowedMembers}){
+ return async function receive({folderId,driveId,fileIds,allowedMembers,folderBindings=personalDriveBindings(folderId)}){
   if(!folderId)throw Error('未配置选品接收目录');
   const employees=(await config('erp-employees'))?.employees||[];
   const eligible=employees.filter(e=>e.status==='Active'&&(!allowedMembers||allowedMembers.includes(e.memberId)));
   const files=await listFiles({folderId,driveId,pageSize:1000});
   const summaries=[];
-  for(const file of files.filter(f=>/\.(xlsx|xls|csv)$/i.test(f.name)&&(!fileIds||fileIds.includes(f.id)))){
+  const sources=[{folderId,files,memberId:null}];
+  for(const [childId,memberId] of Object.entries(folderBindings)){
+   // IDs are explicitly approved bindings, never inferred from a folder name.
+   const child=files.find(f=>f.id===childId&&f.mimeType==='application/vnd.google-apps.folder');
+   if(!child){summaries.push({folderId:childId,status:'needs_review',error:'绑定目录不在正式接收目录下，未扫描'});continue;}
+   if(eligible.filter(e=>e.memberId===memberId).length!==1){summaries.push({folderId:childId,status:'needs_review',error:'绑定会员不是唯一有效在职人员，未扫描'});continue;}
+   try{sources.push({folderId:childId,memberId,files:await listFiles({folderId:childId,driveId,pageSize:1000})});}
+   catch(e){summaries.push({folderId:childId,status:'failed',error:e.message});}
+  }
+  for(const sourceFolder of sources){
+  for(const file of sourceFolder.files.filter(f=>/\.(xlsx|xls|csv)$/i.test(f.name)&&(!fileIds||fileIds.includes(f.id)))){
    let batchId;
    try{
     if(Number(file.size)>uploadPolicy.maxBytes)throw Error('来源文件超过上传限制');
@@ -38,12 +49,17 @@ export function createSelectionDriveReceiver({pool,listFiles=listDriveFolderFile
     const parsed=await parseIntakeWorkbook(bytes,file.name),items=[];
     for(const row of parsed.rows){
      const group=String(row.sourceFacts?.group||'').trim();
-     const matches=eligible.filter(e=>[e.memberId,e.employeeId,e.name,e.prefix].filter(Boolean).includes(group));
+     const groupMatches=eligible.filter(e=>[e.memberId,e.employeeId,e.name,e.prefix].filter(Boolean).includes(group));
+     const matches=sourceFolder.memberId?eligible.filter(e=>e.memberId===sourceFolder.memberId):groupMatches;
+     if(sourceFolder.memberId&&group&&(groupMatches.length!==1||groupMatches[0].memberId!==sourceFolder.memberId)){
+      items.push({line:row.line,state:'unresolved',reason:'表格所属分组与固定目录绑定会员冲突',group});continue;
+     }
      if(row.error||matches.length!==1){items.push({line:row.line,state:'unresolved',reason:row.error||'来源分组未唯一匹配已授权在职员工',group});continue;}
      const member=matches[0];
-     // No fallback to the operator. Original group determines the selecting person.
+     // Root files retain group attribution; bound folders use the fixed member, never the operator.
      row.sourceFacts={...row.sourceFacts,drive:{fileId:file.id,fileName:file.name,sha256:hash,modifiedTime:file.modifiedTime||null}};
-     const zip=files.find(f=>new RegExp('^1688_'+row.source?.platformId+'(?:[ _-].*)?\\.zip$','i').test(f.name));
+     if(sourceFolder.memberId)row.sourceFacts.drive={...row.sourceFacts.drive,folderId:sourceFolder.folderId,attribution:'fixed-folder-binding',memberId:sourceFolder.memberId};
+     const zip=sourceFolder.files.find(f=>new RegExp('^1688_'+row.source?.platformId+'(?:[ _-].*)?\\.zip$','i').test(f.name));
      if(zip)row.sourceFacts.materialZip={fileId:zip.id,name:zip.name,modifiedTime:zip.modifiedTime||null};
      const result=await collector.collect({aioneIdentity:{personId:member.memberId},body:{requestKey:'drive:'+fingerprint(file.id+':'+JSON.stringify(row)),candidates:[row]}});
      items.push(...result.items);
@@ -64,6 +80,7 @@ export function createSelectionDriveReceiver({pool,listFiles=listDriveFolderFile
     summaries.push({fileId:file.id,batchId,status:review?'needs_review':'failed',error:e.message});
    }
   }
-  return {scanned:files.length,imports:summaries};
+  }
+  return {scanned:sources.reduce((n,s)=>n+s.files.length,0),imports:summaries};
  };
 }
