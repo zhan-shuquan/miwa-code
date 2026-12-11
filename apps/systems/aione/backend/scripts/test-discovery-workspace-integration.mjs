@@ -15,6 +15,8 @@ try {
     await p.query(sql);
   }
   await p.query('CREATE TABLE IF NOT EXISTS discovery_selection_links(record_id TEXT PRIMARY KEY,selection_id TEXT,purchase_key TEXT)');
+  await p.query('CREATE TABLE product_opportunities(id text PRIMARY KEY,selection_workspace jsonb,archived_at timestamptz); CREATE TABLE selection_identity_keys(identity_key text,selection_id text)');
+  await p.query(await readFile(new URL('../../../../../data-code/migrations/0215_discovery_business_closeout.sql',import.meta.url),'utf8'));
   const a=await f.add(),b=await f.add();
   const auth=createEmployeeAuthHttp(p,{allowActiveEmployees:true});
   async function login(id){const temporary='Gateway-temporary-2026!',password='Gateway-final-password-2026!';await auth.service.resetPassword({personId:id,temporaryPassword:temporary,actor:'isolated-test'});const s=await auth.service.login({account:id,password:temporary,address:id});await auth.service.changePassword(s.token,{currentPassword:temporary,newPassword:password});return auth.service.login({account:id,password,address:id});}
@@ -62,14 +64,14 @@ try {
   assert.equal((await request(ws+'/sources/'+row.id,undefined,{session:sa.token})).status,200);
   async function command(session,id,action){const r=await fetch(base+ws+'/sources/'+id+'/command',{method:'POST',headers:{cookie:SESSION_COOKIE+'='+session,origin,'x-aione-request':'1','content-type':'application/json','idempotency-key':crypto.randomUUID()},body:JSON.stringify({action})});return {status:r.status,data:await r.json()};}
   assert.equal((await command(sb.token,row.id,'delete')).status,403);
+  assert.equal((await command(sa.token,row.id,'claim')).status,200);
+  assert.equal((await command(sb.token,row.id,'claim')).status,403);
   assert.equal((await command(sa.token,row.id,'delete')).status,200);
   assert(!(await request(ws+'/sources',undefined,{session:sa.token})).data.records.some(r=>r.id===row.id));
   assert.equal((await command(sa.token,row.id,'restore')).status,200);
-  assert.equal((await command(sa.token,row.id,'complete-library')).status,200);
+  assert.equal((await command(sa.token,row.id,'complete-library')).status,400);
   const done=(await request(ws+'/sources',undefined,{session:sa.token})).data.records.find(r=>r.id===row.id);
-  assert.equal(done.discoverer,row.discoverer);assert.equal(done.createdAt,row.createdAt);assert.equal(done.libraryCompletion.addedBy,a.memberId);
-  assert.equal((await command(sa.token,row.id,'delete')).status,409);
-  assert.equal((await command(sa.token,row.id,'complete-library')).status,409);
+  assert.equal(done.discoverer,row.discoverer);assert.equal(done.createdAt,row.createdAt);assert.match(done.discoveryNo,/^FX[0-9]{9}$/);assert.equal(done.owner,null);
   assert.equal((await command(sa.token,row.id,'admit')).status,400);
   checks.push('phone + PC + manual share canonical record, original list/detail, server identity/channel/time, CSRF, own delete/undo, completion and immutable discoverer, no ERP operations');
 

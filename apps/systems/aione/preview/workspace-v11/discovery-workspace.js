@@ -1,13 +1,13 @@
 import {showActionToast} from '../../js/components/action-toast.js';
 import {renderContributionBenefits} from '../../js/data/contribution-benefits.js';
 import {enhancePageHeader} from '../../js/components/page-header.js';
-import {personDisplayName} from '../../js/components/person-display.js';
 import {createObjectWorkspace} from '../../js/components/universal-workspace.js';
 import {openPageHelp} from '../../js/components/page-help.js';
 import {discoveryHelp} from './discovery-help.js';
 import {channels} from './channels.js';
 import {downloadCsv} from '../../js/components/delimited-text.js';
 import {openDiscoveryImport,discoveryExportRows} from './discovery-transfer.js';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submit,fetchRecords}){
   let rows=[],state='all';
@@ -21,24 +21,34 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submi
   for(const [kind,label] of [['guide','操作指南'],['videos','视频教程'],['benefits','积分与收益']]){
     heading.querySelector('[data-help="'+kind+'"]')?.remove();const b=document.createElement('button');b.dataset.help=kind;b.textContent=label;b.onclick=()=>{if(kind==='benefits'){const d=modal('积分与收益');renderContributionBenefits(d.querySelector('[data-dialog-body]'));}else openPageHelp({modal,content:discoveryHelp,kind});};help.append(b);
   }
-  enhancePageHeader(heading,{description:'发现商品 → 一键添加 → 找同款 → 加入1688选品库',helpActions:[{button:help.querySelector('[data-help=guide]'),icon:'knowledge'},{button:help.querySelector('[data-help=videos]'),icon:'playCircle'},{button:help.querySelector('[data-help=benefits]'),icon:'wallet'}]});
+  enhancePageHeader(heading,{description:'发现商品 → 认领筛选 → 1688资料接收 → 自动进入选品池',helpActions:[{button:help.querySelector('[data-help=guide]'),icon:'knowledge'},{button:help.querySelector('[data-help=videos]'),icon:'playCircle'},{button:help.querySelector('[data-help=benefits]'),icon:'wallet'}]});
   host.replaceChildren();
   const stateBar=document.createElement('nav');stateBar.className='miwa-workspace-tabs miwa-workspace-tabs--underline';stateBar.setAttribute('aria-label','业务状态');
   const status=document.createElement('p');status.setAttribute('role','status');status.hidden=true;host.append(stateBar,status);
   const matches=(r,key)=>key==='all'||!!r.libraryCompletion===(key==='completed');
-  const searchText=r=>[r.title,...r.sources.map(s=>s.url),r.discovererName].join(' ');
-  const matchesFilters=(r,s)=>((me.role==='external'?me.personId:s.filters.discoverer)===''||r.discoverer===(me.role==='external'?me.personId:s.filters.discoverer))&&(!s.filters.channel||r.sources[0]?.channelId===s.filters.channel)&&searchText(r).toLowerCase().includes(s.query.toLowerCase());
-  const canComplete=r=>!r.libraryCompletion&&['manager','employee'].includes(me.role)&&(me.role==='manager'||!r.owner||r.owner===me.personId);
-  const canDelete=r=>me.role!=='external'&&!r.libraryCompletion&&!r.selectionId&&r.discoverer===me.personId;
+  const searchText=r=>[r.discoveryNo,r.selectionNo,r.title,...r.sources.map(s=>s.url),r.discovererName].join(' ');
+  const matchesFilters=(r,s)=>((me.role==='external'?me.personId:s.filters.discoverer)===''||r.discoverer===(me.role==='external'?me.personId:s.filters.discoverer))&&(!s.filters.channel||r.sources[0]?.channelId===s.filters.channel)&&searchText(r).toLowerCase().includes(s.query.toLowerCase())&&(!s.filters.progress||(s.filters.progress==='unclaimed'?!r.owner:!!r.owner));
+  const internal=me.role!=='external';
+  const pending=r=>!r.libraryCompletion&&!r.selectionId;
+  const mine=r=>internal&&pending(r)&&r.owner===me.personId;
+  const canClaim=r=>internal&&pending(r)&&!r.owner;
+  const canDelete=mine;
+  const purchase=r=>r.purchaseSource?.url||(r.sources||[]).find(s=>s.channelId==='1688')?.url||'';
+  const progress=r=>r.libraryCompletion?'已进入选品池':!r.owner?'待认领':purchase(r)?'等待资料接收':'寻找1688同款';
   const deletion={key:'delete',label:'删除',icon:'trash',visible:canDelete};
   const fields=[
+    {label:'发现渠道',value:r=>channels.find(c=>c.id===r.sources[0]?.channelId)?.name||'其他来源',link:r=>r.sources[0]?.url},
     {label:'发现人',value:r=>r.discovererName||r.discoverer},
     {label:'发现时间',value:r=>date(r.createdAt)},
-    {label:'找同款',visible:r=>!!r.libraryCompletion?.finderId,value:r=>r.libraryCompletion?.finderName},
-    {label:'加选品库',visible:r=>!!r.libraryCompletion&&me.role!=='external',value:r=>r.libraryCompletion?.addedByName},
-    {label:'完成时间',visible:r=>!!r.libraryCompletion,value:r=>r.libraryCompletion?date(r.libraryCompletion.at):''},
+    {label:'认领人',visible:r=>!!r.owner,value:r=>r.ownerName||r.owner},
+    {label:'认领时间',visible:r=>!!r.claimedAt,value:r=>r.claimedAt?date(r.claimedAt):'—'},
+    {label:'1688商品链接',visible:r=>!!r.owner||!!purchase(r),value:purchase,renderHtml:r=>purchase(r)?`<a href="${esc(purchase(r))}" target="_blank" rel="noopener noreferrer">${r.sources[0]?.channelId==='1688'?'原始1688商品':'已关联1688同款'} ↗</a>`:mine(r)?'<input data-purchase-url type="url" aria-label="1688同款商品链接" placeholder="粘贴1688同款链接"><button data-object-action="candidate">保存链接</button>':'等待认领人粘贴同款链接'},
+    {label:'关联选品编号',visible:r=>!!r.selectionNo,value:r=>r.selectionNo,renderHtml:r=>`<a href="/#/product-home?view=entry&id=${encodeURIComponent(r.selectionId)}">${esc(r.selectionNo)}</a>`},
+    {label:'完成时间',visible:r=>!!r.libraryCompletion,value:r=>r.libraryCompletion?date(r.libraryCompletion.at):'—'},
+    {label:'业务结果',value:progress},
+    {label:'下一步',visible:r=>!!r.owner&&!!purchase(r)&&pending(r),value:()=> '加入1688选品库，批量导出至本人Drive目录；系统接收成功后自动完成。'},
   ];
-  const actions=[{key:'complete-library',label:'已加1688选品库',primary:true,visible:canComplete}];
+  const actions=[{key:'claim',label:'认领',primary:true,visible:canClaim},{key:'unclaim',label:'取消认领',visible:mine}];
   const workspace=createObjectWorkspace(host,{
     pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'collection',allowImport:!!submit,allowExport:!!fetchRecords,
     onImportRequest:()=>openDiscoveryImport({modal,submit,reload}),
@@ -50,34 +60,36 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submi
         status.textContent='已导出当前筛选范围 '+selected.length+' 条商品发现';
       }catch(e){status.textContent=e.message;}
     },
-    filters:[{key:'discoverer',label:'发现人',allLabel:'全部人员',value:me.personId,allowAll:me.role!=='external',disabled:me.role==='external',options:[{value:me.personId,label:me.name+'（本人）'}]},{key:'channel',label:'发现渠道',allLabel:'全部渠道',options:channels.map(c=>({value:c.id,label:c.name}))}],
+    filters:[{key:'discoverer',label:'发现人',allLabel:'全部人员',value:me.personId,allowAll:me.role!=='external',disabled:me.role==='external',options:[{value:me.personId,label:me.name+'（本人）'}]},{key:'channel',label:'发现渠道',allLabel:'全部渠道',options:channels.map(c=>({value:c.id,label:c.name}))},{key:'progress',label:'处理进展',allLabel:'全部进展',options:[{value:'unclaimed',label:'待认领'},{value:'claimed',label:'已认领'}]}],
     filterItem:(r,s)=>matches(r,state)&&matchesFilters(r,s),
     onVisibleItems:()=>drawTabs(),
-    batch:me.role==='external'?null:{canSelect:canComplete,label:'已加1688选品库',onConfirm:records=>finish(records),secondaryActions:[{key:'delete',label:'删除',onConfirm:records=>remove(records,true)}]},
+    batch:!internal?null:{canSelect:r=>canClaim(r)||mine(r),label:'认领',onConfirm:records=>act(records,'claim'),secondaryActions:[{key:'unclaim',label:'取消认领',onConfirm:records=>act(records,'unclaim')},{key:'delete',label:'删除',onConfirm:records=>remove(records,true)}]},
     searchText,searchPlaceholder:'搜索商品机会',
     cardGroups:visible=>state==='all'?[{label:'待处理',items:visible.filter(r=>!r.libraryCompletion)},{label:'已完成',items:visible.filter(r=>r.libraryCompletion)}]:null,
-    card:{variant:'rich-media',density:'compact',naturalHeight:true,media:false,hideState:true,headerActions:[deletion],resultLabel:r=>r.libraryCompletion?'已加1688选品库':'',title:r=>channels.find(c=>c.id===r.sources[0]?.channelId)?.name||'其他来源',sourceHref:r=>r.sources[0]?.url,
+    card:{variant:'rich-media',density:'compact',naturalHeight:true,media:false,hideState:true,headerActions:[deletion],resultLabel:r=>r.libraryCompletion?'已进入选品池':'',title:r=>r.discoveryNo||'商品发现',sourceHref:r=>r.sources[0]?.url,
       type:()=>'',
-      state:r=>r.libraryCompletion?'✓ 已加1688选品库':'待处理',metaFields:fields,actions},
-    list:{density:'compact',fields:[{...fields[0],width:100,value:r=>personDisplayName(r.discovererName||r.discoverer)},{label:'发现渠道',width:130,value:r=>channels.find(c=>c.id===r.sources[0]?.channelId)?.name||'其他来源',link:r=>r.sources[0]?.url},...fields.slice(1).map(f=>({...f,width:110,fullValue:f.value,value:r=>f.label.includes('时间')?f.value(r):personDisplayName(f.value(r))})),{label:'结果',width:190,className:'miwa-table-actions',actions:[...actions,deletion],result:r=>r.libraryCompletion?'已加1688选品库':''}],actions:[]},
+      state:progress,metaFields:fields,actions},
+    list:{density:'compact',fields:[{label:'发现编号',width:140,value:r=>r.discoveryNo},...fields.map(f=>({...f,width:150})),{label:'操作',width:190,className:'miwa-table-actions',actions:[...actions,deletion],result:r=>r.libraryCompletion?'已进入选品池':''}],actions:[]},
     mountActions:({item:r,host:footer})=>{
       const card=footer.closest('[data-object-id]');
-      const button=footer.querySelector('[data-object-action="complete-library"]');
-      if(button)button.onclick=async()=>{button.disabled=true;await finish([r]);};
-      const deleteButton=card.querySelector('[data-object-action=delete]');if(deleteButton)deleteButton.onclick=async()=>{deleteButton.disabled=true;try{await remove([r]);}catch(e){status.hidden=false;status.textContent=e.message;deleteButton.disabled=false;}};
+      for(const button of card.querySelectorAll('[data-object-action]'))button.onclick=async()=>{
+        button.disabled=true;
+        try{const action=button.dataset.objectAction;if(action==='delete')await remove([r]);else await act([r],action,action==='candidate'?{url:card.querySelector('[data-purchase-url]').value.trim()}:{});}
+        catch(e){status.hidden=false;status.textContent=e.message;button.disabled=false;}
+      };
       if(r.libraryCompletion)card.classList.add('is-complete');
     },
   });
   async function remove(records,batch=false){
-    if(records.some(r=>!canDelete(r)))throw Error('仅可删除本人发现、未完成且未关联选品的记录');
+    if(records.some(r=>!canDelete(r)))throw Error('仅可删除本人认领、尚未进入选品池的记录');
     if(batch&&!await new Promise(resolve=>{const d=modal('确认批量删除'),body=d.querySelector('[data-dialog-body]');const p=document.createElement('p');p.textContent='确认删除 '+records.length+' 条待处理记录？';const yes=document.createElement('button');yes.textContent='删除 '+records.length+' 条';body.append(p,yes);let accepted=false;yes.onclick=()=>{accepted=true;d.close();};d.addEventListener('close',()=>resolve(accepted),{once:true});}))return false;
     const deleted=[];try{for(const r of records){await command(r.id,{action:'delete'});deleted.push(r.id);}}finally{await reload();if(deleted.length)showActionToast({message:'已删除',onAction:async()=>{for(const id of deleted)await command(id,{action:'restore'});await reload();}});}
     return true;
   }
-  async function finish(records,detail={}){
+  async function act(records,action,detail={}){
     status.hidden=false;status.textContent='正在保存…';const errors=[];let saved=0;
-    for(const r of records){try{await command(r.id,{action:'complete-library',...detail});saved++;}catch(e){errors.push((r.title||r.id)+'：'+e.message);}}
-    await reload();status.textContent='已确认 '+saved+' 条已加1688选品库'+(errors.length?'；'+errors.join('；'):'');return !errors.length;
+    for(const r of records){try{await command(r.id,{action,...detail});saved++;}catch(e){errors.push((r.discoveryNo||r.id)+'：'+e.message);}}
+    await reload();status.textContent='已处理 '+saved+' 条'+(errors.length?'；'+errors.join('；'):'');return !errors.length;
   }
   function drawTabs(){
     stateBar.replaceChildren();const scoped=rows.filter(r=>matchesFilters(r,workspace.getState()));
@@ -85,6 +97,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submi
       const b=document.createElement('button');b.dataset.discoveryState=key;b.textContent=text+' · '+scoped.filter(r=>matches(r,key)).length;b.setAttribute('aria-pressed',String(state===key));b.onclick=()=>{workspace.batch?.cancel();state=key;workspace.setItems(rows);};stateBar.append(b);
     }
   }
+  if(internal){const all=document.createElement('button');all.textContent='查看全部待认领';all.onclick=()=>{state='pending';workspace.setFilter('','discoverer');workspace.setFilter('unclaimed','progress');workspace.setItems(rows);};host.insertBefore(all,status);}
   return {setItems(next){
     rows=[...next].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
     const selected=workspace.getState().filters.discoverer,people=new Map([[me.personId,me.name+'（本人）']]);

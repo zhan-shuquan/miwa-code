@@ -1,3 +1,4 @@
+import {recordDiscoveryIntake} from './discovery-lifecycle.js';
 import {randomUUID} from 'node:crypto';
 import {fetchSelectionImage} from './selection-remote-image.js';
 import {get1688RuntimeStatus,fetch1688ProductByUrl} from '../integrations/alibaba1688-client.js';
@@ -205,8 +206,9 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
           else row.error = e.message;
         }
       }
-      const result = await tx((c) =>
-        intakeOnce(c, actor(req), req.body.requestKey, req.body, async () => {
+      const result = await tx(async (c) => {
+        await c.query("SELECT pg_advisory_xact_lock(hashtext('discovery-write'))");
+        const received = await intakeOnce(c, actor(req), req.body.requestKey, req.body, async () => {
           const items = [];
           for (const row of rows) {
             const a = await assess(c, row, s);
@@ -227,6 +229,7 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
                   }
                 }
               }
+              if(a.state==='duplicate'&&a.id)
               items.push({ state: a.state, id:a.id, line: row.line, reason: a.reason });
               continue;
             }
@@ -285,8 +288,15 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
             });
           }
           return { items };
-        }),
-      );
+        });
+        for(const [index,row] of rows.entries()){
+          const item=received.items.find(i=>i.line!=null&&i.line===row.line)||received.items[index];
+          if(!item?.id||!['created','updated','duplicate'].includes(item.state)||row.error)continue;
+          const evidence=(refreshSourceFacts?row.sourceFacts?.drive:null)||(req.body.file?{filename:req.body.file.filename,hash:fingerprint(Buffer.from(req.body.file.base64,'base64')),line:row.line}:null);
+          await recordDiscoveryIntake(c,{selectionId:item.id,row,actor:person(req),evidence});
+        }
+        return received;
+      });
       return result;
   }
   return {preflight,collect};

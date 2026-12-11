@@ -51,7 +51,9 @@ export function createSelectionDriveReceiver({pool,listFiles=listDriveFolderFile
      const group=String(row.sourceFacts?.group||'').trim();
      const groupMatches=eligible.filter(e=>[e.memberId,e.employeeId,e.name,e.prefix].filter(Boolean).includes(group));
      const matches=sourceFolder.memberId?eligible.filter(e=>e.memberId===sourceFolder.memberId):groupMatches;
-     if(sourceFolder.memberId&&group&&(groupMatches.length!==1||groupMatches[0].memberId!==sourceFolder.memberId)){
+     const namedMembers=employees.filter(e=>[e.memberId,e.employeeId,e.name,e.prefix].filter(Boolean).includes(group));
+     const personalConflict=group&&(namedMembers.length?namedMembers.length!==1||namedMembers[0].memberId!==sourceFolder.memberId:/^8[0-9]{4}$/.test(group)&&group!==sourceFolder.memberId);
+     if(sourceFolder.memberId&&personalConflict){
       items.push({line:row.line,state:'unresolved',reason:'表格所属分组与固定目录绑定会员冲突',group});continue;
      }
      if(row.error||matches.length!==1){items.push({line:row.line,state:'unresolved',reason:row.error||'来源分组未唯一匹配已授权在职员工',group});continue;}

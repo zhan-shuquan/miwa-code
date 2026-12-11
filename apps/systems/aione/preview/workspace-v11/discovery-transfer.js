@@ -15,10 +15,10 @@ export function parseDiscoveryImport(source,format='txt'){
   return values.map(r=>({...r,error:!r.text?'内容为空':r.text.length>CSV_LIMITS.cell?'内容超过20000字':/^(?:javascript|data|file|vbscript):/i.test(r.text)?'只支持商品链接或分享文字':''}));
 }
 export function discoveryExportRows(records,{external=false}={}){
-  const header=['商品链接','分享文字','发现人','发现人编号','发现渠道','发现时间','业务状态','找同款','加选品库','完成时间'];
-  return [header,...records.map(r=>[r.sources?.map(s=>s.url).join('\n')||'',r.title||'',r.discovererName||r.discoverer,r.discoverer,
+  const header=['商品链接','分享文字','发现编号','发现人','发现人编号','发现渠道','发现时间','业务状态','认领人','认领时间','1688商品链接','找同款人员','同款保存时间','导入归属','导入成功时间','关联选品编号','完成时间','找同款次数','找同款历时毫秒','资料流转历时毫秒','完整处理周期毫秒'];
+  return [header,...records.map(r=>[r.sources?.map(s=>s.url).join('\n')||'',r.title||'',r.discoveryNo||'',r.discovererName||r.discoverer,r.discoverer,
     r.sources?.map(s=>channels.find(c=>c.id===s.channelId)?.name||s.channelId||'其他来源').join('；')||'其他来源',r.createdAt,
-    r.libraryCompletion?'已完成':'待处理',r.libraryCompletion?.finderName||'',external?'':r.libraryCompletion?.addedByName||'',r.libraryCompletion?.at||''])];
+    r.libraryCompletion?'已完成':!r.owner?'待认领':r.purchaseSource?'等待资料接收':'寻找同款',external?'':r.ownerName||r.owner||'',external?'':r.claimedAt||'',external?'':r.purchaseSource?.url||'',external?'':r.finderName||'',external?'':r.sourcedAt||'',external?'':r.importedBy||'',external?'':r.importedAt||'',external?'':r.selectionNo||'',r.libraryCompletion?.at||'',external?'':r.durations?.sourcingCount??'',external?'':r.durations?.sourcingElapsedMs??'',external?'':r.durations?.materialFlowElapsedMs??'',external?'':r.durations?.totalElapsedMs??''])];
 }
 export function openDiscoveryImport({modal,submit,reload}){
   const d=modal('导入商品发现'),body=d.querySelector('[data-dialog-body]');

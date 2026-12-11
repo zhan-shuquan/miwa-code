@@ -1,6 +1,7 @@
 // Unified discovery service. PostgreSQL pool is explicitly injected; no production connection imports.
 import { AsyncLocalStorage } from "node:async_hooks";
-import { admitDiscovery } from "./discovery-selection-service.mjs";
+import {saveDiscovery,discoveryPurchase,discoveryCompleted,discoveryMetrics,reconcileDiscovery} from "./discovery-lifecycle.js";
+
 
 import { newSessionToken, tokenDigest } from "../auth/password-credentials.js";
 import { makeId } from "./event-service.js";
@@ -79,12 +80,7 @@ export function createIntakeStore(pool) {
     if (!r) fail("记录不存在", 404);
     return JSON.parse(r.body);
   };
-  const put = async (r) =>
-    await run(
-      "INSERT INTO discovery_records VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET body=excluded.body",
-      r.id,
-      JSON.stringify(r),
-    );
+  const put = r => saveDiscovery(client(),r);
   const event = async (actor, id, type, payload = {}) =>
     await run(
       "INSERT INTO discovery_events VALUES($1,$2,$3,$4,$5,$6)",
@@ -115,6 +111,7 @@ export function createIntakeStore(pool) {
     } catch (e) {
       await c.query("ROLLBACK");
       if (e.statusCode) e.status = e.statusCode;
+      if(e.code==='P0001'&&e.message.includes('编号已达999'))e.status=409;
       throw e;
     } finally {
       c.release();
@@ -309,6 +306,7 @@ export function createIntakeStore(pool) {
         if (body.recordId) {
           const target = await get(body.recordId);
           access(a, target);
+          if(target.owner!==a.personId||discoveryCompleted(target))fail("仅认领人可补充待处理记录",403);
           if (target.mergedInto) fail("请补充至合并后的记录", 409);
           if (rid && rid !== target.id)
             fail("来源已属于其他记录，请管理者确认合并", 409);
@@ -385,15 +383,8 @@ export function createIntakeStore(pool) {
       };
     });
   }
-  async function selectionProjection(a,r){
-    if(!r.selectionId)return r;
-    const linked=(await q("SELECT p.owner_person_id,e.display_name FROM product_opportunities p LEFT JOIN aione_employee_directory e ON e.id=p.owner_person_id WHERE p.id=$1",r.selectionId))[0];
-    if(!linked)return r;
-    const mapping=(await q("SELECT value FROM selection_workspace_config WHERE key='discovery-test-identities'"))[0]?.value||{};
-    const owner=mapping[a.personId]===linked.owner_person_id?a.personId:Object.keys(mapping).find(k=>mapping[k]===linked.owner_person_id);
-    return {...r,owner:owner||null,ownerName:linked.display_name||null};
-  }
-  const publicProgress = r => ({id:r.id,title:r.title,sources:r.sources,discoverer:r.discoverer,discovererName:r.discovererName,createdAt:r.createdAt,state:r.libraryCompletion?"completed":"pending",libraryCompletion:r.libraryCompletion?{at:r.libraryCompletion.at}:null,files:r.files||[]});
+  async function selectionProjection(_a,r){ return r; }
+  const publicProgress = r => ({id:r.id,discoveryNo:r.discoveryNo,title:r.title,sources:r.sources,discoverer:r.discoverer,discovererName:r.discovererName,createdAt:r.createdAt,state:r.libraryCompletion?"completed":"pending",libraryCompletion:r.libraryCompletion?{at:r.libraryCompletion.at}:null,files:r.files||[]});
   async function detail(a, id) {
     if (a.purpose === "share") fail("分享凭证不能读取业务数据", 403);
     const r = await selectionProjection(a,await get(id));
@@ -432,22 +423,7 @@ export function createIntakeStore(pool) {
           ...related,
         )
       ).map((x) => ({ ...x, payload: JSON.parse(x.payload) })),
-      durations: {
-        waitingClaim: r.claimedAt
-          ? Date.parse(r.claimedAt) - Date.parse(r.createdAt)
-          : null,
-        sourcing:
-          r.claimedAt && r.sourcedAt
-            ? Date.parse(r.sourcedAt) - Date.parse(r.claimedAt)
-            : null,
-        waitingConfirm:
-          r.sourcedAt && r.confirmedAt
-            ? Date.parse(r.confirmedAt) - Date.parse(r.sourcedAt)
-            : null,
-        totalToPool: r.pooledAt
-          ? Date.parse(r.pooledAt) - Date.parse(r.createdAt)
-          : null,
-      },
+      durations: discoveryMetrics(r),
     };
   }
   async function deleted(a) {
@@ -466,7 +442,7 @@ export function createIntakeStore(pool) {
     for (const raw of rows) {
       const r=await selectionProjection(a,raw);if(!visible(a,r))continue;
       out.push({
-        ...r,
+        ...r,durations:discoveryMetrics(r),
         files: (
           await q(
             "SELECT file_id FROM discovery_record_files WHERE record_id=$1",
@@ -490,114 +466,40 @@ export function createIntakeStore(pool) {
       const action = body.action;
       const at = stamp();
       if (r.deletedAt && !["restore", "delete"].includes(action)) fail("该商品发现已删除", 409);
-      if (action === "complete-library") {
-        if (!["manager", "employee"].includes(a.role)) fail("需要内部处理权限", 403);
-        const currentOwner=(await selectionProjection(a,r)).owner;
-        if (!manager && currentOwner && currentOwner!==a.personId) fail("当前记录由其他人员处理", 403);
-        if (r.libraryCompletion) fail("该记录已完成，请勿重复确认", 409);
-        const direct = r.sources[0]?.channelId === "1688";
-        const previous = r.candidates?.at(-1);
-        // Preserve evidenced contributions. A manager can correct attribution with a reason.
-        let finder = direct ? null : previous?.by || a.personId;
-        if (body.finderName && !direct) {
-          if (!manager || !String(body.reason || "").trim()) fail("调整参与人需管理权限及原因", 403);
-          const matches=await q("SELECT DISTINCT person_id FROM discovery_credentials WHERE display_name=$1 AND revoked=0 AND expires_at>$2 AND role IN ('employee','manager')",String(body.finderName).trim(),at);
-          if(matches.length!==1) fail("姓名不存在或存在同名，请先核实人员身份",400);
-          body={...body,finderId:matches[0].person_id};
+      if (["complete-library","pool","confirm","transfer","correct","not-found","reopen"].includes(action)) fail("请认领并关联1688链接，资料入池后由系统确认完成",409);
+      if (r.owner && !own && !["restore"].includes(action)) fail("当前记录由其他人员处理",403);
+      if (discoveryCompleted(r) && !["restore"].includes(action)) fail("记录已进入选品池",409);
+      if (action === "delete" || action === "restore") {
+        if (action === 'delete') {
+          if(r.selectionId || (await q('SELECT 1 FROM discovery_selection_links WHERE record_id=$1',r.id)).length)fail('已入选品池的商品发现不能删除',409);
+          if(!own)fail('请先认领，再删除本人处理的记录',403);
+          r.deletedAt ||= at;r.deletedBy ||= a.personId;
+          const session=r.workSessions?.at(-1);if(session&&!session.endAt){session.endAt=at;session.result='deleted';}
+        } else {
+          if(!r.deletedAt||r.deletedBy!==a.personId)fail('仅删除人可撤销本次删除',403);
+          r.restoredAt=at;delete r.deletedAt;delete r.deletedBy;
+          r.owner=null;r.ownerName=null;r.claimedAt=null;r.state='pending';
         }
-        if (body.finderId && !direct && body.finderId !== finder) {
-          if (!manager || !String(body.reason || "").trim()) fail("调整参与人需管理权限及原因", 403);
-          if (!(await q("SELECT 1 FROM discovery_credentials WHERE person_id=$1 AND revoked=0 AND role IN ('employee','manager')", body.finderId)).length) fail("参与人员未授权", 400);
-          finder = body.finderId;
-        }
-        const personName = async id => id === a.personId ? a.name : (await q("SELECT display_name FROM discovery_credentials WHERE person_id=$1 ORDER BY expires_at DESC LIMIT 1", id))[0]?.display_name || id;
-        r.libraryCompletion = {at, addedBy:a.personId, addedByName:a.name, finderId:finder, finderName:finder ? await personName(finder) : null};
-        r.state = "completed";
-      } else if (action === "delete" || action === "restore") {
-        if (action === "delete" && (r.selectionId || r.libraryCompletion || (await q("SELECT 1 FROM discovery_selection_links WHERE record_id=$1",r.id)).length)) fail("已入选品池的商品发现不能删除", 409);
-        if(r.discoverer!==a.personId)fail("仅可删除或撤销本人发现记录",403);
-        if (action === "delete") { r.deletedAt ||= at; r.deletedBy ||= a.personId; }
-        else { delete r.deletedAt; delete r.deletedBy; }
-      } else if (action === "claim") {
-        if (r.owner || r.state !== "pending") fail("已被认领或状态不允许", 409);
-        r.owner = a.personId;
-        r.state = "searching";
-        r.claimedAt = at;
-      } else if (action === "transfer") {
-        if (!manager) fail("需要管理权限", 403);
-        if (r.selectionId) fail("已入池请在下游选品记录管理负责人", 409);
-        if (
-          !(
-            await q(
-              "SELECT 1 FROM discovery_credentials WHERE person_id=$1 AND revoked=0",
-              body.owner,
-            )
-          ).length
-        )
-          fail("目标人员未授权");
-        r.owner = body.owner;
+      } else if (action === 'claim') {
+        if(r.owner)fail('已被认领，请刷新',409);
+        r.owner=a.personId;r.ownerName=a.name;r.claimedAt=at;
+        const source=discoveryPurchase(r);if(source&&!r.purchaseSource){r.purchaseSource={...source,mode:'original'};r.sourceReadyAt=r.createdAt;}
+        r.state=source?'awaiting-materials':'searching';
+        (r.workSessions ||= []).push({personId:a.personId,name:a.name,startAt:at,phase:source?'awaiting-materials':'sourcing'});
+      } else if (action === 'unclaim') {
+        if(!own)fail('仅认领人可取消认领',403);
+        const session=r.workSessions?.at(-1);if(session&&!session.endAt){session.endAt=at;session.result='released';}
+        r.owner=null;r.ownerName=null;r.claimedAt=null;r.state='pending';
       } else if (action === "candidate") {
-        if (!own && !manager) fail("请先认领", 403);
-        if (r.selectionId) fail("已入池，请走纠错流程", 409);
-        const source = safeSource(body.url);
-        if(r.procurementObservation && safeSource(r.procurementObservation.url).key!==source.key)delete r.procurementObservation;
-        if(body.observation){if(JSON.stringify(body.observation).length>48000 || safeSource(body.observation.url).key!==source.key)fail("采购资料来源不一致或过大");r.procurementObservation=body.observation;}
-        if (!r.candidates.some((c) => c.key === source.key)) {
-          r.candidates.push({
-            ...source,
-            by: a.personId,
-            at,
-            mode: r.claimedAt ? "manual" : "direct",
-          });
-          r.sourcedAt = at;
-          r.state = "candidate";
-        }
-      } else if (action === "pool" && !body.url && !r.confirmed && !r.candidates.length) {
-        if(a.role==='external') fail('需要内部入池权限',403);
-        const admitted=await admitDiscovery(client(),a,r);
-        r.selectionId=admitted.id;r.selectionNo=admitted.selection_no;r.pooledAt ||= at;r.state='pooled';
-      } else if (action === "confirm" || action === "pool") {
-        if (a.role === "external" || (!own && !manager && r.owner))
-          fail("需要内部采用权限", 403);
-        if (!r.owner) r.owner = a.personId;
-        if (!r.confirmed) {
-          const source = body.url ? safeSource(body.url) : r.candidates.at(-1);
-          if (!source) fail("请粘贴采购链接");
-          r.confirmed = {
-            ...source,
-            confirmedBy: a.personId,
-            mode: r.candidates.some(
-              (c) => c.key === source.key && c.mode === "manual",
-            )
-              ? "manual"
-              : "direct",
-          };
-          r.confirmedAt = at;
-          r.state = "confirmed";
-        }
-        if (action === "pool") {
-          const admitted = await admitDiscovery(client(), a, r);
-          r.selectionId = admitted.id;
-          r.selectionNo = admitted.selection_no;
-          r.pooledAt = r.pooledAt || at;
-          r.state = "pooled";
-        }
-      } else if (action === "not-found") {
-        if (!own && !manager) fail("无权操作", 403);
-        if (r.selectionId) fail("已入池不能标记未找到", 409);
-        r.state = "not-found";
-      } else if (action === "reopen") {
-        if (!own && !manager) fail("无权操作", 403);
-        if (r.selectionId) fail("已入池需管理员纠错", 409);
-        r.state = "searching";
-      } else if (action === "correct") {
-        if (!manager || !String(body.reason || "").trim())
-          fail("纠错需管理权限及原因", 403);
-        if (r.selectionId)
-          fail("已关联选品记录，需先核对下游记录；本轮不自动撤销入池", 409);
-        r.confirmed = null;
-        r.confirmedAt = null;
-        r.state = r.owner ? "searching" : "pending";
+        if(!own)fail('请先认领',403);
+        if(r.selectionId)fail('已入池，不能更改关联',409);
+        const source=safeSource(body.url);
+        if(source.platform!=='1688'||!source.platformId)fail('请粘贴包含商品ID的1688商品链接');
+        if(r.sources[0]?.channelId==='1688')fail('1688来源自动继承原始链接，无需重复粘贴');
+        if(r.purchaseSource?.key===source.key)return {ok:true,id:r.id,state:r.state};
+        r.purchaseSource={...source,mode:'matched'};r.sourcedAt=at;r.sourceReadyAt=at;r.finderId=a.personId;r.finderName=a.name;r.state='awaiting-materials';
+        r.candidates.push({...source,by:a.personId,name:a.name,at,mode:'manual'});
+        const session=r.workSessions?.at(-1);if(session&&!session.sourcedAt)session.sourcedAt=at;
       } else if (action === "merge") {
         if (!manager) fail("需要管理权限", 403);
         const target = await get(body.target);
@@ -645,9 +547,11 @@ export function createIntakeStore(pool) {
         await run("UPDATE discovery_merges SET undone=1 WHERE id=$1", m.id);
       } else fail("不支持的操作");
       await put(r);
+      if(["claim","candidate"].includes(action)){await reconcileDiscovery(client(),r);Object.assign(r,await get(id));}
       await event(a, id, "discovery." + action, {
         ...body,
         fromOwner: own ? a.personId : null,
+        at, actorName:a.name, discoveryNo:r.discoveryNo, metrics:discoveryMetrics(r),
       });
       return {
         ok: true,
