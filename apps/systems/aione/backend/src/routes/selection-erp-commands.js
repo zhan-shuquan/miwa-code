@@ -1,4 +1,4 @@
-import {selectionErpWritesEnabled} from '../services/selection-erp-write-policy.js';
+import {selectionErpWritesEnabled, selectionErpPilot} from '../services/selection-erp-write-policy.js';
 import { recoverDirectoryFiles } from '../services/selection-directory-recovery.js';
 import { mountCloudStatus } from '../services/selection-cloud-status.js';
 import { Router } from "express";
@@ -52,10 +52,12 @@ export function createSelectionERPCommands({ pool, tx, integration }) {
     "/claim",
     run(async (req, res) => {
       if (!selectionErpWritesEnabled()) return res.json({jobs:[], paused:true});
+      const pilot = selectionErpPilot();
       const jobs = await tx(async (c) => {
         await c.query(
           "SELECT pg_advisory_xact_lock(hashtext('selection-number-flow'))",
         );
+        if (!pilot) {
         await c.query("UPDATE selection_erp_commands SET status='failed',result='{\"message\":\"人员资料维护已移至ERP员工档案\"}',lease_until=NULL,updated_at=now() WHERE kind='person_prefix' AND status IN ('queued','processing')");
         // Repair only the known legacy null-owner failure, once. ERP still validates
         // the real employee, requested code and reservation; never assign a worker.
@@ -68,9 +70,11 @@ export function createSelectionERPCommands({ pool, tx, integration }) {
           AND p.owner_person_id IS NULL AND p.created_by_person_id IS NOT NULL
           AND p.selection_workspace->>'status'='number_pending'`);
         await recoverDirectoryFiles(c, req.body.directoryReadyPrefixes);
+        }
         const rows = (
           await c.query(
-            "SELECT * FROM selection_erp_commands WHERE status='queued' OR (status='processing' AND lease_until<now()) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 10",
+            "SELECT * FROM selection_erp_commands WHERE (status='queued' OR (status='processing' AND lease_until<now())) AND ($1::text IS NULL OR selection_id=$1) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 10",
+            [pilot?.selectionId || null],
           )
         ).rows;
         const existingCodes = (

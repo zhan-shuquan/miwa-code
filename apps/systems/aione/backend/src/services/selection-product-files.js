@@ -1,10 +1,10 @@
-import {selectionErpWritesEnabled} from './selection-erp-write-policy.js';
+import {selectionErpRecordAllowed} from './selection-erp-write-policy.js';
 import {requestReportFiles} from './selection-report-files.js';
 import { assetKind } from "./selection-asset-kind.js";
 import { randomUUID, createHash } from 'node:crypto';
 
 export async function requestProductFiles(c, record, actor) {
-  if (!selectionErpWritesEnabled()) return null;
+  if (!selectionErpRecordAllowed(record.id, actor)) return null;
   const workspace = record.selection_workspace;
   if (!['confirmed', 'submitted'].includes(workspace.status) || !workspace.formalNumber?.code)
     return null;

@@ -1,7 +1,7 @@
-import {selectionErpWritesEnabled} from './selection-erp-write-policy.js';
+import {selectionErpRecordAllowed} from './selection-erp-write-policy.js';
 import {randomUUID} from 'node:crypto';
 export async function requestReportFiles(c,record,actor){
- if(!selectionErpWritesEnabled())return [];
+ if(!selectionErpRecordAllowed(record.id,actor))return [];
  const ws=record.selection_workspace;if(!['confirmed','submitted'].includes(ws.status)||!ws.formalNumber?.code)return [];
  const jobs=[];for(const report of [...(ws.marketReports||[]),...(ws.sampleReports||[])]){const asset=(await c.query('SELECT id,filename,content_type,sha256 FROM selection_workspace_assets WHERE id=$1 AND selection_id=$2',[report.assetId,record.id])).rows[0];if(!asset)continue;
  const kind=report.kind==='sample'?'sample':'market';
