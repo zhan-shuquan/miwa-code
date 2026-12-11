@@ -9,3 +9,5 @@
 - 商品资料、SKU、成本、图片及Drive接收仍属于选品录入；不以商品发现CSV替代这些流程。
 
 自动验证：test-discovery-transfer.mjs、test-discovery-transfer-browser.mjs；涵盖解析边界、公式防护、真实文件选择、重复、重试、授权失败和筛选导出。
+
+2026-12-12 CURRENT补充：导出保留FX编号、原始来源、认领、同款保存、导入归属及关联选品编号。只有真实资料入池且ID准确关联才完成；商品发现CSV机会导入不替代1688原表导入。

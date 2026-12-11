@@ -18,6 +18,8 @@ try {
     await p.query(sql);
   }
   await p.query('CREATE TABLE IF NOT EXISTS discovery_selection_links(record_id TEXT PRIMARY KEY,selection_id TEXT,purchase_key TEXT)');
+  await p.query('CREATE TABLE product_opportunities(id text PRIMARY KEY,selection_workspace jsonb,archived_at timestamptz); CREATE TABLE selection_identity_keys(identity_key text,selection_id text)');
+  await p.query(await readFile(new URL('../../../../../data-code/migrations/0215_discovery_business_closeout.sql',import.meta.url),'utf8'));
   const a=await f.add(),b=await f.add();
   const auth=createEmployeeAuthHttp(p,{allowActiveEmployees:true});
   async function login(id){const temporary='Gateway-temporary-2026!',password='Gateway-final-password-2026!';await auth.service.resetPassword({personId:id,temporaryPassword:temporary,actor:'isolated-test'});const s=await auth.service.login({account:id,password:temporary,address:id});await auth.service.changePassword(s.token,{currentPassword:temporary,newPassword:password});return auth.service.login({account:id,password,address:id});}
@@ -66,21 +68,18 @@ try {
   assert.equal((await request(ws+'/sources/'+row.id,undefined,{session:sa.token})).status,200);
   async function command(session,id,action){const r=await fetch(base+ws+'/sources/'+id+'/command',{method:'POST',headers:{cookie:SESSION_COOKIE+'='+session,origin,'x-aione-request':'1','content-type':'application/json','idempotency-key':crypto.randomUUID()},body:JSON.stringify({action})});return {status:r.status,data:await r.json()};}
   assert.equal((await command(sb.token,row.id,'delete')).status,403);
+  assert.equal((await command(sa.token,row.id,'claim')).status,200);
   assert.equal((await command(sa.token,row.id,'delete')).status,200);
   assert(!(await request(ws+'/sources',undefined,{session:sa.token})).data.records.some(r=>r.id===row.id));
   assert.equal((await command(sa.token,row.id,'restore')).status,200);
-  assert.equal((await command(sa.token,row.id,'complete-library')).status,200);
-  const done=(await request(ws+'/sources',undefined,{session:sa.token})).data.records.find(r=>r.id===row.id);
-  assert.equal(done.discoverer,row.discoverer);assert.equal(done.createdAt,row.createdAt);assert.equal(done.libraryCompletion.addedBy,a.memberId);
-  assert.equal((await command(sa.token,row.id,'delete')).status,409);
-  assert.equal((await command(sa.token,row.id,'complete-library')).status,409);
-  assert.equal((await command(sa.token,row.id,'admit')).status,400);
-  checks.push('phone + PC + manual share canonical record, original list/detail, server identity/channel/time, CSRF, own delete/undo, completion and immutable discoverer, no ERP operations');
+  assert.equal((await command(sa.token,row.id,'complete-library')).status,400);
+  checks.push('canonical phone PC manual record, claim-required soft delete and undo, obsolete completion denied');
 
 
   browser=await puppeteer.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox']});
   const page=await browser.newPage(),errors=[],failed=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)failed.push(r.status()+' '+r.url())});
+  await page.evaluateOnNewDocument(()=>{window.AIONE_API_BASE_URL=window.location.origin;});
   await page.setViewport({width:1440,height:1000});
   await page.setRequestInterception(true);
   page.on('request',r=>{if(!r.url().startsWith(base)){r.abort();return;}r.continue({headers:{...r.headers(),cookie:SESSION_COOKIE+'='+sa.token,...(r.method()==='POST'?{origin}:{})}});});
@@ -97,7 +96,7 @@ try {
   await page.waitForFunction(()=>document.querySelector('[data-import-status]').textContent.includes('保存成功1行，重复1行，未成功1行'));
   const afterImport=(await request(ws+'/sources',undefined,{session:sa.token})).data.records;
   assert.equal(afterImport.length,2);assert(afterImport.every(r=>r.discoverer===a.memberId));
-  const unchanged=afterImport.find(r=>r.id===row.id);assert.equal(unchanged.createdAt,row.createdAt);assert(unchanged.libraryCompletion);
+  const unchanged=afterImport.find(r=>r.id===row.id);assert.equal(unchanged.createdAt,row.createdAt);assert(!unchanged.libraryCompletion);
   await page.locator('dialog [data-close]').click();
   await mkdir('preview-evidence/discovery-transfer',{recursive:true});
   const csvPath=fileURLToPath(new URL('../preview-evidence/discovery-transfer/import.csv',import.meta.url));
@@ -125,10 +124,10 @@ try {
   await page.locator('[data-workspace-export]').click();
   await page.waitForFunction(()=>window.exportedCsv.length===1);
   const exported=await page.evaluate(()=>window.exportedCsv[0]);
-  assert(exported.includes('99002612099881'));assert(!exported.includes(payload.text));assert(exported.includes(a.memberId));
+  assert(exported.includes('99002612099881'));assert(exported.includes(payload.text));assert(exported.includes(a.memberId));
   await page.locator('[data-discovery-state=all]').click();
-  checks.push('bulk import UI uses canonical HTTP store, duplicates keep original owner/time/completion, invalid rows isolated; export reauthorizes and follows visible state/person filters');
-  assert(await page.$eval('body',x=>x.innerText.includes('已加1688选品库')));
+  checks.push('bulk import UI uses canonical HTTP store, duplicates keep original owner/time and pending state, invalid rows isolated; export reauthorizes and follows visible state/person filters');
+  assert(await page.$eval('body',x=>x.innerText.includes('待认领')));
   await page.locator('[data-workspace-import]').click();
   await page.evaluate(async()=>{
     const input=document.querySelector('[data-import-file]'),old=new File(['商品链接\nhttps://old.example/item'], 'old.csv'),current=new File(['商品链接\nhttps://current.example/item'],'current.csv');
@@ -145,30 +144,42 @@ try {
   await page.waitForFunction(()=>document.querySelector('[data-import-status]').textContent.includes('请重新登录'));
   assert.equal(await page.evaluate(()=>window.authStopAttempts),1);
   await page.locator('dialog [data-close]').click();
-  assert.equal(new URL(page.url()).pathname,'/preview/workspace-v11/index.html');
+  assert.equal(new URL(page.url()).pathname,'/index.html');
   await page.reload({waitUntil:'networkidle0'});
   await page.waitForSelector('[data-discovery-state=all]');
-  assert.equal(new URL(page.url()).pathname,'/preview/workspace-v11/index.html');
+  assert.equal(new URL(page.url()).pathname,'/index.html');
   assert.equal(await page.$eval('[data-workspace-filter-key=discoverer]',x=>x.value),a.memberId);
   await page.locator('[data-add]').click();await page.locator('textarea[name=text]').fill('https://detail.1688.com/offer/99002612099988.html');
   await page.locator('dialog form button').click();await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
-  await page.waitForSelector('.miwa-object-card [data-object-action=delete]');
-  await page.locator('.miwa-object-card [data-object-action=delete]').click();await page.waitForSelector('.miwa-action-toast button');
-  await page.locator('.miwa-action-toast button').click();await page.waitForSelector('.miwa-object-card [data-object-action=delete]');
+  const card='[data-object-id="'+row.id+'"]';
+  await page.locator(card+' [data-object-action=claim]').click();
+  await page.waitForSelector(card+' [data-purchase-url]');
+  await page.locator(card+' [data-purchase-url]').fill('https://detail.1688.com/offer/12345678901234567890.html');
+  await page.locator(card+' [data-object-action=candidate]').click();
+  await page.waitForFunction(sel=>document.querySelector(sel)?.innerText.includes('已关联1688同款'),{},card);
+  let saved=(await p.query('SELECT body FROM discovery_records WHERE id=$1',[row.id])).rows[0].body;
+  if(typeof saved==='string')saved=JSON.parse(saved);
+  assert.equal(saved.owner,a.memberId);assert.equal(saved.finderId,a.memberId);assert(saved.sourcedAt);assert(saved.discoveryNo.startsWith('FX'));
+  await page.reload({waitUntil:'networkidle0'});
+  await page.waitForSelector(card+' [data-object-action=unclaim]');
+  assert(await page.$eval(card,e=>e.innerText.includes('已关联1688同款')));
+  await page.locator(card+' [data-object-action=delete]').click();await page.waitForSelector('.miwa-action-toast button');
+  await page.locator('.miwa-action-toast button').click();await page.waitForSelector(card+' [data-object-action=claim]');
   await mkdir('preview-evidence/discovery-canonical',{recursive:true});
   await page.screenshot({path:'preview-evidence/discovery-canonical/original-cards.png',fullPage:true});
-  await page.locator('.miwa-object-card [data-object-action=complete-library]').click();
-  await page.waitForFunction(()=>document.querySelector('[data-discovery-state=completed]').textContent.includes('2'));
   await page.locator('[data-workspace-view="list"]').click();
   await page.waitForSelector('tbody tr');
-  assert.deepEqual(await page.$$eval('thead th',els=>els.map(x=>x.textContent.trim()).filter(Boolean)),['发现人','发现渠道','发现时间','找同款','加选品库','完成时间','结果']);
+  assert((await page.$$eval('thead th',els=>els.map(x=>x.textContent.trim()))).includes('1688商品链接'));
   await page.screenshot({path:'preview-evidence/discovery-canonical/original-list.png',fullPage:true});
-  assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
-  checks.push('unchanged original workspace rendered with canonical employee session, real original tabs/self filter, manual add, delete/undo through same HTTP store');
+  assert.deepEqual(errors,[]);
+  // This scoped server mounts real auth/discovery only; other shell modules intentionally have no fixture service.
+  const outsideScope=/^401 http:\/\/127\.0\.0\.1:\d+\/api\/v1\/(employee-invitations\/capabilities|shared-parameters|work-home\?limit=200)$/;
+  assert.deepEqual(failed.filter(value=>!outsideScope.test(value)),[]);
+  checks.push('unchanged original workspace rendered with canonical employee session, real original tabs/self filter, manual add, claim, exact 1688 link persistence, reload, delete/undo through same HTTP store');
 
   assert.equal((await request('/api/v1/devices/revoke',{id:g.data.device_id},{session:sb.token})).status,404);
   assert.equal((await request('/api/v1/devices/revoke',{id:g.data.device_id},{session:sa.token})).status,200);
   assert.equal((await request('/api/v1/discovery/sources',payload,{token})).status,401);checks.push('owner-only revocation and immediate rejection');
   assert.equal((await request('/api/v1/other',undefined,{token})).status,401);checks.push('device bearer does not open unrelated routes');
-  console.log(JSON.stringify({passed:checks.length,checks,scope:'isolated synthetic HTTP + PostgreSQL; not production or iPhone acceptance'}));
+  console.log(JSON.stringify({passed:checks.length,checks,scope:'real browser + authenticated HTTP + isolated PostgreSQL discovery; unrelated shell services excluded; not production or iPhone acceptance'}));
 } finally {if(browser)await browser.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}await p.end();}
