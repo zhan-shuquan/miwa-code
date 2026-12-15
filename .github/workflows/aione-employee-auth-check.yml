@@ -47,3 +47,9 @@ jobs:
           node scripts/test-invitation-delivery.mjs
           python3 scripts/test-invitation-email-receipt.py
           python3 scripts/test-erp-platform-permissions.py
+
+      - name: Discovery claim, number and intake closure
+        run: |
+          node scripts/test-discovery-closeout.mjs
+          node scripts/test-discovery-workspace-integration.mjs
+          node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs

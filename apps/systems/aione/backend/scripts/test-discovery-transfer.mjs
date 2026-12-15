@@ -13,7 +13,7 @@ assert.equal(parseDiscoveryImport('商品链接,分享文字,发现人\n,只有�
 assert.equal(parseDiscoveryImport('商品链接\n"https://a.example/p\nhttps://b.example/q"','csv')[0].text,'https://a.example/p\nhttps://b.example/q');
 const csv=makeCsv([['=SUM(1,1)',' +cmd','@test','\t-X','normal','"quoted"','a\nb']]);
 const cells=parseCsv(csv)[0];assert(cells.slice(0,4).every(x=>x.startsWith("'")));assert.equal(cells[4],'normal');assert.equal(cells[5],'"quoted"');assert.equal(cells[6],'a\nb');
-const record={sources:[{url:'https://example.com/a',channelId:'rakuten'}],title:'=HYPERLINK("x")',discoverer:'86000',discovererName:'本人',createdAt:'2026-12-09T09:58:02Z',libraryCompletion:{finderName:'finder',addedByName:'adder',at:'2026-12-09T10:00:00Z'}};
-assert.equal(discoveryExportRows([record],{external:true})[1][8],'');assert.equal(discoveryExportRows([record])[1][8],'adder');
+const record={sources:[{url:'https://example.com/a',channelId:'rakuten'}],title:'=HYPERLINK("x")',discoverer:'86000',discovererName:'本人',createdAt:'2026-12-09T09:58:02Z',ownerName:'claimant',importedBy:'86000',discoveryNo:'FX261209001',libraryCompletion:{finderName:'finder',addedByName:'adder',at:'2026-12-09T10:00:00Z'}};
+assert.equal(discoveryExportRows([record],{external:true})[1][8],'');assert.equal(discoveryExportRows([record])[1][8],'claimant');
 assert(makeCsv(discoveryExportRows([record])).includes("'=HYPERLINK"));
 console.log('PASS CSV quoting, UTF-8 bounds, line limits, readonly identity metadata, URL scheme rejection, multi-source roundtrip, formula injection defense, external field restriction');

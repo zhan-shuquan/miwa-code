@@ -10,6 +10,7 @@ const schema='test_selection_e2e_20261210';
 const pool=new pg.Pool({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/aione_selection',options:'-c search_path='+schema});
 try{
  assert.equal((await pool.query('SELECT current_schema() s')).rows[0].s,schema);
+ for(const name of ['0210_product_discovery.sql','0215_discovery_business_closeout.sql'])await pool.query(await readFile(new URL('../../../../../data-code/migrations/'+name,import.meta.url),'utf8'));
  const migration=await readFile(new URL('../../../../../data-code/migrations/0092_selection_drive_inbox_import.sql',import.meta.url),'utf8');
  await pool.query(migration.match(/CREATE TABLE IF NOT EXISTS public\.selection_import_batches \([\s\S]*?\n\);/)[0].replace('public.',''));
  const source="990"+String(Date.now())+"009",file={id:'isolated-file-'+source,name:'1688-fixture.csv',modifiedTime:'2026-12-10T00:00:00Z',mimeType:'text/csv'};

@@ -188,6 +188,7 @@ export async function parseIntakeWorkbook(bytes, filename, mapping = {}) {
         inferredUrl = !rawUrl && /^\d+$/.test(platformId) && /^(1688|阿里巴巴|1688阿里巴巴)$/i.test(platform)
           ? `https://detail.1688.com/offer/${platformId}.html` : rawUrl,
         source = inferredUrl ? sourceIdentity(inferredUrl) : null;
+      if(source?.platform==='1688'&&source.platformId&&platformId&&source.platformId!==platformId)throw Error('商品ID与1688商品链接不一致，请保留原资料并核对');
       const rawPrice = text(get("referencePrice")).replace(/[,￥¥\s]/g, "");
       const validPrice = rawPrice !== "" && Number.isFinite(Number(rawPrice)) && Number(rawPrice) >= 0;
       rows.push({

@@ -35,7 +35,7 @@ export function createEmployeeDeviceGateway(pool,auth,{origin}) {
   }));
   router.post(workspace+'/sources/:id/command',trusted,handle(async req=>{
     const a=await browser(req),b=body(req);
-    if(!['complete-library','delete','restore'].includes(b.action))fail('此操作不属于商品发现',400);
+    if(!['claim','unclaim','candidate','delete','restore'].includes(b.action))fail('此操作不属于商品发现',400);
     return store.command(a,req.params.id,b,text(req.get('idempotency-key'),128));
   }));
   // Cloud Run IAM admits the existing Vercel bridge; never trust arbitrary XFF.
