@@ -18,9 +18,11 @@ const date = (v) =>
   });
 const api = async (path, options = {}) => {
   let r;
+  const timeout = !options.method || options.method === "GET" ? AbortSignal.timeout(20000) : undefined;
   try {
     r = await fetch((formal ? '/api/v1/discovery/workspace/' : '/__intake/') + path, {
       ...options,
+      signal: timeout,
       headers: {
         ...(formal ? {'x-aione-request':'1'} : {}),
         ...(options.body instanceof FormData
@@ -30,7 +32,7 @@ const api = async (path, options = {}) => {
       },
     });
   } catch {
-    throw Error("网络连接失败，尚未确认保存。请保持内容并重试。");
+    throw Error(timeout?.aborted ? "商品发现加载超时，请重试。" : "网络连接失败，尚未确认保存。请保持内容并重试。");
   }
   const b = await r.json();
   if (!r.ok)
@@ -48,6 +50,10 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
   bar.className = "pw-card";
   bar.setAttribute("data-intake-account", "");
   host.before(bar);
+  bar.setAttribute("role", "status");
+  bar.textContent = "正在加载商品发现…";
+  const addButton = root.querySelector("[data-add]");
+  addButton.disabled = true;
   const notice = (el, t) => {
     el.textContent = t;
   };
@@ -81,12 +87,23 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
     return false;
   }
   async function load() {
+    let loading;
     try {
-      const mode=await api("mode");
-      me = await api("me");
+      bar.hidden = false;
+      bar.textContent = "正在加载商品发现…";
+      const [mode, account] = await Promise.all([api("mode"), api("me")]);
+      if (!root.isConnected) return;
+      me = account;
+      draw();
+      addButton.disabled = false;
+      loading = document.createElement("p");
+      loading.setAttribute("role", "status");
+      loading.textContent = "正在读取商品记录…";
+      host.prepend(loading);
       const result = await api("sources");
+      loading.remove();
       rows = result.records;
-      if (!root.contains(host)) return;
+      if (!root.isConnected || !root.contains(host)) return;
       bar.hidden=mode.production!==false;root.querySelectorAll(".pw-notice").forEach(el=>el.hidden=mode.production!==false);
       bar.innerHTML = `<span>真实隔离测试 · ${esc(me.name)} · 服务端保存</span> <button data-refresh>刷新</button> <button data-credential>手机分享授权</button> <button data-logout>退出</button><small>选品池及工作台使用同一隔离数据库；不会提交生产ERP。</small>`;
       bar.querySelector("[data-refresh]").onclick = () => load();
@@ -102,6 +119,7 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
       draw();
       await receiveBrowserHandoff({modal,api,command,rows,me,reload:load});
     } catch (e) {
+      if (!root.isConnected) return;
       if (e.status === 401) {
         me = null;
         rows = [];
@@ -110,7 +128,13 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
       } else {
         bar.hidden=false;
         bar.textContent = e.message;
+        const retry = document.createElement("button");
+        retry.textContent = "重新加载";
+        retry.onclick = () => load();
+        bar.append(retry);
       }
+    } finally {
+      loading?.remove();
     }
   }
   function draw() {
