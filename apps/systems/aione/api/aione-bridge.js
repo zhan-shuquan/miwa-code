@@ -180,7 +180,8 @@ function forwardHeaders(req, cloudRunToken) {
     "x-aione-connector-token",
     "origin",
     "x-aione-request",
-    "x-correlation-id"
+    "x-correlation-id",
+    "idempotency-key"
   ];
   for (const key of copy) {
     const value = req.headers[key];

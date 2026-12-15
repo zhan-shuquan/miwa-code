@@ -52,3 +52,4 @@ jobs:
         run: |
           node scripts/test-discovery-closeout.mjs
           node scripts/test-discovery-workspace-integration.mjs
+          node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs
