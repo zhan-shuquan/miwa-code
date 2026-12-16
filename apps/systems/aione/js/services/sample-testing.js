@@ -4,9 +4,11 @@ export const SAMPLE_RULES=Object.freeze({
  pain:['待验证','已改善','未改善','存在新问题','不适用'],
  imageTypes:[...new Set([...SAMPLE_PHOTO_CATEGORIES,'实物整体','商品结构','材质细节','实际使用','商品测量','发货包装','商品缺陷','检测报告','其他资料'])],
 });
-export function sampleDefaults(s={},data={}){return lifecycleDefaults({
- unitPrice:data.custom_单个采购价??null,shipping:0,purchaseDate:'',expectedDate:'',purchaseUrl:data.sourceUrl||'',buyer:'',purchaseNotes:'',
- color:'',style:'',skuId:'',otherParameters:'',
+export function sampleDefaults(s={},data={}){
+ const skuId=s.skuId||((data.skus||[]).length===1?String(data.skus[0].supplierSkuId||data.skus[0].code||data.skus[0].id):'');
+ return lifecycleDefaults({
+ unitPrice:sampleSkuReferencePrice(data,skuId)??data.custom_单个采购价??null,shipping:0,purchaseDate:'',expectedDate:'',purchaseUrl:data.sourceUrl||'',buyer:'',purchaseNotes:'',
+ color:'',style:'',skuId,otherParameters:'',
  checkNotes:{},customChecks:[],assetNotes:{},painResults:{},quotes:[],transportQuotes:[],methods:[],
  listing:'待判断',supplierFix:'',logisticsFix:'',recheck:'',recheckDate:'',owner:'',acceptanceDate:'',...s,
  package:{length:null,width:null,height:null,weight:null,method:'',notes:'',...s.package},
@@ -18,3 +20,16 @@ export function sampleReference(d,s){return {originalWeight:d.custom_单个净�
 // Preserve the existing correlation key; use the same readable label in form and report.
 export function sampleSkuOptions(data){return (data.skus||[]).map(k=>({id:String(k.supplierSkuId||k.code||k.id),label:k.name||k.supplierSkuName||k.spec||k.code||k.id}));}
 export function sampleSkuLabel(data,id){if(!id)return '';const matches=sampleSkuOptions(data).filter(k=>k.id===String(id));return matches.length===1?matches[0].label:String(id);}
+
+// A SKU quote is a reference; never replace a recorded transaction price.
+export function sampleSkuReferencePrice(data,id){
+ const rows=(data.skus||[]).filter(k=>String(k.supplierSkuId||k.code||k.id)===String(id));
+ if(!id||rows.length!==1)return null;
+ const raw=rows[0].cost;
+ return raw!=null&&raw!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0?Number(raw):null;
+}
+export function applySampleSkuReference(sample,data){
+ const reference=sampleSkuReferencePrice(data,sample.skuId);
+ if((sample.unitPrice==null||sample.unitPrice==='')&&reference!=null)sample.unitPrice=reference;
+ return reference;
+}

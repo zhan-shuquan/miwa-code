@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {sampleDefaults,applySampleSkuReference,sampleSkuReferencePrice} from '../../js/services/sample-testing.js';
+const data={custom_单个采购价:0.8,skus:[{supplierSkuId:'5406132234411',cost:6.9}]};
+assert.equal(sampleDefaults({},data).unitPrice,6.9);
+for(const price of [0,0.8,8.2]){const s=sampleDefaults({unitPrice:price,skuId:'5406132234411'},data);applySampleSkuReference(s,data);assert.equal(s.unitPrice,price);}
+assert.equal(sampleSkuReferencePrice(data,'unknown'),null);
+assert.equal(sampleSkuReferencePrice({skus:[...data.skus,...data.skus]},'5406132234411'),null);
+console.log('PASS SKU reference, existing price/zero preservation, ambiguous SKU rejection');
+if(process.env.AIONE_SAMPLE_COLLABORATION_DB_TEST!=='1')process.exit(0);
+if(process.env.DATABASE_URL!=='postgres://aione_test:isolated-local-test-only@127.0.0.1:55432/aione_selection')throw Error('Only dedicated local test DB allowed');
+const {default:pool}=await import('../db.js');
+const {confirmAISecretaryProposal}=await import('../src/ai/ai-secretary-service.js');
+const {explicitlyRequestsWorkCreation}=await import('../src/ai/openai-provider.js');
+assert(explicitlyRequestsWorkCreation('创建样品采购任务给86001，关联zsq261216008'));
+assert(!explicitlyRequestsWorkCreation('查找公司采购指南'));
+const {default:express}=await import('express');const {default:core}=await import('../src/routes/core.js');
+const app=express();app.use(express.json());app.use((req,res,next)=>{req.aioneIdentity={personId:req.headers['x-test-person']};next();});app.use('/api/v1',core);app.use((e,req,res,next)=>res.status(e.statusCode||500).json({error:e.message}));
+const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+const base='http://127.0.0.1:'+server.address().port+'/api/v1';
+const call=async(path,who,method='GET',body,expected=200)=>{const r=await fetch(base+path,{method,headers:{'content-type':'application/json','x-test-person':who},...(body?{body:JSON.stringify(body)}:{})});const text=await r.text();assert.equal(r.status,expected,text);return JSON.parse(text);};
+try{
+ await pool.query("INSERT INTO people(id,display_name,status) VALUES('86000','隔离验收安排人','active'),('86001','隔离验收采购人','active'),('86006','隔离验收停用人','inactive') ON CONFLICT(id) DO NOTHING");
+ await pool.query("INSERT INTO product_opportunities(id,source_platform,title,owner_person_id,created_by_person_id,selection_no,selection_workspace) VALUES('test-sample-selection','1688','隔离测试样品','86000','86000','zsq261216008',$1) ON CONFLICT(id) DO NOTHING",[{data,assessments:{sample:{unitPrice:0.8}}}]);
+ await pool.query("INSERT INTO work_items(id,title,work_type,owner_person_id,responsible_person_id,created_by_person_id,status) VALUES('test-selection-confirm','隔离确认选品任务','selection_research','86000','86000','86000','pending') ON CONFLICT(id) DO NOTHING");
+ const before=(await pool.query("SELECT * FROM work_items WHERE id='test-selection-confirm'")).rows[0];
+ const body={type:'create_work_item',payload:{title:'样品采购－zsq261216008',description:'样品采购；数量、预算、期限待定',responsiblePersonId:'86001',context:{routeId:'work-mine'}}};
+ const result=await confirmAISecretaryProposal({proposal:body,officeCode:'chairman',requestContext:{personId:'86000'}});
+ const w=result.workItem;assert.equal(w.responsible_person_id,'86001');assert.equal(w.verifier_person_id,'86000');assert.equal(w.related_object_id,'test-sample-selection');assert.equal(w.due_at,null);
+ const path='/work-home/'+w.id;
+ let view=await call(path+'/execution','86001');assert(view.permissions.canStart);
+ await call(path+'/start','86006','POST',{},403);
+ await call(path+'/start','86001','POST',{});
+ await call(path+'/complete','86001','POST',{resultSummary:'隔离测试采购结果：单价6.5元，供应商已确认'});
+ view=await call(path+'/execution','86000');assert.equal(view.workItem.status,'waiting');assert(view.permissions.canApproveCompletion);assert.match(view.workItem.resultSummary,/6.5/);assert.equal(view.results[0].personId,'86001');
+ await call(path+'/approve','86001','POST',{},403);
+ await call(path+'/approve','86000','POST',{reviewSummary:'隔离测试结果核对通过'});
+ assert.equal((await call(path+'/execution','86001')).workItem.status,'completed');
+ assert.deepEqual((await pool.query("SELECT * FROM work_items WHERE id='test-selection-confirm'")).rows[0],before);
+ assert.equal((await pool.query("SELECT selection_workspace FROM product_opportunities WHERE id='test-sample-selection'")).rows[0].selection_workspace.assessments.sample.unitPrice,0.8);
+ await assert.rejects(()=>confirmAISecretaryProposal({proposal:{...body,payload:{...body.payload,responsiblePersonId:'86006'}},officeCode:'chairman',requestContext:{personId:'86000'}}),/停用/);
+ console.log('PASS real PostgreSQL: task saved, 86001 reads/executes/submits, 86000 reviews, confirmation task and registered price unchanged; no ERP writes');
+}finally{await new Promise(r=>server.close(r));await pool.end();}

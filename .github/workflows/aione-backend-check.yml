@@ -61,6 +61,9 @@ jobs:
       - name: Verify product information material contract
         run: node scripts/test-product-info-v1.mjs
 
+      - name: Verify sample SKU reference and registered price protection
+        run: node scripts/test-sample-collaboration.mjs
+
       - name: Verify shared profit scenario isolation
         run: |
           node --check ../js/pages/selection-workspace.js
