@@ -42,7 +42,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submi
     {label:'发现时间',value:r=>date(r.createdAt)},
     {label:'认领人',visible:r=>!!r.owner,value:r=>r.ownerName||r.owner},
     {label:'认领时间',visible:r=>!!r.claimedAt,value:r=>r.claimedAt?date(r.claimedAt):'—'},
-    {label:'1688商品链接',visible:r=>!!r.owner||!!purchase(r),value:purchase,renderHtml:r=>purchase(r)?`<a href="${esc(purchase(r))}" target="_blank" rel="noopener noreferrer">${r.sources[0]?.channelId==='1688'?'原始1688商品':'已关联1688同款'} ↗</a>`:mine(r)?'<input data-purchase-url type="url" aria-label="1688同款商品链接" placeholder="粘贴1688同款链接"><button data-object-action="candidate">保存链接</button>':'等待认领人粘贴同款链接'},
+    {label:'1688商品链接',visible:r=>!!r.owner||!!purchase(r),value:purchase,renderHtml:r=>purchase(r)?`<a href="${esc(purchase(r))}" target="_blank" rel="noopener noreferrer">${r.sources[0]?.channelId==='1688'?'原始1688商品':'已关联1688同款'} ↗</a>`:mine(r)?'<span class="miwa-object-field-editor"><input data-purchase-url type="url" aria-label="1688同款商品链接" placeholder="粘贴1688同款链接"><button data-object-action="candidate">保存链接</button></span>':'等待认领人粘贴同款链接'},
     {label:'关联选品编号',visible:r=>!!r.selectionNo,value:r=>r.selectionNo,renderHtml:r=>`<a href="/#/product-home?view=entry&id=${encodeURIComponent(r.selectionId)}">${esc(r.selectionNo)}</a>`},
     {label:'完成时间',visible:r=>!!r.libraryCompletion,value:r=>r.libraryCompletion?date(r.libraryCompletion.at):'—'},
     {label:'业务结果',value:progress},
