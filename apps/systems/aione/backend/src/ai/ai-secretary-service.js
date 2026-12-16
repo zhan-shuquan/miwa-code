@@ -1,5 +1,6 @@
 /* AI Secretary Service｜AIONE Model Provider Layer + Tool Layer + Evidence */
-import pool from "../../db.js";
+import pool, { withTransaction } from "../../db.js";
+import { explicitlyRequestsWorkCreation } from "./openai-provider.js";
 import { getAIOffice } from "./office-registry.js";
 import { getModelProviderRuntimeStatus, runModelProvider } from "./model-provider-registry.js";
 import { stagePendingProposals, getPendingProposal, getLatestPendingProposal, clearPendingProposal, getPendingProposalRuntimeStatus } from "./pending-proposal-store.js";
@@ -132,7 +133,7 @@ export async function executeAISecretary({ objective, officeCode, contextSnapsho
 
     // V1.9.27: deterministic enterprise-content retrieval goes before the model.
     // The registry, not the LLM, decides which file is current and which Drive File ID is authoritative.
-    const corporateRetrieval = await executeMiwaCorporateRetrievalWithDriveSync(objective, requestContext || {});
+    const corporateRetrieval = explicitlyRequestsWorkCreation(objective) ? null : await executeMiwaCorporateRetrievalWithDriveSync(objective, requestContext || {});
     if (corporateRetrieval) {
       const deterministic = {
         mode:"aione",
@@ -203,20 +204,33 @@ export async function confirmAISecretaryProposal({ proposal, proposalId = null, 
     return finalize(localConfirmedWorkFallback(payload, title, writeRuntime));
   }
   try {
-    const context = payload.context || {};
+   const saved = await withTransaction(async client => {
+    const context = {...(payload.context || {})};
     const responsiblePersonId = String(payload.responsiblePersonId || requestContext.personId).trim();
-    const assignedByPersonId = String(payload.assignedByPersonId || requestContext.personId).trim();
-    const verifierPersonId = String(payload.verifierPersonId || assignedByPersonId).trim();
+    const assignedByPersonId = requestContext.personId;
+    const verifierPersonId = requestContext.personId;
+    const assignee=await client.query("SELECT id FROM people WHERE id=$1 AND status='active'",[responsiblePersonId]);
+    if(!assignee.rowCount){const error=new Error('负责人不存在或已停用，未创建任务');error.statusCode=400;throw error;}
+    const selectionNumbers=[...new Set((title+' '+(payload.description||'')).match(/[a-z]{2,8}\d{9}/gi)||[])];
+    if(selectionNumbers.length===1){
+      const selected=await client.query("SELECT id,selection_no FROM product_opportunities WHERE selection_no=$1 AND archived_at IS NULL AND (owner_person_id=$2 OR created_by_person_id=$2)",[selectionNumbers[0],requestContext.personId]);
+      if(selected.rowCount===1){context.objectType='product_opportunity';context.objectId=selected.rows[0].id;context.routeId='product-home';context.pageHash='#/product-home?view=entry&id='+encodeURIComponent(context.objectId);}
+    }
+    if(resolvedProposalId){
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',['work-proposal:'+resolvedProposalId]);
+      const existing=await client.query("SELECT * FROM work_items WHERE metadata->>'aiProposalId'=$1 AND created_by_person_id=$2",[resolvedProposalId,requestContext.personId]);
+      if(existing.rowCount)return {persisted:true,workItem:existing.rows[0],message:'任务已保存，请勿重复创建'};
+    }
     const relatedObjectType = context.objectType || (context.routeId ? "aione_route" : null);
     const relatedObjectId = context.objectId || context.routeId || null;
     const metadata = { aiProposalId:resolvedProposalId, aiOfficeCode:officeCode, sourceRoute:context.routeId || null, sourcePage:context.pageTitle || null, sourceHash:context.pageHash || null, businessCode:inferBusinessCodeFromRoute(context.routeId), visibility:"company", assignedByPersonId, verifierPersonId };
-    const result = await pool.query("INSERT INTO public.work_items (id,title,work_type,status,priority,owner_person_id,responsible_person_id,assigned_by_person_id,verifier_person_id,workbench_code,related_object_type,related_object_id,goal_summary,description,platform_code,money_status,expected_result,due_at,metadata,source_system,created_by_person_id,updated_by_person_id) VALUES ($1,$2,'ai_assigned','pending',$3,$4,$4,$5,$6,$7,$8,$9,$10,$11,'aione','pending',$12,$13,$14::jsonb,'aione-ai-secretary',$15,$15) RETURNING *", [id,title,dbPriority,responsiblePersonId,assignedByPersonId,verifierPersonId,context.routeId || null,relatedObjectType,relatedObjectId,payload.reason || "AI秘书确认创建",payload.description || "",payload.reason || "待形成",payload.dueAt || null,JSON.stringify(metadata),requestContext.personId]);
-    try {
-      await pool.query("INSERT INTO public.work_item_participants (id,work_item_id,person_id,participant_role,metadata) VALUES ($1,$2,$3,'owner',$4::jsonb) ON CONFLICT (work_item_id,person_id,participant_role) DO UPDATE SET left_at=NULL",[makeId("wip"),id,responsiblePersonId,JSON.stringify({source:"ai-secretary-proposal"})]);
-      if (verifierPersonId !== responsiblePersonId) await pool.query("INSERT INTO public.work_item_participants (id,work_item_id,person_id,participant_role,metadata) VALUES ($1,$2,$3,'reviewer',$4::jsonb) ON CONFLICT (work_item_id,person_id,participant_role) DO UPDATE SET left_at=NULL",[makeId("wip"),id,verifierPersonId,JSON.stringify({source:"ai-secretary-proposal"})]);
-    } catch (_) {}
-    try { await pool.query("INSERT INTO public.business_events (id,event_type,object_type,object_id,actor_kind,actor_person_id,actor_ai_ref,happened_at,payload,source_system) VALUES ($1,'work.created','work_item',$2,'human',$3,'ai-secretary',NOW(),$4::jsonb,'aione-ai-secretary')", [makeId("evt"),id,requestContext.personId,JSON.stringify({ officeCode, confirmedByHuman:true, proposalId:resolvedProposalId, sourceRoute:context.routeId || null, relatedObjectType, relatedObjectId })]); } catch (_) {}
-    return finalize({ persisted:true, workItem:result.rows[0], message:`已由你确认并创建工作事项：${title}` });
+    const result = await client.query("INSERT INTO public.work_items (id,title,work_type,status,priority,owner_person_id,responsible_person_id,assigned_by_person_id,verifier_person_id,workbench_code,related_object_type,related_object_id,goal_summary,description,platform_code,money_status,expected_result,due_at,metadata,source_system,created_by_person_id,updated_by_person_id) VALUES ($1,$2,'ai_assigned','pending',$3,$4,$4,$5,$6,$7,$8,$9,$10,$11,'aione','pending',$12,$13,$14::jsonb,'aione-ai-secretary',$15,$15) RETURNING *", [id,title,dbPriority,responsiblePersonId,assignedByPersonId,verifierPersonId,context.routeId || null,relatedObjectType,relatedObjectId,payload.reason || "AI秘书确认创建",payload.description || "",payload.reason || "待形成",payload.dueAt || null,JSON.stringify(metadata),requestContext.personId]);
+      await client.query("INSERT INTO public.work_item_participants (id,work_item_id,person_id,participant_role,metadata) VALUES ($1,$2,$3,'owner',$4::jsonb) ON CONFLICT (work_item_id,person_id,participant_role) DO UPDATE SET left_at=NULL",[makeId("wip"),id,responsiblePersonId,JSON.stringify({source:"ai-secretary-proposal"})]);
+      if (verifierPersonId !== responsiblePersonId) await client.query("INSERT INTO public.work_item_participants (id,work_item_id,person_id,participant_role,metadata) VALUES ($1,$2,$3,'reviewer',$4::jsonb) ON CONFLICT (work_item_id,person_id,participant_role) DO UPDATE SET left_at=NULL",[makeId("wip"),id,verifierPersonId,JSON.stringify({source:"ai-secretary-proposal"})]);
+    await client.query("INSERT INTO public.business_events (id,event_type,object_type,object_id,actor_kind,actor_person_id,actor_ai_ref,happened_at,payload,source_system) VALUES ($1,'work.created','work_item',$2,'human',$3,'ai-secretary',NOW(),$4::jsonb,'aione-ai-secretary')", [makeId("evt"),id,requestContext.personId,JSON.stringify({ officeCode, confirmedByHuman:true, proposalId:resolvedProposalId, sourceRoute:context.routeId || null, relatedObjectType, relatedObjectId })]);
+    return { persisted:true, workItem:result.rows[0], message:`已由你确认并创建工作事项：${title}` };
+   });
+   return finalize(saved);
   } catch (error) {
     if (writeRuntime.localFallbackEnabled) return finalize(localConfirmedWorkFallback(payload, title, writeRuntime));
     throw error;

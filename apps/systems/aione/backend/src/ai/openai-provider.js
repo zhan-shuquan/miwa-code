@@ -13,7 +13,7 @@ const EXPLICIT_WORK_CREATE_RE = /(?:\u521b\u5efa|\u5efa\u7acb|\u65b0\u5efa|\u5b8
 const FOLLOW_UP_EXECUTION_RE = /(?:\u628a|\u5c06|\u6309).{0,30}(?:\u7b2c\s*[0-9\u4e00-\u5341]|\u8fd9\u4e9b|\u4e0a\u9762|\u4e0a\u4e00\u8f6e|\u8fd9\u51e0\u9879).{0,30}(?:\u5b89\u6392|\u6267\u884c|\u843d\u5730|\u5efa\u4efb\u52a1|\u5efa\u7acb\u5de5\u4f5c|\u8f6c\u6210\u5de5\u4f5c)/;
 const PROPOSAL_TOOL = AI_SECRETARY_TOOLS.find((item) => item.name === "propose_create_work_item");
 
-function explicitlyRequestsWorkCreation(objective = "") {
+export function explicitlyRequestsWorkCreation(objective = "") {
   const value = String(objective || "");
   return EXPLICIT_WORK_CREATE_RE.test(value) || FOLLOW_UP_EXECUTION_RE.test(value);
 }

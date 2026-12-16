@@ -2,7 +2,7 @@ import {createAssessmentModules,assessmentGoalOptions} from './assessment-module
 import {FIXED_SAMPLE_GOAL} from '../services/sample-test-links.js';
 import {SAMPLE_DISPOSITIONS,sampleLifecycle,sampleTokyoDate} from '../services/sample-lifecycle.js';
 import {sampleSummary} from '../services/selection-assessment.js';
-import {sampleChecks,samplePainRows,sampleReference} from '../services/sample-testing.js';
+import {sampleChecks,samplePainRows,sampleReference,applySampleSkuReference,sampleSkuReferencePrice} from '../services/sample-testing.js';
 import {escapeHtml as esc} from '../services/market-research.js';
 import {costValue} from '../services/selection-profit-scenario.js';
 
@@ -25,7 +25,7 @@ export function applySampleV3({panel,s,m,boot,on,dirty,guard,save,assets,getData
  for(const path of ['purchase','buyer','expectedDate','purchaseNotes'])hide(path);
  purchase.querySelector('.sw-assessment-url').hidden=true;
  const purchaseRow=document.createElement('div');purchaseRow.className='sw-assessment-grid sample-purchase-row';
- for(const [path,label] of [['purchaseDate','采购日期'],['arrivalDate','到样日期'],['quantity','数量'],['unitPrice','单价（CNY）'],['shipping','运费（CNY）']]){const el=field(path);el.firstChild.textContent=label;purchaseRow.append(el);}
+ for(const [path,label] of [['purchaseDate','采购日期'],['arrivalDate','到样日期'],['quantity','数量'],['unitPrice','实际成交单价（CNY）'],['shipping','运费（CNY）']]){const el=field(path);el.firstChild.textContent=label;purchaseRow.append(el);}
  purchase.querySelectorAll(':scope > .sw-assessment-grid').forEach(e=>e.hidden=true);purchase.append(purchaseRow);
  const arrival=field('arrivalDate'),arrivalInput=arrival.querySelector('input'),arrive=document.createElement('button');arrive.type='button';arrive.textContent='确认已到样';arrival.append(arrive);
  on(arrive,'click',guard(async()=>{s.arrivalDate=sampleTokyoDate();arrivalInput.value=s.arrivalDate;dirty();refresh();await save();}));
@@ -35,13 +35,17 @@ export function applySampleV3({panel,s,m,boot,on,dirty,guard,save,assets,getData
  inspection.querySelector('h3').after(core);
  const extra=document.createElement('details');extra.className='sample-extra';extra.innerHTML='<summary>其他实测资料</summary><div class="sample-extra-main"></div><div class="sample-extra-secondary"></div><details><summary>其他历史参数与包装说明</summary><div class="sample-extra-secondary" data-extra-history></div></details>';
  for(const path of ['material','color','style','package.method'])extra.querySelector('.sample-extra-main').append(field(path));
- for(const path of ['skuId'])extra.querySelector('.sample-extra-secondary').append(field(path));
+ purchaseRow.prepend(field('skuId'));
+ const skuReference=document.createElement('small');field('skuId').append(skuReference);
+ const updateSkuReference=()=>{const price=sampleSkuReferencePrice(getData(),s.skuId);skuReference.textContent=price==null?'SKU参考单价：未登记':'SKU参考单价：'+price+' CNY（已登记成交价不会自动覆盖）';};
+ on(field('skuId').querySelector('select'),'change',e=>{s.skuId=e.target.value;applySampleSkuReference(s,getData());field('unitPrice').querySelector('input').value=s.unitPrice??'';updateSkuReference();dirty();});
  extra.querySelector('.sample-extra-secondary').insertAdjacentHTML('beforeend',input('其他实测及差异说明','differences'));
  for(const path of ['otherParameters','package.notes'])extra.querySelector('[data-extra-history]').append(field(path));
  hide('acceptanceDate');inspection.append(extra);
  const referencePaths=['dimensions','weight','package.weight','package.length','package.width','package.height','material','color','style','package.method'];
  for(const path of referencePaths){const small=document.createElement('small');small.dataset.measureReference=path;field(path).append(small);}
  const skus=getData().skus||[];if(!s.skuId&&skus.length===1){s.skuId=String(skus[0].supplierSkuId||skus[0].code||skus[0].id);field('skuId').querySelector('select').value=s.skuId;}
+ updateSkuReference();
  inspection.querySelectorAll('h4,.sw-hint,[data-sample-diff]').forEach(e=>e.hidden=true);
  tests.classList.add('sample-test-grid');pains.querySelector('h3').remove();pains.classList.remove('sw-card');tests.append(pains);
  legacyCost.hidden=true;legacyCost.dataset.legacySampleCost='';
