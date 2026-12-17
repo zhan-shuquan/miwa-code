@@ -18,7 +18,7 @@ for(const [name,origin,site,authenticated,status] of [
 ]){
  const r=await fetch(base+path,{headers:{origin,'sec-fetch-site':site,...(authenticated?{cookie}:{})},signal:AbortSignal.timeout(15000)});
  assert.equal(r.status,status,name);assert.equal(r.headers.get('x-aione-isolation'),isolation,name);
- if(status===200){assert.match(r.headers.get('content-type'),/^text\/event-stream/);const reader=r.body.getReader();const {value}=await reader.read();assert.match(new TextDecoder().decode(value),/event: ready/);await reader.cancel();}
+ if(status===200){assert.match(r.headers.get('content-type'),/^text\/event-stream/);const reader=r.body.getReader(),decoder=new TextDecoder();let text='';while(!text.includes('event: ready')){const {value,done}=await reader.read();if(done)break;text+=decoder.decode(value,{stream:true});}assert.match(text,/event: ready/);await reader.cancel();}
  else assert((await r.json()).error);
  results.push({name,status,revision:r.headers.get('x-aione-revision')});
 }

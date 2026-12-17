@@ -67,7 +67,7 @@ assert(stream.body.includes('event: ready'));assert(stream.body.includes('event:
 assert(stream.forwardedBeforeEnd,'Bridge buffered the stream instead of forwarding its first chunk');
 console.log('PASS SSE headers flushed, first chunk streamed before completion, handler awaits final chunk');
 
-const branch='fix/discovery-realtime-claim';
+for(const branch of ['fix/discovery-realtime-claim','fix/discovery-sse-origin']){
 for(const path of ['v1/auth/session','v1/discovery/workspace/sources','v1/discovery/workspace/events','v1/discovery/workspace/sources/record/command']){
  const r=await execute('preview',path,200,{branch,isolation:'test_realtime_pr262'});
  assert.equal(r.status,200);assert.equal(r.headers['x-aione-isolation'],'test_realtime_pr262');
@@ -80,3 +80,4 @@ for(const path of ['v1/auth/login','v1/selection-runtime','v1/selection-candidat
 const badMarker=await execute('preview','v1/auth/session',200,{branch});assert.equal(badMarker.status,502);assert(!badMarker.calls.some(c=>c.url.includes('aione-backend-current')));
 const productionBranch=await execute('production','v1/auth/session',200,{branch});assert(productionBranch.calls.at(-1).url.includes('aione-backend-current'));
 console.log('PASS realtime Preview routes only to isolated tagged revision; non-scope APIs and missing isolation marker fail closed; production unchanged');
+}
