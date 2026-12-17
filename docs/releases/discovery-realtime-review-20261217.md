@@ -55,3 +55,31 @@ SSE 使用现有服务，会占用活动请求、每实例一条 PostgreSQL 连�
 货号重复预校验及中文异常提示归入后续统一表单优化，本批不处理 hsj261217001、不启动其他业务。
 
 参考：[PostgreSQL LISTEN](https://www.postgresql.org/docs/18/sql-listen.html)、[NOTIFY](https://www.postgresql.org/docs/18/sql-notify.html)、[Vercel streaming](https://vercel.com/docs/functions/streaming-functions)。
+
+
+## 公网隔离验收准备补充（2026-12-17，尚未通过公网验收）
+
+现有候选服务 aione-acceptance-api 当前 100% 指向 security-c5c8e930 修订版。控制台显示 1 vCPU / 1 GiB、并发 80、超时 300 秒、最大实例 2；本轮未改变这些设置。候选数据库凭证引用 aione-selection-candidate-password:2。尚未成功通过 Cloud Shell 读取配置快照，不能把控制台观察替代部署前机器校验。
+
+已补充但尚未部署的隔离链路：PR262 固定 Preview 分支 → Vercel bridge → 现有候选服务 realtime262 零默认流量 tag → aione_selection_candidate 库与同名受限角色 → test_realtime_pr262 schema。仅允许 discovery workspace 与 auth session/logout；其他 API、编码绕过及缺少隔离响应标识一律拒绝，没有生产回退。生产模式及其他候选分支原路由保持不变。
+
+候选夹具复用正式认证/商品发现服务及迁移，在独立 schema 中建立三个合成身份，使用最多 8 小时的随机会话。只传会话 SHA256，原 Cookie 不提交 Repo、不写日志；没有账号密码、对外登录或会话签发接口。撤销会话不会在实例重启时恢复。该修订版不挂载选品/ERP接口；原候选修订版保持原流量与功能。生产数据库、真实人员和商品不参与。
+
+连接池复用原有 max=3，没有增加池或提高连接数。SSE LISTEN 占一条连接；发现事务内身份复核另申请连接可能造成并发饥饿，已改为复用同一事务连接，全部会话/员工状态校验保留。三会话、两后端实例在 max=3 下通过认领、取消认领、唯一赢家、幂等、断线重连、45秒轮换和失效会话检查。本地两次测量 67/52ms、70/51ms（认领/取消），不是公网结果。
+
+未保存同款链接及输入焦点在其他员工认领触发重绘时保留，已增加真实浏览器断言。原商品发现闭环、手机/PC/手动统一接收、认证服务及 HTTP 安全回归通过。候选真实 schema/三身份/注销/重启不恢复会话测试、真实代理隔离测试、Type Check、相关 Lint、22项治理检查通过。
+
+新增验收命令：
+
+~~~sh
+node scripts/test-realtime-acceptance.mjs
+node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs
+# 仅使用私有临时合成会话文件，固定隔离 Preview；不允许正式员工凭证。
+AIONE_REALTIME_SESSION_FILE=/private/synthetic-sessions.json node scripts/test-realtime-public.mjs
+~~~
+
+公网脚本记录五次认领/取消耗时、三个独立 BrowserContext、卡片/列表/待认领数量/批量资格、并发唯一事件与工作记录、未保存输入、两次 SSE 轮换、断线及注销恢复、隔离标识、运行修订版和池余量；结果与截图写入 preflight-output。没有实际运行前不得填写公网耗时或通过结论。
+
+部署脚本 infra/gcp/acceptance/deploy-realtime-review.sh 只更新既有候选服务、保留默认流量并设置专用 tag；执行前后核对资源/SA/连接/流量，绝不创建 IAM、服务或扩容。脚本尚未执行。当前 Cloud Shell 已两次报告没有有效身份凭证；重连及刷新后仍需 Google 终端授权。已向经营者说明，不能绕过身份认证。
+
+**最终 Review 暂不通过**：公网端到端、<1秒实测、云端连接余量/稳定性和按量费用仍待验证。当前只完成本地与隔离路径准备，PR 继续 Draft，禁止 merge main / 生产发布。恢复终端授权后继续现有任务，不启动下一批业务。

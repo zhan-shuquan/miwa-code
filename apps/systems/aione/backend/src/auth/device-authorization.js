@@ -7,7 +7,7 @@ export function createDeviceAuthorization(pool,auth,{origin}) {
   if(new URL(origin).protocol!=='https:' && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))throw Error('Trusted origin required');
   async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');await c.query("SELECT pg_advisory_xact_lock(hashtext('discovery-write'))");const result=await fn(c);await c.query('COMMIT');return result;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
   async function live(personId,epoch){const principal=await auth.principal(personId);const cred=(await pool.query('SELECT auth_epoch,must_change FROM aione_auth_credentials WHERE person_id=$1',[personId])).rows[0];if(!principal||!cred||cred.must_change||String(cred.auth_epoch)!==String(epoch))fail('账号授权已失效，请重新登录',401);return principal;}
-  async function session(token){const s=await auth.session(token);if(!s)fail('请使用本人账号登录',401);return s;}
+  async function session(token,client){const s=await auth.session(token,{client});if(!s)fail('请使用本人账号登录',401);return s;}
   async function start({kind,label},address){
     if(!['iphone','pc'].includes(kind)||typeof label!=='string'||!label.trim()||label.length>80)fail('设备信息无效');
     // Shared database throttle; no passwords or access tokens in this key.
@@ -45,7 +45,7 @@ export function createDeviceAuthorization(pool,auth,{origin}) {
     // This internal receipt must never be usable as a legacy Bearer credential.
     const s=await session(token),e=s.employee,hash=tokenDigest('canonical:'+token);
     if(receipt)await pool.query('INSERT INTO discovery_credentials VALUES($1,$2,$3,$4,$5,$6,0,NULL) ON CONFLICT(hash) DO UPDATE SET display_name=EXCLUDED.display_name,role=EXCLUDED.role',[hash,s.person_id,e.name,roleOf(e),'session',new Date(s.expires_at).toISOString()]);
-    return {personId:s.person_id,name:e.name,role:roleOf(e),purpose:'session',credential:hash,canonical:true,revalidate:()=>session(token)};
+    return {personId:s.person_id,name:e.name,role:roleOf(e),purpose:'session',credential:hash,canonical:true,revalidate:client=>session(token,client)};
   }
   async function list(token){const s=await session(token);return (await pool.query('SELECT id,kind,label,created_at,expires_at,revoked_at FROM aione_device_grants WHERE person_id=$1 ORDER BY created_at DESC',[s.person_id])).rows;}
   async function revoke(id,token){return tx(async c=>{const s=await session(token);const r=(await c.query('UPDATE aione_device_grants SET revoked_at=COALESCE(revoked_at,now()) WHERE id=$1 AND person_id=$2 RETURNING token_hash',[id,s.person_id])).rows[0];if(!r)fail('设备不存在或不属于本人',404);await c.query('UPDATE discovery_credentials SET revoked=1 WHERE hash=$1',[r.token_hash]);await c.query("INSERT INTO aione_auth_audit(person_id,actor_id,action,result) VALUES($1,$1,'device-revoke','revoked')",[s.person_id]);return {ok:true};});}

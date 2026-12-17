@@ -25,11 +25,18 @@ app.get('/health',async(_req,res)=>{
     res.json({ok:true,environment:'acceptance'});
   }catch{res.status(503).json({ok:false,environment:'acceptance'});}
 });
+let realtime;
+if(process.env.AIONE_REALTIME_ACCEPTANCE_ENABLED==='true'){
+  const {realtimeAcceptance}=await import('./src/http/realtime-acceptance.js');
+  realtime=await realtimeAcceptance(pool);app.use('/api/realtime-acceptance',realtime.router);
+}
+if(!realtime){
 app.use('/api/v1/selection-candidate',createSelectionCandidate(pool,acceptanceSession(pool),{
   origins:employeeAuthOrigins(process.env.AIONE_AUTH_ORIGINS),
   costUrl:process.env.AIONE_SELECTION_CANDIDATE_COST_URL,enableIsolatedFinalization:true,
 }));
 app.use('/api/v1/selection-candidate-connector',createSelectionCandidateConnector(pool,{token}));
+}
 app.use((_req,res)=>res.status(404).json({error:'acceptance_route_not_found'}));
 const server=app.listen(Number(process.env.PORT||8080),'0.0.0.0');
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>server.close(()=>{pool.end().finally(()=>process.exit(0));}));

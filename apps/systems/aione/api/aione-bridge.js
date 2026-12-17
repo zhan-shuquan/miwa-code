@@ -1,6 +1,7 @@
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { getVercelOidcToken } from "@vercel/oidc";
+import { realtimeAcceptanceBoundary } from './realtime-acceptance-boundary.js';
 import { previewSelectionBoundary } from './selection-deployment-boundary.js';
 
 const STS_URL = "https://sts.googleapis.com/v1/token";
@@ -222,6 +223,8 @@ export default async function handler(req, res) {
       return sendJson(res, 404, { error: "aione_bridge_path_not_allowed" });
     }
 
+    const realtime = realtimeAcceptanceBoundary(rawPath);
+    if(realtime&&!realtime.allowed)return sendJson(res,403,{error:'realtime_acceptance_route_only'});
     const boundary = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV);
     if (boundary) return sendJson(res, boundary.status, boundary.body);
 
@@ -230,13 +233,13 @@ export default async function handler(req, res) {
     // Preview runtime uses the existing authenticated candidate mode endpoint,
     // independent of the production service's version or release-mode switch.
     const previewRuntime = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV, 200)?.body.mode === 'candidate';
-    const routedPath = previewRuntime ? 'v1/selection-candidate/mode' : rawPath;
+    const routedPath = realtime ? realtime.path : previewRuntime ? 'v1/selection-candidate/mode' : rawPath;
     const candidatePath = /^v1\/selection-candidate(?:-connector)?(?:\/|$)/.test(routedPath);
-    const upstreamBase = candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : env.backendUrl;
+    const upstreamBase = realtime ? realtime.backend : candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : env.backendUrl;
     const legacyCandidate='https://selection-acceptance---aione-backend-current-jjlnxogxta-an.a.run.app';
     const dedicatedCandidate='https://aione-acceptance-api-jjlnxogxta-an.a.run.app';
     if(candidatePath && ![legacyCandidate,dedicatedCandidate].includes(upstreamBase))throw Error('Selection candidate is not enabled');
-    const audience=candidatePath&&upstreamBase===dedicatedCandidate?dedicatedCandidate:env.backendUrl;
+    const audience=realtime?realtime.audience:candidatePath&&upstreamBase===dedicatedCandidate?dedicatedCandidate:env.backendUrl;
     const cloudRunToken = await getCloudRunIdToken({...env,backendUrl:audience});
     const upstreamUrl = `${upstreamBase}/api/${routedPath}${query ? `?${query}` : ""}`;
     const upstream = await fetch(upstreamUrl, {
@@ -246,6 +249,10 @@ export default async function handler(req, res) {
       redirect: "manual"
     });
 
+    if(realtime){
+      if(upstream.headers.get('x-aione-isolation')!=='test_realtime_pr262'){await upstream.body?.cancel();throw Error('Realtime isolation marker missing');}
+      for(const key of ['x-aione-isolation','x-aione-revision'])res.setHeader(key,upstream.headers.get(key)||'unknown');
+    }
     const runtimeBoundary = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV, upstream.status);
     if (runtimeBoundary) {
       await upstream.body?.cancel();

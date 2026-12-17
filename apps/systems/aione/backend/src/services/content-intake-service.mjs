@@ -122,7 +122,7 @@ export function createIntakeStore(pool) {
     if (typeof key !== "string" || !/^[-\w:]{8,150}$/.test(key))
       fail("缺少有效幂等键");
     return await transaction(async () => {
-      if(a.revalidate)await a.revalidate();
+      if(a.revalidate)await a.revalidate(client());
       const credential = (
         await q(
           "SELECT revoked,expires_at FROM discovery_credentials WHERE hash=$1",

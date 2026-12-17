@@ -11,6 +11,7 @@ import {createEmployeeDeviceGateway} from '../src/http/employee-device-gateway.j
 
 const schema='test_realtime_'+crypto.randomUUID().replaceAll('-','');
 const f=await activationFixture({schema}),pool=f.pool,origin='https://aione.miwa-happyhouse.com',ws='/api/v1/discovery/workspace';
+pool.options.max=3;
 const servers=[],pools=[pool],contexts=[],checks=[],timings=[];let browser;
 try{
   await pool.query('CREATE TABLE product_opportunities(id text PRIMARY KEY,selection_no text,source_url text,selection_workspace jsonb,archived_at timestamptz,record_version integer default 1,updated_at timestamptz); CREATE TABLE selection_identity_keys(identity_key text PRIMARY KEY,selection_id text)');
@@ -22,7 +23,7 @@ try{
     const s=await auth.service.login({account:id,password:temporary,address:id});await auth.service.changePassword(s.token,{currentPassword:temporary,newPassword:password});sessions.push((await auth.service.login({account:id,password,address:id})).token);
   }
   for(let i=0;i<2;i++){
-    const p=i?new pg.Pool({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/aione_activation_test',options:'-c search_path='+schema}):pool;if(i)pools.push(p);
+    const p=i?new pg.Pool({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/aione_activation_test',options:'-c search_path='+schema,max:3}):pool;if(i)pools.push(p);
     const app=express();app.use(express.json());app.use(createEmployeeDeviceGateway(p,auth.service,{origin}));app.use('/api/v1/auth',auth.router);
     app.use(express.static(fileURLToPath(new URL('../../',import.meta.url))));
     const server=app.listen(0,'127.0.0.1');await once(server,'listening');servers.push(server);
@@ -82,6 +83,16 @@ try{
   await request(0,'/sources/'+id+'/command',{action:'claim'});await observe(pages[1],'86000');
   await request(0,'/sources/'+id+'/command',{action:'unclaim'});await observe(pages[1],null);
   await cdp.detach();checks.push('45-second stream rotation reconnects and continues updating without refresh');
+  const draftAdded=await request(0,'/sources',{text:'https://item.rakuten.co.jp/isolated/unsaved-draft'});
+  const draftId=draftAdded.body.results[0].id,draftSelector='[data-object-id="'+draftId+'"] [data-purchase-url]';
+  await request(0,'/sources/'+draftId+'/command',{action:'claim'});
+  await pages[0].waitForSelector(draftSelector,{visible:true});
+  await pages[0].type(draftSelector,'https://detail.1688.com/offer/12345678901234567890.html');
+  await request(1,'/sources/'+id+'/command',{action:'claim'});await observe(pages[0],'86001');
+  assert.equal(await pages[0].$eval(draftSelector,e=>e.value),'https://detail.1688.com/offer/12345678901234567890.html');
+  assert.equal(await pages[0].$eval(draftSelector,e=>e===document.activeElement),true);
+  await request(1,'/sources/'+id+'/command',{action:'unclaim'});
+  checks.push('another employee claim preserves unsaved 1688 link and active input focus');
   // A new stream always rechecks the current authenticated identity.
   const anonymous=await fetch(bases[0]+ws+'/events');assert.equal(anonymous.status,401);
   const cross=await fetch(bases[0]+ws+'/events',{headers:{origin:'https://evil.invalid',cookie:SESSION_COOKIE+'='+sessions[0]}});assert.equal(cross.status,403);

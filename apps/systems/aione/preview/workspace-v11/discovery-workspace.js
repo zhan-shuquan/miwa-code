@@ -99,13 +99,13 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submi
   }
   if(internal){const all=document.createElement('button');all.dataset.discoveryUnclaimed='';all.textContent='查看全部待认领';all.onclick=()=>{state='pending';workspace.resetQueryState();workspace.setFilter('','discoverer');workspace.setFilter('unclaimed','progress');workspace.setItems(rows);};host.insertBefore(all,status);}
   return {setItems(next){
-    const drafts=[...host.querySelectorAll("[data-purchase-url]")].map(el=>({id:el.closest("[data-object-id]")?.dataset.objectId,value:el.value}));
+    const drafts=[...host.querySelectorAll("[data-purchase-url]")].map(el=>({id:el.closest("[data-object-id]")?.dataset.objectId,value:el.value,focused:el===document.activeElement}));
     rows=[...next].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
     const count=host.querySelector("[data-discovery-unclaimed]");if(count)count.textContent="查看全部待认领 · "+rows.filter(canClaim).length;
     const selected=workspace.getState().filters.discoverer,people=new Map([[me.personId,me.name+'（本人）']]);
     if(me.role!=='external')for(const r of rows)if(!people.has(r.discoverer))people.set(r.discoverer,r.discovererName||r.discoverer);
     workspace.setFilterOptions('discoverer',[...people].map(([value,label])=>({value,label})),me.role==='external'?me.personId:selected);
     workspace.setItems(rows);
-    for(const el of host.querySelectorAll("[data-purchase-url]")){const draft=drafts.find(d=>d.id===el.closest("[data-object-id]")?.dataset.objectId);if(draft)el.value=draft.value;}
+    for(const el of host.querySelectorAll("[data-purchase-url]")){const draft=drafts.find(d=>d.id===el.closest("[data-object-id]")?.dataset.objectId);if(draft){el.value=draft.value;if(draft.focused)el.focus({preventScroll:true});}}
   }};
 }
