@@ -1,4 +1,5 @@
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { previewSelectionBoundary } from './selection-deployment-boundary.js';
 
@@ -174,6 +175,7 @@ function forwardHeaders(req, cloudRunToken) {
     "authorization",
     "content-type",
     "accept",
+    "sec-fetch-site",
     "x-aione-source-system",
     "x-aione-person-id",
     "x-aione-assignment-id",
@@ -285,8 +287,12 @@ export default async function handler(req, res) {
     if (assetId) res.setHeader("x-aione-asset-id", assetId);
 
     if (!upstream.body) return res.end();
-    Readable.fromWeb(upstream.body).pipe(res);
+    if(contentType?.startsWith("text/event-stream")){
+      res.setHeader("cache-control","no-store, no-transform");res.flushHeaders?.();
+    }
+    await pipeline(Readable.fromWeb(upstream.body),res);
   } catch (error) {
+    if(res.headersSent||res.destroyed){if(!res.destroyed)res.end();return;}
     console.error("AIONE Vercel bridge request failed", {
       name: error?.name || "Error",
       message: error?.message || "unknown",

@@ -41,10 +41,10 @@ export function createDeviceAuthorization(pool,auth,{origin}) {
     const e=await live(r.person_id,r.auth_epoch);
     return {personId:r.person_id,name:e.name,role:roleOf(e),purpose:'share',credential:r.token_hash,revalidate:()=>authenticate(token)};
   }
-  async function browser(token){
+  async function browser(token,{receipt=true}={}){
     // This internal receipt must never be usable as a legacy Bearer credential.
     const s=await session(token),e=s.employee,hash=tokenDigest('canonical:'+token);
-    await pool.query('INSERT INTO discovery_credentials VALUES($1,$2,$3,$4,$5,$6,0,NULL) ON CONFLICT(hash) DO UPDATE SET display_name=EXCLUDED.display_name,role=EXCLUDED.role',[hash,s.person_id,e.name,roleOf(e),'session',new Date(s.expires_at).toISOString()]);
+    if(receipt)await pool.query('INSERT INTO discovery_credentials VALUES($1,$2,$3,$4,$5,$6,0,NULL) ON CONFLICT(hash) DO UPDATE SET display_name=EXCLUDED.display_name,role=EXCLUDED.role',[hash,s.person_id,e.name,roleOf(e),'session',new Date(s.expires_at).toISOString()]);
     return {personId:s.person_id,name:e.name,role:roleOf(e),purpose:'session',credential:hash,canonical:true,revalidate:()=>session(token)};
   }
   async function list(token){const s=await session(token);return (await pool.query('SELECT id,kind,label,created_at,expires_at,revoked_at FROM aione_device_grants WHERE person_id=$1 ORDER BY created_at DESC',[s.person_id])).rows;}

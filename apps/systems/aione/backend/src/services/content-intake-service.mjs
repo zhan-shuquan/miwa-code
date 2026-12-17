@@ -1,4 +1,5 @@
 // Unified discovery service. PostgreSQL pool is explicitly injected; no production connection imports.
+import {publishBusinessSync} from "./realtime-business-sync.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {saveDiscovery,discoveryPurchase,discoveryCompleted,discoveryMetrics,reconcileDiscovery} from "./discovery-lifecycle.js";
 
@@ -553,6 +554,7 @@ export function createIntakeStore(pool) {
         fromOwner: own ? a.personId : null,
         at, actorName:a.name, discoveryNo:r.discoveryNo, metrics:discoveryMetrics(r),
       });
+      if (["claim","unclaim"].includes(action)) await publishBusinessSync(client(),{topic:"discovery.claim",id,action,at});
       return {
         ok: true,
         id,

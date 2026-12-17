@@ -63,7 +63,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submi
     filters:[{key:'discoverer',label:'发现人',allLabel:'全部人员',value:me.personId,allowAll:me.role!=='external',disabled:me.role==='external',options:[{value:me.personId,label:me.name+'（本人）'}]},{key:'channel',label:'发现渠道',allLabel:'全部渠道',options:channels.map(c=>({value:c.id,label:c.name}))},{key:'progress',label:'处理进展',allLabel:'全部进展',options:[{value:'unclaimed',label:'待认领'},{value:'claimed',label:'已认领'}]}],
     filterItem:(r,s)=>matches(r,state)&&matchesFilters(r,s),
     onVisibleItems:()=>drawTabs(),
-    batch:!internal?null:{canSelect:r=>canClaim(r)||mine(r),label:'认领',onConfirm:records=>act(records,'claim'),secondaryActions:[{key:'unclaim',label:'取消认领',onConfirm:records=>act(records,'unclaim')},{key:'delete',label:'删除',onConfirm:records=>remove(records,true)}]},
+    batch:!internal?null:{canSelect:r=>canClaim(r)||mine(r),canConfirm:canClaim,label:'认领',onConfirm:records=>act(records,'claim'),secondaryActions:[{key:'unclaim',label:'取消认领',canConfirm:mine,onConfirm:records=>act(records,'unclaim')},{key:'delete',label:'删除',canConfirm:mine,onConfirm:records=>remove(records,true)}]},
     searchText,searchPlaceholder:'搜索商品机会',
     cardGroups:visible=>state==='all'?[{label:'待处理',items:visible.filter(r=>!r.libraryCompletion)},{label:'已完成',items:visible.filter(r=>r.libraryCompletion)}]:null,
     card:{variant:'rich-media',density:'compact',naturalHeight:true,media:false,hideState:true,headerActions:[deletion],resultLabel:r=>r.libraryCompletion?'已进入选品池':'',title:r=>r.discoveryNo||'商品发现',sourceHref:r=>r.sources[0]?.url,
@@ -97,12 +97,15 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submi
       const b=document.createElement('button');b.dataset.discoveryState=key;b.textContent=text+' · '+scoped.filter(r=>matches(r,key)).length;b.setAttribute('aria-pressed',String(state===key));b.onclick=()=>{workspace.batch?.cancel();state=key;workspace.setItems(rows);};stateBar.append(b);
     }
   }
-  if(internal){const all=document.createElement('button');all.textContent='查看全部待认领';all.onclick=()=>{state='pending';workspace.resetQueryState();workspace.setFilter('','discoverer');workspace.setFilter('unclaimed','progress');workspace.setItems(rows);};host.insertBefore(all,status);}
+  if(internal){const all=document.createElement('button');all.dataset.discoveryUnclaimed='';all.textContent='查看全部待认领';all.onclick=()=>{state='pending';workspace.resetQueryState();workspace.setFilter('','discoverer');workspace.setFilter('unclaimed','progress');workspace.setItems(rows);};host.insertBefore(all,status);}
   return {setItems(next){
+    const drafts=[...host.querySelectorAll("[data-purchase-url]")].map(el=>({id:el.closest("[data-object-id]")?.dataset.objectId,value:el.value}));
     rows=[...next].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+    const count=host.querySelector("[data-discovery-unclaimed]");if(count)count.textContent="查看全部待认领 · "+rows.filter(canClaim).length;
     const selected=workspace.getState().filters.discoverer,people=new Map([[me.personId,me.name+'（本人）']]);
     if(me.role!=='external')for(const r of rows)if(!people.has(r.discoverer))people.set(r.discoverer,r.discovererName||r.discoverer);
     workspace.setFilterOptions('discoverer',[...people].map(([value,label])=>({value,label})),me.role==='external'?me.personId:selected);
     workspace.setItems(rows);
+    for(const el of host.querySelectorAll("[data-purchase-url]")){const draft=drafts.find(d=>d.id===el.closest("[data-object-id]")?.dataset.objectId);if(draft)el.value=draft.value;}
   }};
 }

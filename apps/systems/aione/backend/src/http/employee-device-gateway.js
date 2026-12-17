@@ -1,4 +1,5 @@
 import {Router} from 'express';
+import {realtimeBusinessSync} from './realtime-business-sync.js';
 import {sessionCookie} from './employee-auth.js';
 import {createDeviceAuthorization} from '../auth/device-authorization.js';
 import {createIntakeStore} from '../services/content-intake-service.mjs';
@@ -20,6 +21,7 @@ export function createEmployeeDeviceGateway(pool,auth,{origin}) {
   // used by mobile and extension intake. No submission-specific object or query.
   const workspace='/api/v1/discovery/workspace';
   const browser=req=>devices.browser(cookie(req));
+  router.get(workspace+'/events',realtimeBusinessSync(pool,{authenticate:req=>devices.browser(cookie(req),{receipt:false}),origin}));
   router.get(workspace+'/mode',handle(async()=>({enabled:true,production:true,storage:'canonical'})));
   router.get(workspace+'/me',handle(async req=>{
     const a=await browser(req);return {personId:a.personId,name:a.name,role:a.role,canonical:true};

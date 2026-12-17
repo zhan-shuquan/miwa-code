@@ -47,6 +47,10 @@ jobs:
           node tools/aione-release-checks/node_modules/typescript/bin/tsc -p tools/aione-release-checks/tsconfig.runtime.json
           node tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config tools/aione-release-checks/eslint.config.mjs apps/systems/aione/js/components/delimited-text.js apps/systems/aione/preview/workspace-v11/discovery-transfer.js apps/systems/aione/preview/workspace-v11/discovery-workspace.js apps/systems/aione/preview/workspace-v11/discovery-help.js apps/systems/aione/browser-extension/background.js apps/systems/aione/browser-extension/popup.js apps/systems/aione/backend/scripts/import-1688-drive-inbox.js apps/systems/aione/backend/src/services/selection-erp-write-policy.js
 
+      - name: Lint realtime business synchronization
+        working-directory: .
+        run: node tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config tools/aione-release-checks/eslint.config.mjs apps/systems/aione/js/services/realtime-business-sync.js apps/systems/aione/js/components/workspace-batch-selection.js apps/systems/aione/preview/workspace-v11/intake-client.js apps/systems/aione/backend/src/http/realtime-business-sync.js apps/systems/aione/backend/src/services/realtime-business-sync.js apps/systems/aione/api/aione-bridge.js
+
       - name: Verify security-patched XLSX compatibility and high-severity dependency gate
         run: npm run check:dependency-security
 
