@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 test "${1:-}" = --apply
-test "$(git branch --show-current)" = fix/discovery-realtime-claim
+branch=$(git branch --show-current)
+case "$branch" in
+ fix/discovery-realtime-claim) origin=https://miwa-aione-test-git-fix-discover-80e115-info-64613987s-projects.vercel.app ;;
+ fix/discovery-sse-origin) origin=https://miwa-aione-test-git-fix-discover-7c6463-info-64613987s-projects.vercel.app ;;
+ *) exit 1 ;;
+esac
 test -z "$(git status --porcelain --untracked-files=no)"
 # Input contains only SHA256 hashes of <=8h synthetic sessions, never cookies.
 sessions_file="${2:?Synthetic session hash JSON file required}"
@@ -34,7 +39,7 @@ sessions=$(python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[
 # Existing service only; preserve IAM, secrets, scaling, concurrency and default traffic.
 gcloud run deploy "$service" --project="$project" --region="$region" --image="$image" \
  --no-traffic --tag=realtime262 --revision-suffix="rt262-$short" \
- --update-env-vars="^|^AIONE_REALTIME_ACCEPTANCE_ENABLED=true|AIONE_REALTIME_ACCEPTANCE_SESSIONS=$sessions|AIONE_EMBEDDED_ERP_COST=false" --quiet
+ --update-env-vars="^|^AIONE_REALTIME_ACCEPTANCE_ENABLED=true|AIONE_REALTIME_ACCEPTANCE_ORIGIN=$origin|AIONE_REALTIME_ACCEPTANCE_SESSIONS=$sessions|AIONE_EMBEDDED_ERP_COST=false" --quiet
 gcloud run services describe "$service" --project="$project" --region="$region" --format=json > "$out/after.json"
 python3 - "$out/before.json" "$out/after.json" <<'PY'
 import json,sys

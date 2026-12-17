@@ -1,6 +1,7 @@
 import {readFile} from 'node:fs/promises';
 export const schema='test_realtime_pr262';
-export const origin='https://miwa-aione-test-git-fix-discover-80e115-info-64613987s-projects.vercel.app';
+export const acceptanceOrigins=['https://miwa-aione-test-git-fix-discover-80e115-info-64613987s-projects.vercel.app','https://miwa-aione-test-git-fix-discover-7c6463-info-64613987s-projects.vercel.app'];
+export const origin=process.env.AIONE_REALTIME_ACCEPTANCE_ORIGIN||acceptanceOrigins[0];
 // Only synthetic, expiring session hashes enter the isolated database. No login
 // password, session issuance endpoint, production identity or employee sync.
 export function acceptanceSessions(env){
@@ -11,6 +12,7 @@ export function acceptanceSessions(env){
 }
 export async function realtimeAcceptancePool(candidate,env=process.env){
   if(env.AIONE_ACCEPTANCE_ONLY!=='true'||env.AIONE_REALTIME_ACCEPTANCE_ENABLED!=='true')throw Error('Acceptance opt-in required');
+  if(!acceptanceOrigins.includes(origin))throw Error('Unapproved acceptance origin');
   const check=async p=>{const {rows:[r]}=await p.query('SELECT current_database() AS db,current_user AS role');if(r.db!=='aione_selection_candidate'||r.role!=='aione_selection_candidate')throw Error('Realtime database isolation mismatch');};
   const searchPath='-c search_path='+schema;
   if(candidate.options?.options!==searchPath&&candidate.totalCount!==0)throw Error('Fresh candidate pool required');
