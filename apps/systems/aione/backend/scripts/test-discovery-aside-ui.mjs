@@ -106,7 +106,10 @@ try{
   await page.click(card('ui-0')+' [data-object-action=claim]');await page.waitForSelector(card('ui-0')+' [data-object-action=unclaim]');
   await page.waitForFunction(()=>document.querySelector('[data-discovery-content] [role=status]')?.textContent.includes('已处理'));
   await page.click(card('ui-0')+' [data-object-action=unclaim]');await page.waitForSelector(card('ui-0')+' [data-object-action=claim]');
-  await page.$eval(card('ui-1')+' [data-purchase-url]',e=>{e.value='https://detail.1688.com/offer/9999999999999.html';});
+  await page.waitForFunction(()=>document.querySelector('[data-discovery-content] [role=status]')?.textContent.includes('已处理'));
+  // Resolve the live input and write in one browser task: $eval's element handle
+  // can become detached between protocol calls during the command's SSE redraw.
+  await page.evaluate(selector=>{const e=document.querySelector(selector);e.focus();e.value='https://detail.1688.com/offer/9999999999999.html';e.dispatchEvent(new Event('input',{bubbles:true}));},card('ui-1')+' [data-purchase-url]');
   rows[0].owner=second;rows[0].ownerName=names[second];rows[0].claimedAt=new Date().toISOString();invalidate();
   await page.waitForSelector(card('ui-0')+' [aria-disabled=true]');
   assert.equal(await page.$eval(card('ui-1')+' [data-purchase-url]',e=>e.value),'https://detail.1688.com/offer/9999999999999.html');
