@@ -33,9 +33,9 @@ const server=createServer(async(req,res)=>{
     if(p==='/api/v1/selection-candidate/pool/collect')return json({items:[{state:'created',id:'synthetic-only'}]});
     if(p.endsWith('/workspace/me'))return json({personId,name:names[personId],role:'internal',submissionFolder:personalDriveSubmissionFolder(personId,'internal')});
     if(p.endsWith('/workspace/mode'))return json({production:true});
-    if(p.endsWith('/workspace/sources')&&req.method==='GET')return json({records:rows});
+    if(p.endsWith('/workspace/sources')&&req.method==='GET')return json({records:rows.filter(r=>!r.deleted)});
     if(p.endsWith('/workspace/sources')&&req.method==='POST'){let text='';for await(const c of req)text+=c;const body=JSON.parse(text);rows.push({...rows[0],id:'ui-added',discoveryNo:'FX261217004',owner:null,ownerName:null,claimedAt:null,sources:[{channelId:'1688',url:body.text}]});invalidate();return json({ok:true,results:[{id:'ui-added'}]});}
-    if(p.endsWith('/command')){let text='';for await(const c of req)text+=c;const body=JSON.parse(text),r=rows.find(r=>p.includes('/'+r.id+'/'));if(body.action==='claim'){r.owner=personId;r.ownerName=names[personId];r.claimedAt=new Date().toISOString();}else if(body.action==='unclaim'){r.owner=null;r.ownerName=null;r.claimedAt=null;}else return json({error:'fixture action not allowed'},400);invalidate();return json({ok:true});}
+    if(p.endsWith('/command')){let text='';for await(const c of req)text+=c;const body=JSON.parse(text),r=rows.find(r=>p.includes('/'+r.id+'/'));if(body.action==='claim'){r.owner=personId;r.ownerName=names[personId];r.claimedAt=new Date().toISOString();}else if(body.action==='unclaim'){r.owner=null;r.ownerName=null;r.claimedAt=null;}else if(body.action==='candidate'&&r.owner===personId){if(!/^https:\/\/detail\.1688\.com\/offer\/\d+\.html$/.test(body.url))return json({error:'请粘贴完整1688商品链接'},400);r.purchaseSource={url:body.url};}else if(body.action==='delete'&&r.owner===personId&&!r.libraryCompletion){r.deleted=true;}else if(body.action==='restore'&&r.deleted){r.deleted=false;r.owner=null;r.ownerName=null;r.claimedAt=null;}else return json({error:'此合成记录不允许该操作'},400);invalidate();return json({ok:true});}
     return json({ok:true,records:[],items:[],tasks:[],notices:[],manageInvitations:false});
   }
   try{
