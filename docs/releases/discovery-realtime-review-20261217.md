@@ -1,7 +1,7 @@
 # 商品发现实时认领 P0｜Review 与隔离 Preview 验收
 
 基线：01159ae13c5740fba62fe1cc968a6b716b9a60f2。分支：fix/discovery-realtime-claim。
-状态：待 Review；未合并、未发布。仅 Desktop Web；未改生产数据、员工权限、ERP、账号密码或资源配置。
+状态：公网隔离验收通过，待最终 Review；未合并、未发布生产。仅 Desktop Web；未改生产数据、员工权限、ERP、账号密码或正式资源配置。
 
 ## 实际根因与复用
 
@@ -46,40 +46,69 @@ node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs
 ~~~
 浏览器验收 JSON 与三会话截图写入 preflight-output，CI 作为独立 artifact 保留。测试清理仅随机测试 schema。Windows 默认使用已安装 Chrome；CI 使用 google-chrome。
 
-## Preview 与发布边界、剩余风险
+## 公网隔离验收结果（2026-12-17，日本时间）
 
-本报告的 Preview 是真实原页面 + 实际隔离数据库的浏览器验收，不是公网正式环境验收。现有 Vercel Preview 的 discovery 路由仍转发正式后端，专用候选后端目前只支持 selection-candidate；不能把该地址用于本次三员工写入验收，否则违反不改生产数据要求。没有擅自部署新后端或增加候选权限。
-上线 Review 前仍须在获准隔离云端运行同一测试，实测 Vercel/Cloud Run 链路缓冲、正常公网 <1秒目标及负载；本地结果不能替代该项。仅前端 Preview 不能验证新后端 LISTEN/SSE。尚未满足生产发布验收条件，禁止直接合并或发布。
-SSE 使用现有服务，会占用活动请求、每实例一条 PostgreSQL 连接并产生按量调用，未新增固定付费资源；需根据实际在线人数观察连接池余量/成本。先保持现有架构，不预配容量。
-前端不能替代后端唯一认领检查；离线或重连期间显示状态延迟提示，竞争失败仍以服务器结果为准。
-货号重复预校验及中文异常提示归入后续统一表单优化，本批不处理 hsj261217001、不启动其他业务。
+**本批公网验收通过，具备提交最终 Review 的条件；仍未获准合并或生产发布。**
 
-参考：[PostgreSQL LISTEN](https://www.postgresql.org/docs/18/sql-listen.html)、[NOTIFY](https://www.postgresql.org/docs/18/sql-notify.html)、[Vercel streaming](https://vercel.com/docs/functions/streaming-functions)。
+实际测试代码：`2587da261ffc32da134e959c3ed124885a7b7469`。其后仅补充失败取证和本报告，不改变运行功能。
+- Vercel Preview：`dpl_EuA262wLs2a7XgsVqdtztMbnoPJZ`，Git SHA 如上，READY，函数区域 iad1。
+- Cloud Build：`433f4fcf-1d41-418b-b1f1-9e1144a1f5f9`，SUCCESS，2分52秒。
+- 候选修订版：`aione-acceptance-api-rt262-2587da261ffc`，区域 asia-northeast1。
+- 镜像 digest：`sha256:6579f14076912f4b5e5d856518636748deee3fee272a97d5e4a9a40f4f427ab0`。
+- 链路：固定 PR262 Preview → Vercel WIF bridge → 候选服务 realtime262 tag → `aione_selection_candidate` 数据库/同名受限角色 → `test_realtime_pr262`。
+- 正式数据库 `aione` 与候选库共用已有 `miwa-aione:asia-northeast1:aione-pg-dev` 实例，属于数据库/角色隔离，不宣称独立物理实例。没有正式数据访问或生产连接回退。
 
+三个独立 Chromium BrowserContext 使用合成 86000/86001/86009、短期随机 Cookie 和正式认证服务；进入现有 index.html App Shell 商品发现路由。不是实际员工登录，也不是三张共用会话的标签页。原始 Cookie 从未提交 Git 或日志，测试后销毁。浏览器拦截器禁止正式域名/正式后端请求；实际生产请求数为0，业务响应均携带专用 schema 标识。
 
-## 公网隔离验收准备补充（2026-12-17，尚未通过公网验收）
+### 同步实测
 
-现有候选服务 aione-acceptance-api 当前 100% 指向 security-c5c8e930 修订版。控制台显示 1 vCPU / 1 GiB、并发 80、超时 300 秒、最大实例 2；本轮未改变这些设置。候选数据库凭证引用 aione-selection-candidate-password:2。尚未成功通过 Cloud Shell 读取配置快照，不能把控制台观察替代部署前机器校验。
+测量口径：点击操作开始，到全部三个会话的页面状态更新完成，包含公网命令及状态重取；不是仅测数据库 NOTIFY，也没有扣除网络耗时。
 
-已补充但尚未部署的隔离链路：PR262 固定 Preview 分支 → Vercel bridge → 现有候选服务 realtime262 零默认流量 tag → aione_selection_candidate 库与同名受限角色 → test_realtime_pr262 schema。仅允许 discovery workspace 与 auth session/logout；其他 API、编码绕过及缺少隔离响应标识一律拒绝，没有生产回退。生产模式及其他候选分支原路由保持不变。
+| 轮次 | 认领 | 取消认领 |
+|---|---:|---:|
+| 1 | 850 ms | 851 ms |
+| 2 | 867 ms | 950 ms |
+| 3 | 850 ms | 850 ms |
+| 4 | 867 ms | 833 ms |
+| 5 | 883 ms | 850 ms |
 
-候选夹具复用正式认证/商品发现服务及迁移，在独立 schema 中建立三个合成身份，使用最多 8 小时的随机会话。只传会话 SHA256，原 Cookie 不提交 Repo、不写日志；没有账号密码、对外登录或会话签发接口。撤销会话不会在实例重启时恢复。该修订版不挂载选品/ERP接口；原候选修订版保持原流量与功能。生产数据库、真实人员和商品不参与。
+10次均低于1000ms；最大950ms。该样本证明本次正常公网条件达标，不承诺所有地区/网络均小于1秒；距离阈值余量50ms，后续实际负载需观察。本次不扩大部署区域或资源。
 
-连接池复用原有 max=3，没有增加池或提高连接数。SSE LISTEN 占一条连接；发现事务内身份复核另申请连接可能造成并发饥饿，已改为复用同一事务连接，全部会话/员工状态校验保留。三会话、两后端实例在 max=3 下通过认领、取消认领、唯一赢家、幂等、断线重连、45秒轮换和失效会话检查。本地两次测量 67/52ms、70/51ms（认领/取消），不是公网结果。
+完整运行102秒，通过：
+1. 认领/取消实时更新卡片、列表、认领人及时间、待认领数和批量资格。
+2. 三会话同时认领仅一个成功；业务事件及工作会话只新增一份。
+3. 断网期间状态变化，恢复网络后自动获取权威状态，无需刷新。
+4. 两次45秒 SSE 连接轮换后继续收取更新。
+5. 幂等重试不重复生成工作记录/事件。
+6. 其他员工操作后，未保存1688同款链接及输入焦点保留。
+7. 合成员工注销后会话失效，SSE关闭，页面清除旧业务内容。
+8. 身份和诊断响应全部来自隔离库/schema；无生产请求及页面 JavaScript 异常。
 
-未保存同款链接及输入焦点在其他员工认领触发重绘时保留，已增加真实浏览器断言。原商品发现闭环、手机/PC/手动统一接收、认证服务及 HTTP 安全回归通过。候选真实 schema/三身份/注销/重启不恢复会话测试、真实代理隔离测试、Type Check、相关 Lint、22项治理检查通过。
+原始结果：[JSON](evidence/pr262/realtime-public.json)；截图：[86000](evidence/pr262/public-realtime-86000.png)、[86001列表](evidence/pr262/public-realtime-86001.png)、[86009批量](evidence/pr262/public-realtime-86009.png)。
 
-新增验收命令：
+### 连接与按量资源影响
 
-~~~sh
-node scripts/test-realtime-acceptance.mjs
-node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs
-# 仅使用私有临时合成会话文件，固定隔离 Preview；不允许正式员工凭证。
-AIONE_REALTIME_SESSION_FILE=/private/synthetic-sessions.json node scripts/test-realtime-public.mjs
-~~~
+保持已有1 vCPU/1 GiB、并发80、超时300秒、最大实例2、无最低常驻实例配置，未扩容。复用原 max=3 连接池：开始 total=2/idle=1/waiting=0，结束 total=3/idle=2/waiting=0；一条 LISTEN，另两条可供业务请求。没有增加第二个连接池。并发事务身份复核复用当前事务连接，避免再借连接造成饥饿。
 
-公网脚本记录五次认领/取消耗时、三个独立 BrowserContext、卡片/列表/待认领数量/批量资格、并发唯一事件与工作记录、未保存输入、两次 SSE 轮换、断线及注销恢复、隔离标识、运行修订版和池余量；结果与截图写入 preflight-output。没有实际运行前不得填写公网耗时或通过结论。
+本次102秒及两轮连接轮换属于短时稳定性验证，不冒充全天或大规模负载验收。没有新增固定收费资源；既有 Cloud Build、镜像存储、Cloud Run 活动请求、Vercel 函数和网络仍可能产生按量费用，本次未取得账单归因，不能宣称测试零费用。
+SSE保持活动请求；45秒轮换约80次连接/员工小时，另有心跳及状态读取。Cloud Run按实例活跃CPU/内存计量，Vercel还涉及函数内存时长/调用，不能简单把员工人数乘成本。参考：[Cloud Run计费](https://cloud.google.com/run/pricing)、[Vercel Functions计费](https://vercel.com/docs/functions/usage-and-pricing)。当前不提前扩容。
 
-部署脚本 infra/gcp/acceptance/deploy-realtime-review.sh 只更新既有候选服务、保留默认流量并设置专用 tag；执行前后核对资源/SA/连接/流量，绝不创建 IAM、服务或扩容。脚本尚未执行。当前 Cloud Shell 已两次报告没有有效身份凭证；重连及刷新后仍需 Google 终端授权。已向经营者说明，不能绕过身份认证。
+### 最小授权与已完成回收
 
-**最终 Review 暂不通过**：公网端到端、<1秒实测、云端连接余量/稳定性和按量费用仍待验证。当前只完成本地与隔离路径准备，PR 继续 Draft，禁止 merge main / 生产发布。恢复终端授权后继续现有任务，不启动下一批业务。
+第一次候选启动因候选角色无数据库 CREATE 而失败，未写入其他业务表。修正为运行时只检查预置 schema，禁止自行创建 schema。经营者随后明确授权专用 schema 的 USAGE/CREATE。
+执行前验证：实例、数据库、数据库所有者为 aione_app、候选角色非超级用户/无建库建角色复制权限、候选和正式数据库 CREATE 均为false。只在候选库新建专用 schema；其他 schema ACL 全量比较保持不变。
+
+测试后已完成：
+- 移除 realtime262 tag，保留原候选默认流量100%指向 `aione-acceptance-api-security-c5c8e930`；closeout70/stable70原标记保留。
+- 保存专用表数量证据后，撤销 USAGE/CREATE 并断言均false，再删除本次专用 schema及测试数据。
+- 清理前专用 schema有3个合成人员、3个会话、2条发现、21条业务事件、21条幂等请求、0条选品。均为本次合成资料。
+- 在同一清理事务中比较 schema外对象清单和全部其他 schema ACL，均未改变；候选数据库 CREATE仍false。
+- 原始临时会话文件已删除。测试镜像/零流量修订版保留为技术证据，不新增常驻实例。
+- 撤下后Preview诊断为502 `aione_bridge_upstream_failed`，证明继续fail-closed；不是正式业务故障。测试入口现已关闭，报告不把该入口作为可供员工使用的链接。
+
+### 工程检查、限制及 Review
+
+被测2587da26的11项GitHub CI全部SUCCESS；Type Check、相关Lint、真实隔离schema测试、代理隔离/安全测试、本地双后端三会话、原发现闭环及认证回归已通过。保留所有现有CI、Aside VERIFY及历史测试。
+构建尚未就绪时第一次浏览器运行未进入页面、无业务写入；就绪后完整重跑通过，保留这一事实，不计入成功样本。
+
+**最终结论：本批隔离公网功能及1秒目标通过，可供Review；不自动合并。** 仍需经营者/Review批准才可部署生产。短时样本不代表长期容量承诺；50ms时延余量及真实员工网络差异为后续上线观测事项，不通过新增资源或扩大范围预处理。当前未修改正式域名/运行配置/员工权限/真实数据/ERP，未新增收费资源，未启动下一批业务。

@@ -52,5 +52,5 @@ try{
  assert.equal(productionAttempts.length,0,'browser attempted production access');assert(!markers.has('missing'));assert.deepEqual([...markers],['test_realtime_pr262']);assert.equal(errors.length,0,errors.join(String.fromCharCode(10)));
  report={...report,passed:timings.every(t=>t.milliseconds<1000),timings,checks,durationSeconds:Math.round((Date.now()-started)/1000),isolationMarkers:[...markers],productionTouched:false};
  assert(report.passed,'public end-to-end latency exceeds 1 second; keep PR unmerged');
-}catch(e){report={...report,error:e.message,timings,checks};throw e;}
+}catch(e){report={...report,error:e.message,timings,checks,errors};for(let i=0;i<pages.length;i++){await pages[i].screenshot({path:'preflight-output/public-failure-'+i+'.png',fullPage:true});report['page'+i]=await pages[i].$eval('body',e=>e.innerText.slice(0,4000));}throw e;}
 finally{await writeFile('preflight-output/realtime-public.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));await browser.close();}
