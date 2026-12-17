@@ -22,7 +22,8 @@ export async function realtimeAcceptancePool(candidate,env=process.env){
   const c=await pool.connect();
   try{
     await check(c);await c.query("SELECT pg_advisory_lock(hashtext('realtime-acceptance-bootstrap'))");
-    await c.query('CREATE SCHEMA IF NOT EXISTS '+schema);
+    const ready=(await c.query("SELECT has_schema_privilege(current_user,oid,'USAGE') AND has_schema_privilege(current_user,oid,'CREATE') AS allowed FROM pg_namespace WHERE nspname=$1",[schema])).rows[0];
+    if(!ready?.allowed)throw Error('Prepare only the dedicated realtime acceptance schema before deployment');
     const isolated=s=>s.replaceAll('public.',schema+'.').replaceAll("'public'","'"+schema+"'");
     const sql=async name=>isolated(await readFile(new URL('../../../../../../data-code/migrations/'+name,import.meta.url),'utf8'));
     for(const name of ['0005_identity_foundation.sql','0206_employee_auth.sql','0207_employee_activation.sql','0208_invitation_email_verification.sql'])await c.query(await sql(name));

@@ -5,11 +5,12 @@ if(!process.env.AIONE_REALTIME_SESSION_FILE)throw Error('Private synthetic sessi
 const sessions=JSON.parse(await readFile(process.env.AIONE_REALTIME_SESSION_FILE,'utf8'));
 assert.deepEqual(sessions.map(s=>s.personId),['86000','86001','86009']);assert(sessions.every(s=>/^[A-Za-z0-9_-]{43}$/.test(s.token)&&Date.parse(s.expiresAt)>Date.now()));
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox']});
-const pages=[],timings=[],checks=[],errors=[],markers=new Set(),run=Date.now().toString(36),started=Date.now();let report={passed:false,base,run};
+const pages=[],timings=[],checks=[],errors=[],productionAttempts=[],markers=new Set(),run=Date.now().toString(36),started=Date.now();let report={passed:false,base,run};
 await mkdir('preflight-output',{recursive:true});
 try{
  for(const s of sessions){const c=await browser.createBrowserContext();const p=await c.newPage();pages.push(p);await p.setViewport({width:1440,height:1000});
    await p.setCookie({name:'__Host-aione-session',value:s.token,url:base,path:'/',secure:true,httpOnly:true,sameSite:'Lax'});
+   await p.setRequestInterception(true);p.on('request',r=>{if(r.url().includes('aione-backend-current')||new URL(r.url()).hostname==='aione.miwa-happyhouse.com'){productionAttempts.push(new URL(r.url()).origin);void r.abort();}else void r.continue();});
    p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.url().startsWith(base+'/api/v1/discovery/workspace/'))markers.add(r.headers()['x-aione-isolation']||'missing');});
    await p.goto(base+'/index.html#/product-home?view=discovery',{waitUntil:'domcontentloaded'});
    await p.waitForSelector('[data-discovery-state=all]',{timeout:45000});
@@ -48,7 +49,7 @@ try{
  const endDiag=await request(0,ws+'/diagnostics');report.poolAfter=endDiag.body.pool;assert.equal(endDiag.body.pool.waiting,0);assert.equal(endDiag.body.pool.max,3);
  for(let i=0;i<3;i++)await pages[i].screenshot({path:'preflight-output/public-realtime-'+sessions[i].personId+'.png',fullPage:true});
  await request(2,'/api/v1/auth/logout',{});await request(0,ws+'/sources/'+id+'/command',{action:'unclaim'});await pages[2].waitForSelector('[data-realtime=unauthorized]',{timeout:15000});assert.equal(await pages[2].$('[data-object-id]'),null);checks.push('revoked synthetic session disconnects and removes stale business content');
- assert(!markers.has('missing'));assert.deepEqual([...markers],['test_realtime_pr262']);assert.equal(errors.length,0,errors.join(String.fromCharCode(10)));
+ assert.equal(productionAttempts.length,0,'browser attempted production access');assert(!markers.has('missing'));assert.deepEqual([...markers],['test_realtime_pr262']);assert.equal(errors.length,0,errors.join(String.fromCharCode(10)));
  report={...report,passed:timings.every(t=>t.milliseconds<1000),timings,checks,durationSeconds:Math.round((Date.now()-started)/1000),isolationMarkers:[...markers],productionTouched:false};
  assert(report.passed,'public end-to-end latency exceeds 1 second; keep PR unmerged');
 }catch(e){report={...report,error:e.message,timings,checks};throw e;}

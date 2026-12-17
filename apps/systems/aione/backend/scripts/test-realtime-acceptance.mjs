@@ -13,6 +13,8 @@ try{
  if(!(await admin.query("SELECT 1 FROM pg_roles WHERE rolname='aione_selection_candidate'")).rowCount)await admin.query("CREATE ROLE aione_selection_candidate LOGIN PASSWORD 'isolated-local-realtime-only'");
  if(!(await admin.query("SELECT 1 FROM pg_database WHERE datname='aione_selection_candidate'")).rowCount)await admin.query('CREATE DATABASE aione_selection_candidate OWNER aione_selection_candidate');
 }finally{await admin.end();}
+const provision=new pg.Client({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/aione_selection_candidate'});await provision.connect();
+try{await provision.query('CREATE SCHEMA IF NOT EXISTS test_realtime_pr262; REVOKE ALL ON SCHEMA test_realtime_pr262 FROM PUBLIC; GRANT USAGE,CREATE ON SCHEMA test_realtime_pr262 TO aione_selection_candidate');}finally{await provision.end();}
 const pool=new pg.Pool({connectionString:'postgres://aione_selection_candidate:isolated-local-realtime-only@127.0.0.1:15432/aione_selection_candidate',max:3});
 let acceptance,server;
 try{
