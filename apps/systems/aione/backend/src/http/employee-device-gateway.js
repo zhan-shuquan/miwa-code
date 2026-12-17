@@ -1,12 +1,13 @@
 import {Router} from 'express';
+import {realtimeBusinessSync} from './realtime-business-sync.js';
 import {sessionCookie} from './employee-auth.js';
 import {createDeviceAuthorization} from '../auth/device-authorization.js';
 import {createIntakeStore} from '../services/content-intake-service.mjs';
 
 // Mount before general browser authentication: only these exact routes accept
 // anonymous pairing or device credentials. All other business routes stay gated.
-export function createEmployeeDeviceGateway(pool,auth,{origin}) {
-  if(origin!=='https://aione.miwa-happyhouse.com')throw Error('Employee mobile gateway requires the formal origin');
+export function createEmployeeDeviceGateway(pool,auth,{origin,acceptance=false}) {
+  if(origin!=='https://aione.miwa-happyhouse.com'&&!(acceptance&&process.env.AIONE_ACCEPTANCE_ONLY==='true'&&origin==='https://miwa-aione-test-git-fix-discover-80e115-info-64613987s-projects.vercel.app'))throw Error('Employee mobile gateway requires the formal origin');
   if(!auth)throw Error('Employee authentication is required');
   const router=Router(),devices=createDeviceAuthorization(pool,auth,{origin}),store=createIntakeStore(pool);
   const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
@@ -20,6 +21,7 @@ export function createEmployeeDeviceGateway(pool,auth,{origin}) {
   // used by mobile and extension intake. No submission-specific object or query.
   const workspace='/api/v1/discovery/workspace';
   const browser=req=>devices.browser(cookie(req));
+  router.get(workspace+'/events',realtimeBusinessSync(pool,{authenticate:req=>devices.browser(cookie(req),{receipt:false}),origin}));
   router.get(workspace+'/mode',handle(async()=>({enabled:true,production:true,storage:'canonical'})));
   router.get(workspace+'/me',handle(async req=>{
     const a=await browser(req);return {personId:a.personId,name:a.name,role:a.role,canonical:true};

@@ -52,4 +52,16 @@ jobs:
         run: |
           node scripts/test-discovery-closeout.mjs
           node scripts/test-discovery-workspace-integration.mjs
+          node scripts/test-realtime-business-sync.mjs
+          node scripts/test-realtime-acceptance.mjs
+          CHROME_PATH=$(which google-chrome) node scripts/test-discovery-realtime-browser.mjs
           node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs
+      - name: Upload isolated realtime browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: discovery-realtime-${{ github.run_id }}
+          path: |
+            apps/systems/aione/backend/preflight-output/discovery-realtime.json
+            apps/systems/aione/backend/preflight-output/realtime-*.png
+          if-no-files-found: warn

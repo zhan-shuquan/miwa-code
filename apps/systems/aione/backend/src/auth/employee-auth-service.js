@@ -84,14 +84,14 @@ export function createEmployeeAuthService(pool,{invitationMemberIds=null,allowAc
     if(!result)throw denied();
     return result;
   }
-  async function session(token,{allowActivation=false}={}) {
+  async function session(token,{allowActivation=false,client=pool}={}) {
     if(typeof token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(token))return null;
-    const row=(await pool.query(`SELECT s.*,c.must_change,c.temporary_expires_at FROM aione_auth_sessions s
+    const row=(await client.query(`SELECT s.*,c.must_change,c.temporary_expires_at FROM aione_auth_sessions s
       JOIN aione_auth_credentials c ON c.person_id=s.person_id AND c.auth_epoch=s.auth_epoch
       WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()`,[tokenDigest(token)])).rows[0];
     if(!row || (!allowActivation && row.purpose!=='business'))return null;
     if(row.purpose==='activate' && (!row.temporary_expires_at || new Date(row.temporary_expires_at)<=new Date()))return null;
-    const e=await employee(pool,row.person_id);
+    const e=await employee(client,row.person_id);
     return e?{...row,employee:e,identity:{subjectType:'person',subjectId:e.memberId,personId:e.memberId,displayName:e.name,primaryEmail:e.loginEmail||e.person.primary_email,authSource:row.method,identitySource:'canonical_database'}}:null;
   }
   async function changePassword(token,{currentPassword,newPassword}) {

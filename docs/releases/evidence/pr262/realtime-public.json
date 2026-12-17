@@ -1,0 +1,90 @@
+{
+  "passed": true,
+  "base": "https://miwa-aione-test-git-fix-discover-80e115-info-64613987s-projects.vercel.app",
+  "run": "mxr4yl7g",
+  "diagnostics": {
+    "database": "aione_selection_candidate",
+    "role": "aione_selection_candidate",
+    "schema": "test_realtime_pr262",
+    "revision": "aione-acceptance-api-rt262-2587da261ffc",
+    "pool": {
+      "max": 3,
+      "total": 2,
+      "idle": 1,
+      "waiting": 0
+    }
+  },
+  "recordId": "discovery_b1332aac-2ebd-4630-b5cf-15ef579787c3",
+  "poolAfter": {
+    "max": 3,
+    "total": 3,
+    "idle": 2,
+    "waiting": 0
+  },
+  "timings": [
+    {
+      "iteration": 1,
+      "action": "claim",
+      "milliseconds": 850
+    },
+    {
+      "iteration": 1,
+      "action": "unclaim",
+      "milliseconds": 851
+    },
+    {
+      "iteration": 2,
+      "action": "claim",
+      "milliseconds": 867
+    },
+    {
+      "iteration": 2,
+      "action": "unclaim",
+      "milliseconds": 950
+    },
+    {
+      "iteration": 3,
+      "action": "claim",
+      "milliseconds": 850
+    },
+    {
+      "iteration": 3,
+      "action": "unclaim",
+      "milliseconds": 850
+    },
+    {
+      "iteration": 4,
+      "action": "claim",
+      "milliseconds": 867
+    },
+    {
+      "iteration": 4,
+      "action": "unclaim",
+      "milliseconds": 833
+    },
+    {
+      "iteration": 5,
+      "action": "claim",
+      "milliseconds": 883
+    },
+    {
+      "iteration": 5,
+      "action": "unclaim",
+      "milliseconds": 850
+    }
+  ],
+  "checks": [
+    "five claim/unclaim cycles update all three independent public sessions",
+    "unclaimed count and batch claim eligibility automatically updated",
+    "one concurrent claimant, card/list owner and time, one work session and event",
+    "offline observer reconnects and recovers authoritative state without refresh",
+    "other employee actions preserve unsaved SKU-source link and input focus",
+    "two SSE rotations and idempotent retry preserve updates without duplicate work",
+    "revoked synthetic session disconnects and removes stale business content"
+  ],
+  "durationSeconds": 102,
+  "isolationMarkers": [
+    "test_realtime_pr262"
+  ],
+  "productionTouched": false
+}

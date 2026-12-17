@@ -25,3 +25,6 @@ UI登记只维护在[现有源码](../../apps/systems/aione/js/components/compon
 
 
 最终Review补充（2026-12-17）：[正式Shell锁定标准](../../apps/systems/aione/docs/AIONE_SIDEBAR_ASIDE_LOCK_V1.0.md)仍列出三态；9月5日代码提交只证明实现改变，未找到满足原标准变更纪律的正式替代依据。**不能认定三态要求已正式废止**。Contextual Aside维持VERIFY / COMPATIBILITY_STUB，保留历史测试；证据、风险及后续处理见[最终Review记录](../governance/unified-standards-v1-review-20261217.md)。此结论不影响已有选品页面内的业务Aside，也不授权恢复全局旧UI。
+
+## Realtime Business Sync（2026-12-17，待 Review）
+最小公共传输能力：[后端事务通知](../../apps/systems/aione/backend/src/services/realtime-business-sync.js)、[会话订阅](../../apps/systems/aione/backend/src/http/realtime-business-sync.js)、[浏览器订阅](../../apps/systems/aione/js/services/realtime-business-sync.js)。仅接入商品发现认领/取消认领，复用既有业务事件及 sources 查询，不替代通知中心、不新增工作成果对象。使用和验收限制见[Review](../releases/discovery-realtime-review-20261217.md)。UI Registry 及原运行 Contract 不变。

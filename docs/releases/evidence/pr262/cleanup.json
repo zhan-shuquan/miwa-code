@@ -1,0 +1,28 @@
+{
+  "dateJapan": "2026-12-17",
+  "source": "Cloud Shell guarded SQL result; aggregate only",
+  "instance": "miwa-aione:asia-northeast1:aione-pg-dev",
+  "database": "aione_selection_candidate",
+  "candidateRole": "aione_selection_candidate",
+  "schema": "test_realtime_pr262",
+  "grantVerified": {"usage": true, "create": true, "databaseCreate": false},
+  "result": "CLEANED_AND_REVOKED",
+  "revokeVerifiedBeforeDrop": {"usage": false, "create": false},
+  "testTableCountsBeforeRemoval": {
+    "people": 3,
+    "aione_auth_credentials": 3,
+    "aione_auth_sessions": 3,
+    "discovery_records": 2,
+    "discovery_events": 21,
+    "discovery_requests": 21,
+    "product_opportunities": 0
+  },
+  "otherSchemaAclUnchanged": true,
+  "outsideSchemaObjectsUnchanged": true,
+  "databaseCreate": false,
+  "testSchemaRemoved": true,
+  "realtime262TagRemoved": true,
+  "candidateDefaultTraffic": {"aione-acceptance-api-security-c5c8e930": 100},
+  "privateSyntheticCookieFilesRemoved": true,
+  "postCleanupPreviewDiagnostic": {"status": 502, "error": "aione_bridge_upstream_failed", "productionFallback": false}
+}
