@@ -1,0 +1,56 @@
+# 统一建设标准 V1.0｜Review 验收记录
+
+日期：2026-12-17。范围：A01–A07；仅分支/PR交付，等待Review，不合并、不部署。
+
+## 起始基线与边界
+
+- main起始及提交前复核：`16575dff39b7af2bb9ad825a384a76c17ae3299b`。
+- Branch：`feat/aione-unified-standards-v1`。最终提交SHA及PR以Git/PR记录为准，不在正文制造自引用版本。
+- 独立worktree；其他开发分支、未提交成果及项目sources未修改。
+- 未访问生产数据库、未执行ERP写入、未改Schema/环境变量/密钥/权限/云资源，无新费用。未启动业务开发。
+
+## 交付文件与结果
+
+|文件|作用|
+|---|---|
+|`docs/standards/unified-construction-v1.md`|五部分正式标准及路线图，具体业务Freeze优先|
+|`docs/standards/standards-index.json`|唯一索引，范围/状态/版本/路径/替代/验收依据/实施状态独立登记|
+|`docs/standards/component-reuse.md`|登记说明、服务源码引用和真实能力边界，不是第二份UI注册表|
+|`AGENTS.md`、`README.md`|最小开发入口及七项开发前置声明|
+|`docs/governance/AIONE_CURRENT_RUNTIME_BASELINE_V1.0.md`|V1.2定向替代错误数据库与清理条款；保护aione-pg-dev|
+|`docs/governance/discovery-deprecated-current.md`|直接引用12月12日CURRENT，恢复认领/1688关联/自动完成的定义地位|
+|`apps/systems/aione/js/components/component-registry.js`|兼容补全16项已有源码登记；保留9项旧Contract|
+|`tools/aione-release-checks/verify-governance.mjs`|路径、CURRENT范围、已知错误定义、元数据及兼容检查|
+|`tools/aione-release-checks/verify-governance.test.mjs`|22项正负例及起始main Contract快照核对|
+|`tools/aione-release-checks/fixtures/component-registry-legacy.json`|9项旧Contract测试快照，不是生产注册表|
+|`.github/workflows/aione-current-baseline-guard.yml`|仅增加Node检查；取完整Git历史供固定基线快照校验，所有原检查保留|
+|本文件|结果、限制、下一批准备|
+
+## 实际检查
+
+- PASS：`node --test tools/aione-release-checks/verify-governance.test.mjs`，22/22，包括错路径、重复CURRENT、缺元数据、旧ID/requiredBy/顺序/platform变更、正式库误退役、认领误退役等拒绝案例。
+- PASS：`node tools/aione-release-checks/verify-governance.mjs`。
+- PASS：`node --check apps/systems/aione/js/components/component-registry.js`。
+- PASS：使用现有锁定ESLint 9.39.1及现有recommended配置检查本批3个JS/MJS文件；未安装或升级业务依赖。
+- PASS：`git diff --check`；新文档链接存在；原Baseline Guard从首个原检查起正文完整保留。
+- PASS：旧注册表fixture与起始main实际对象完全一致；查询函数仍返回同一登记对象，未知ID返回null，顶层freeze保留。
+- 已有失败：`node apps/systems/aione/tests/verify-level2-foundation-v1.4.mjs`，`Contextual Aside缺hidden`。起始main的该测试、Aside JS及CSS均与本分支逐字一致；失败不由本批造成。原测试未删改，原CI也没有该调用。本批不恢复已移除的旧Aside，不将此项记为PASS。
+- 未执行：生产页面、数据库、ERP、云端发布验收（本批明确禁止）；全站Build/全仓Type Check（没有业务实现或构建配置变更，不声称全仓类型安全）。Docker镜像与原Baseline Guard完整执行结果由PR CI记录。
+
+## 业务影响与未决事项
+
+没有改业务页面、数据字段、执行逻辑、导航或视觉Token。注册表只扩充元数据和已有能力登记；调用Contract保持兼容。没有将本次标准变更部署到正式环境。
+
+索引覆盖本批核验标准及直接依赖，不冒充全Repo标准审计。相邻scope语义重叠、正文与源码业务语义仍需Review，检查器不作AI推断。
+
+Contextual Aside仅兼容占位，已登记VERIFY；Object Action Controls存在源码但未检出直接调用，已登记VERIFY；商品表单布局不是通用表单引擎。任务、通知、互动、AI、知识服务只提供现有引用及待核验边界，不宣称平台闭环已完成。
+
+旧基础母版测试与Aside现状不一致，作为Review待确认项；本批不修改UI或删除测试。是否调整该历史验收约束，需要对应Page Type/Platform Freeze依据，不在本批扩展处理。
+
+## 下一批必要准备（未启动）
+
+样品采购专项：读取有效样品/选品Freeze及现有任务、SKU参考价、草稿保存服务；明确采购、到样、测样、确认选品的人员、状态、必填条件、回填证据及隔离Preview验收，保护已登记实际价格和历史贡献。
+
+ERPNext商品一览专项：先锁定只读接口/字段、真实主数据映射、分页搜索和详情Contract、现有权限及失败处理；复用列表/对象母版，不开生产写入、不把规划当完成。
+
+只有Review通过并获得相应批次授权后才推进后续业务。当前PR等待经营者及总工程师Review。

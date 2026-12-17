@@ -17,6 +17,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node for deterministic governance checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify standards and compatible component registry
+        run: |
+          node --test tools/aione-release-checks/verify-governance.test.mjs
+          node tools/aione-release-checks/verify-governance.mjs
 
       - name: Verify deployment Python in the actual Cloud SDK image
         shell: bash

@@ -1,0 +1,53 @@
+{
+  "pageHeader": {
+    "id": "page-header",
+    "requiredBy": [
+      "standard-business",
+      "content"
+    ]
+  },
+  "horizontalRail": {
+    "id": "horizontal-rail"
+  },
+  "typeRail": {
+    "id": "type-rail"
+  },
+  "flow": {
+    "id": "flow"
+  },
+  "coreMetrics": {
+    "id": "core-metrics"
+  },
+  "universalWorkspace": {
+    "id": "universal-workspace",
+    "requiredBy": [
+      "standard-business",
+      "content"
+    ]
+  },
+  "objectPresenter": {
+    "id": "object-presenter"
+  },
+  "miwaNineElements": {
+    "id": "miwa-nine-elements",
+    "requiredBy": [
+      "standard-business",
+      "content"
+    ],
+    "fixedOrder": [
+      "目标",
+      "人",
+      "物",
+      "事",
+      "平台",
+      "时间",
+      "钱",
+      "信息",
+      "结果"
+    ]
+  },
+  "contextualAside": {
+    "id": "contextual-aside",
+    "platform": true
+  }
+}

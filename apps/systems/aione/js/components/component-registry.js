@@ -1,3 +1,298 @@
-/* AIONE Component Registry｜标准组件唯一清单 */
-export const COMPONENT_REGISTRY=Object.freeze({pageHeader:{id:"page-header",requiredBy:["standard-business","content"]},horizontalRail:{id:"horizontal-rail"},typeRail:{id:"type-rail"},flow:{id:"flow"},coreMetrics:{id:"core-metrics"},universalWorkspace:{id:"universal-workspace",requiredBy:["standard-business","content"]},objectPresenter:{id:"object-presenter"},miwaNineElements:{id:"miwa-nine-elements",requiredBy:["standard-business","content"],fixedOrder:["目标","人","物","事","平台","时间","钱","信息","结果"]},contextualAside:{id:"contextual-aside",platform:true}});
+/* AIONE Component Registry｜唯一UI登记；元数据不代表上线验收。 */
+export const COMPONENT_REGISTRY=Object.freeze({
+  "pageHeader": {
+    "id": "page-header",
+    "requiredBy": [
+      "standard-business",
+      "content"
+    ],
+    "category": "shared",
+    "responsibility": "页标题与帮助操作",
+    "source": "apps/systems/aione/js/components/page-header.js",
+    "contract": "只渲染标题/图标/操作，不拥有业务保存",
+    "dependencies": [
+      "apps/systems/aione/js/config/semantic-icons.js"
+    ],
+    "usage": [
+      "apps/systems/aione/js/pages/business-page-template.js",
+      "apps/systems/aione/js/pages/content-page-template.js",
+      "apps/systems/aione/js/pages/product-home-current.js",
+      "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "horizontalRail": {
+    "id": "horizontal-rail",
+    "category": "shared",
+    "responsibility": "横向滚动轨道",
+    "source": "apps/systems/aione/js/components/horizontal-rail.js",
+    "contract": "滚动与绑定已有轨道，不改变导航定义",
+    "dependencies": [],
+    "usage": [
+      "apps/systems/aione/js/pages/business-page-template.js",
+      "apps/systems/aione/js/pages/content-page-template.js",
+      "apps/systems/aione/js/pages/notifications.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "typeRail": {
+    "id": "type-rail",
+    "category": "shared",
+    "responsibility": "类型轨道",
+    "source": "apps/systems/aione/js/components/type-rail.js",
+    "contract": "按items/options渲染，状态由调用方提供",
+    "dependencies": [],
+    "usage": [
+      "apps/systems/aione/js/pages/business-page-template.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "flow": {
+    "id": "flow",
+    "category": "shared",
+    "responsibility": "流程展示",
+    "source": "apps/systems/aione/js/components/flow-component.js",
+    "contract": "步骤和计数由调用方提供，不执行状态迁移",
+    "dependencies": [],
+    "usage": [
+      "apps/systems/aione/js/pages/business-page-template.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "coreMetrics": {
+    "id": "core-metrics",
+    "category": "shared",
+    "responsibility": "核心指标展示",
+    "source": "apps/systems/aione/js/components/core-metrics.js",
+    "contract": "展示传入指标，不生成业务事实",
+    "dependencies": [],
+    "usage": [
+      "apps/systems/aione/js/pages/business-page-template.js",
+      "apps/systems/aione/js/pages/content-page-template.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "universalWorkspace": {
+    "id": "universal-workspace",
+    "requiredBy": [
+      "standard-business",
+      "content"
+    ],
+    "category": "shared",
+    "responsibility": "搜索筛选排序批量及视图容器",
+    "source": "apps/systems/aione/js/components/universal-workspace.js",
+    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责",
+    "dependencies": [
+      "apps/systems/aione/js/components/object-presenter.js",
+      "apps/systems/aione/js/components/view-registry.js",
+      "apps/systems/aione/js/components/workspace-batch-selection.js"
+    ],
+    "usage": [
+      "apps/systems/aione/js/pages/business-page-template.js",
+      "apps/systems/aione/js/pages/content-page-template.js",
+      "apps/systems/aione/js/pages/selection-workbench.js",
+      "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "objectPresenter": {
+    "id": "object-presenter",
+    "category": "shared",
+    "responsibility": "同一对象卡片与列表呈现",
+    "source": "apps/systems/aione/js/components/object-presenter.js",
+    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供",
+    "dependencies": [
+      "apps/systems/aione/js/config/semantic-icons.js"
+    ],
+    "usage": [
+      "apps/systems/aione/js/components/universal-workspace.js",
+      "apps/systems/aione/js/pages/business-page-template.js",
+      "apps/systems/aione/js/pages/content-page-template.js",
+      "apps/systems/aione/js/pages/selection-workbench.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "miwaNineElements": {
+    "id": "miwa-nine-elements",
+    "requiredBy": [
+      "standard-business",
+      "content"
+    ],
+    fixedOrder:["目标","人","物","事","平台","时间","钱","信息","结果"],
+    "category": "shared",
+    "responsibility": "九要素及知识入口",
+    "source": "apps/systems/aione/js/components/miwa-nine-elements.js",
+    "contract": "固定目标人其他要素顺序不变，不改知识路由",
+    "dependencies": [
+      "apps/systems/aione/js/config/miwa-nine-elements.js"
+    ],
+    "usage": [
+      "apps/systems/aione/js/config/business-page-definitions.js",
+      "apps/systems/aione/js/fields/field-standard.js",
+      "apps/systems/aione/js/pages/business-page-template.js",
+      "apps/systems/aione/js/pages/content-page-template.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "contextualAside": {
+    "id": "contextual-aside",
+    "platform": true,
+    "category": "platform",
+    "responsibility": "平台上下文侧栏",
+    "source": "apps/systems/aione/js/shell/aside.js",
+    "contract": "当前源码为隐藏占位及兼容空方法，不宣称三态Contextual Aside已实现",
+    "dependencies": [],
+    "usage": [
+      "apps/systems/aione/js/miwa-system.js"
+    ],
+    "reuse": "VERIFY",
+    "implementationStatus": "COMPATIBILITY_STUB",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "appShell": {
+    "id": "app-shell",
+    "category": "platform",
+    "responsibility": "五区装配及路由",
+    "source": "apps/systems/aione/js/miwa-system.js",
+    "contract": "保留现有Shell、12之家及导航注册，不作为单页补丁入口",
+    "dependencies": [
+      "apps/systems/aione/js/auth/preview-activity.js",
+      "apps/systems/aione/js/auth/preview-auth.js",
+      "apps/systems/aione/js/config/business-navigation.js",
+      "apps/systems/aione/js/config/route-registry.js",
+      "apps/systems/aione/js/config/system-config.js",
+      "apps/systems/aione/js/core/component-loader.js",
+      "apps/systems/aione/js/data/collaboration-store.js",
+      "apps/systems/aione/js/data/notification-store.js",
+      "apps/systems/aione/js/pages/business-page-template.js",
+      "apps/systems/aione/js/pages/content-page-template.js",
+      "apps/systems/aione/js/pages/miwa-calendar.js",
+      "apps/systems/aione/js/pages/notification-detail.js",
+      "apps/systems/aione/js/pages/notifications.js",
+      "apps/systems/aione/js/pages/product-home-current.js",
+      "apps/systems/aione/js/pages/sampling-workbench.js",
+      "apps/systems/aione/js/shell/aside.js",
+      "apps/systems/aione/js/shell/footer.js",
+      "apps/systems/aione/js/shell/header.js",
+      "apps/systems/aione/js/shell/local-environment.js",
+      "apps/systems/aione/js/shell/platform-context.js",
+      "apps/systems/aione/js/shell/system-settings.js"
+    ],
+    "usage": ["apps/systems/aione/index.html"],
+    "reuse": "KEEP",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "level2Template": {
+    "id": "level2-template",
+    "category": "template",
+    "responsibility": "二级页面共享挂载母版",
+    "source": "apps/systems/aione/js/templates/level2-empty-base.js",
+    "contract": "mountLevel2EmptyBase返回既有slots/context，不内置业务保存",
+    "dependencies": [],
+    "usage": [
+      "apps/systems/aione/js/pages/business-page-template.js",
+      "apps/systems/aione/js/pages/content-page-template.js",
+      "apps/systems/aione/js/pages/miwa-company-home.js",
+      "apps/systems/aione/js/pages/selection-workbench.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "objectActionControls": {
+    "id": "object-action-controls",
+    "category": "shared",
+    "responsibility": "对象按钮与批量动作条",
+    "source": "apps/systems/aione/js/components/object-action-controls.js",
+    "contract": "调用方和后端仍须校验权限及状态，组件不授予权限",
+    "dependencies": [],
+    "usage": [],
+    "reuse": "VERIFY",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。 未检出直接模块调用，使用状态需定向Review。"
+  },
+  "productInfoForm": {
+    "id": "product-info-form",
+    "category": "business",
+    "responsibility": "现有商品资料表单布局",
+    "source": "apps/systems/aione/js/components/product-info-layout.js",
+    "contract": "arrangeProductInfo整理现有表单，不是通用表单引擎",
+    "dependencies": [],
+    "usage": [
+      "apps/systems/aione/js/pages/selection-workspace.js"
+    ],
+    "reuse": "VERIFY",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "selectionSpecifications": {
+    "id": "selection-specifications",
+    "category": "business",
+    "responsibility": "规格与SKU编辑",
+    "source": "apps/systems/aione/js/components/selection-specifications.js",
+    "contract": "mountSpecifications依赖现有getData/api/guarded，草稿行键不是ERP正式SKU号",
+    "dependencies": [
+      "apps/systems/aione/js/services/selection-specification-fill.js"
+    ],
+    "usage": [
+      "apps/systems/aione/backend/src/routes/selection-workspace.js",
+      "apps/systems/aione/backend/src/services/selection-workspace-contract.js",
+      "apps/systems/aione/js/pages/selection-workspace.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "fileIntake": {
+    "id": "file-intake",
+    "category": "shared",
+    "responsibility": "文件选择及拖放入口",
+    "source": "apps/systems/aione/js/components/file-intake.js",
+    "contract": "bindFileIntake回调onFiles；业务解析/落库仍由导入服务执行",
+    "dependencies": [],
+    "usage": [
+      "apps/systems/aione/js/components/market-research-workspace.js",
+      "apps/systems/aione/js/components/selection-assessment-workspace.js",
+      "apps/systems/aione/js/pages/selection-pool.js",
+      "apps/systems/aione/js/pages/selection-workspace.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  },
+  "semanticIcons": {
+    "id": "semantic-icons",
+    "category": "basic",
+    "responsibility": "语义图标映射及渲染",
+    "source": "apps/systems/aione/js/config/semantic-icons.js",
+    "contract": "renderSemanticIcons使用已有图标定义，不新增视觉Token",
+    "dependencies": [],
+    "usage": [
+      "apps/systems/aione/js/components/object-presenter.js",
+      "apps/systems/aione/js/components/page-header.js",
+      "apps/systems/aione/js/pages/category-center-preview.js",
+      "apps/systems/aione/js/pages/miwa-business-home-book.js"
+    ],
+    "reuse": "REUSE",
+    "implementationStatus": "SOURCE_PRESENT",
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
+  }
+});
 export function getComponentDefinition(id){return Object.values(COMPONENT_REGISTRY).find((item)=>item.id===id)||null}

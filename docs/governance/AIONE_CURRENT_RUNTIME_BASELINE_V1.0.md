@@ -1,7 +1,7 @@
-# AIONE CURRENT Runtime Baseline V1.1
+# AIONE CURRENT Runtime Baseline V1.2
 
 状态：CURRENT / GOVERNANCE
-生效日期：2026-09-09
+修订日期：2026-12-17（定向修正文档；未操作生产环境）
 适用项目：美和AIONE一体化工作平台
 
 ## 唯一 CURRENT
@@ -13,7 +13,7 @@ Domain         https://aione.miwa-happyhouse.com
 Frontend       Vercel production
 API Binding    same-origin /api/*
 Cloud Run      aione-backend-current
-Cloud SQL      aione-postgres
+Cloud SQL      aione-pg-dev
 Database       aione
 Runtime SA     aione-runtime@miwa-aione.iam.gserviceaccount.com
 DB Baseline    data-code/current/0001_aione_current_baseline.sql
@@ -57,7 +57,7 @@ aione-backend-current
 唯一 CURRENT Cloud SQL：
 
 ```text
-aione-postgres
+aione-pg-dev
 Database: aione
 Runtime user: aione_app
 ```
@@ -71,13 +71,12 @@ aione-backend
 aione-backend-dev
 aione-backend-pgdev-check
 aione-backend-v190
-aione-pg-dev
 旧 v1.9.x runtime
 旧 Preview runtime
 旧数据库 migration chain
 ```
 
-验证 CURRENT 完成后应从 Google Cloud 清理不再需要的历史 Service / Job / Cloud SQL，避免再次形成多基线。
+以上仅标识退役运行定义，不构成资源删除授权。历史资源必须核对有效依赖、数据与备份并获得单独确认后才可清理。aione-pg-dev 是受保护正式数据库，禁止列为待清理资源；现有验收环境也不能据此停机或删除。
 
 ## 开发与运维方式
 
@@ -95,29 +94,16 @@ Cloud Shell 只作为 bootstrap、break-glass 和故障排查入口。重复技�
 
 临时分支如确有必要：创建 → 验证 → 合并 main → 立即删除，不长期保留。
 
-## 当前 P0 业务主线
+## 业务定义边界
 
-```text
-1688 Excel
-→ 自动解析
-→ AI筛选
-→ 选品一览
-→ Product
-→ SKU
-→ AI设计
-→ Product Asset
-→ Listing
-→ 乐天上架
-```
-
-第二阶段：
-
-```text
-运营 → 订单 → 采购 → 补货/库存 → 客服
-```
-
-自动化为默认路径；人工页面主要承担查看、纠正、确认与异常处理。
+本文件仅定义运行基线，不另建业务路线图。业务流程以[正式标准索引](../standards/standards-index.json)指向的具体有效 Product Freeze 为准。原有“AI筛选→AI设计→上架”的阶段性描述不代表当前已实现功能或本批开发授权。
 
 ## Governance Gate
 
 只有本文件定义的这一套 Runtime 可以被称为 CURRENT。拓扑发生正式变化时，必须先更新本文件，再更新自动化与代码；禁止先创建第二套运行定义后再补文档。
+
+## V1.2 替代关系与证据
+
+依据 [2026-12-11 已确认 ADR](../architecture/ADR-20261211-defer-production-erp-migration.md)、[既有 Cloud SQL 基线](AIONE_CLOUD_SQL_INSTANCE_BASELINE_V1.0.md)及 [CURRENT Baseline Guard](../../.github/workflows/aione-current-baseline-guard.yml)，替代 V1.1 中 Cloud SQL=aione-postgres 及将 aione-pg-dev 列入 Deprecated 的错误条款。旧正文由 Git 保留。
+
+本文件不替代上述 ADR 的 ERP 保留、费用及授权边界，也不重做云端验收。历史 Cloud SQL 文档中的数量、迁移版本和 NOT YET PROVEN 是当时的检查快照，不是当前生产数据盘点。拓扑变更仍需明确授权、证据及同步文档。
