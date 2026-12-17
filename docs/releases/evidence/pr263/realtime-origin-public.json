@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "base": "https://miwa-aione-test-git-fix-discover-7c6463-info-64613987s-projects.vercel.app",
+  "diagnostics": {
+    "database": "aione_selection_candidate",
+    "role": "aione_selection_candidate",
+    "schema": "test_realtime_pr262",
+    "revision": "aione-acceptance-api-rt262-65ad541a5d31",
+    "pool": {
+      "max": 3,
+      "total": 2,
+      "idle": 1,
+      "waiting": 0
+    }
+  },
+  "results": [
+    {
+      "name": "same-origin",
+      "status": 200,
+      "revision": "aione-acceptance-api-rt262-65ad541a5d31"
+    },
+    {
+      "name": "wrong-origin",
+      "status": 403,
+      "revision": "aione-acceptance-api-rt262-65ad541a5d31"
+    },
+    {
+      "name": "cross-site",
+      "status": 403,
+      "revision": "aione-acceptance-api-rt262-65ad541a5d31"
+    },
+    {
+      "name": "null-origin",
+      "status": 403,
+      "revision": "aione-acceptance-api-rt262-65ad541a5d31"
+    },
+    {
+      "name": "no-session",
+      "status": 401,
+      "revision": "aione-acceptance-api-rt262-65ad541a5d31"
+    },
+    {
+      "name": "native-browser-404-then-real-cloud-recovery",
+      "state": "connected",
+      "manualRefresh": false
+    }
+  ],
+  "productionRequests": []
+}

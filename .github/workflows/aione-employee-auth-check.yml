@@ -55,6 +55,7 @@ jobs:
           node scripts/test-realtime-business-sync.mjs
           node scripts/test-realtime-acceptance.mjs
           CHROME_PATH=$(which google-chrome) node scripts/test-discovery-realtime-browser.mjs
+          CHROME_PATH=$(which google-chrome) node scripts/test-realtime-rollout-recovery.mjs
           node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs
       - name: Upload isolated realtime browser evidence
         if: always()

@@ -3,11 +3,12 @@ import {realtimeBusinessSync} from './realtime-business-sync.js';
 import {sessionCookie} from './employee-auth.js';
 import {createDeviceAuthorization} from '../auth/device-authorization.js';
 import {createIntakeStore} from '../services/content-intake-service.mjs';
+import {acceptanceOrigins} from '../services/realtime-acceptance-fixture.js';
 
 // Mount before general browser authentication: only these exact routes accept
 // anonymous pairing or device credentials. All other business routes stay gated.
 export function createEmployeeDeviceGateway(pool,auth,{origin,acceptance=false}) {
-  if(origin!=='https://aione.miwa-happyhouse.com'&&!(acceptance&&process.env.AIONE_ACCEPTANCE_ONLY==='true'&&origin==='https://miwa-aione-test-git-fix-discover-80e115-info-64613987s-projects.vercel.app'))throw Error('Employee mobile gateway requires the formal origin');
+  if(origin!=='https://aione.miwa-happyhouse.com'&&!(acceptance&&process.env.AIONE_ACCEPTANCE_ONLY==='true'&&acceptanceOrigins.includes(origin)))throw Error('Employee mobile gateway requires the formal origin');
   if(!auth)throw Error('Employee authentication is required');
   const router=Router(),devices=createDeviceAuthorization(pool,auth,{origin}),store=createIntakeStore(pool);
   const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
