@@ -2,6 +2,8 @@
 
 基线：main `f5af19af6184db7406f887d570daa0eee18c9fa5`。分支：`feat/discovery-action-workspace`。本批不合并、不部署正式环境。
 
+PR：[265](https://github.com/zhan-shuquan/miwa-code/pull/265)。[卡片截图](evidence/discovery-action-workspace/cards.png)、[列表截图](evidence/discovery-action-workspace/list.png)、[浏览器结果](evidence/discovery-action-workspace/result.json)。本机隔离Preview：`http://127.0.0.1:19364/preview-as?member=86000`，86001将参数换为86001；两者为合成会话，无需密码，只供当前电脑体验。
+
 ## 实现
 
 - 更新现有商品发现CURRENT和平台业务列表标准，无第二份产品CURRENT。
