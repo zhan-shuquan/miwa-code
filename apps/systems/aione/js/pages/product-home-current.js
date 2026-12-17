@@ -27,6 +27,6 @@ export async function initProductHomeCurrent() {
   document.querySelectorAll('a[href*="knowledge-home"]').forEach(link=>{
     if(link.href.includes('type=')&&!link.href.includes('focus='))link.href+='&focus=KNOW-AIONE-PRODUCT-DAILY-OPERATIONS';
   });
-  window.dispatchEvent(new CustomEvent('aione:page-aside-context',{detail:{state:'hidden'}}));
+  if(route.view!=='discovery')window.dispatchEvent(new CustomEvent('aione:page-aside-context',{detail:{state:'hidden'}}));
   return true;
 }

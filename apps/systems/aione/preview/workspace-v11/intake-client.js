@@ -1,5 +1,6 @@
 import {subscribeBusinessSync} from '../../js/services/realtime-business-sync.js';
 import {mountDiscoveryChannels} from './discovery-channels.js';
+import {mountAsideContent} from '../../js/shell/aside.js';
 import { mountDiscoveryWorkspace } from "./discovery-workspace.js";
 import { receiveBrowserHandoff } from "./browser-handoff.js";
 import {resolveEmployeeLogin} from '../../js/auth/employee-login.js';
@@ -43,9 +44,9 @@ const api = async (path, options = {}) => {
 export async function mountPersistentDiscovery(root, { scope, modal }) {
 
 
-  let collection, channelModule, realtime,requestVersion=0,appliedVersion=0;
+  let collection, channelModule, releaseChannels, realtime,requestVersion=0,appliedVersion=0;
   async function readRows(){const version=++requestVersion;const result=await api("sources");if(version>=appliedVersion){appliedVersion=version;rows=result.records;}return result;}
-  const lifetime=new MutationObserver(()=>{if(!root.isConnected){realtime?.close();lifetime.disconnect();}});
+  const lifetime=new MutationObserver(()=>{if(!root.isConnected){realtime?.close();releaseChannels?.();lifetime.disconnect();}});
   lifetime.observe(document.body,{childList:true,subtree:true});
   let me,
     rows = [];
@@ -148,8 +149,8 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
     }
   }
   function draw() {
-    if(!me){host.replaceChildren();collection=null;channelModule?.remove();channelModule=null;return;}
-    if(!channelModule){channelModule=document.createElement("div");channelModule.dataset.discoveryChannels="";host.before(channelModule);mountDiscoveryChannels(channelModule,{modal,onAdd:()=>add()});}
+    if(!me){host.replaceChildren();collection=null;releaseChannels?.();releaseChannels=null;channelModule?.remove();channelModule=null;return;}
+    if(!channelModule){channelModule=document.createElement("div");channelModule.dataset.discoveryChannels="";host.before(channelModule);mountDiscoveryChannels(channelModule,{modal,onAdd:()=>add()});releaseChannels=mountAsideContent({element:channelModule,title:'商品发现渠道',key:'discovery-channels',personId:me.personId});}
     if(!collection) collection=mountDiscoveryWorkspace({root,host,me,modal,command,reload:load,
       submit:(text,key)=>api('sources',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({text})}),
       fetchRecords:async()=>(await api('sources')).records,

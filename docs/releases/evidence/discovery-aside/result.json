@@ -1,0 +1,16 @@
+{
+  "checks": [
+    "original channel catalogue, URLs and logos in single 300px independently scrolling Shell Aside",
+    "collapse expands Main by 260px and persists after reload",
+    "preferences isolated per person",
+    "existing SSE consumer updates three presentation states and retains unsaved link; synthetic claim/unclaim callbacks unchanged",
+    "same public action renderer in card and list",
+    "manual add preserved (memory fixture only)",
+    "1280px Desktop no horizontal page overflow",
+    "existing sub-1100 layout retains original Main channel nodes",
+    "route exit releases Aside; no second sidebar on other pages"
+  ],
+  "errors": [],
+  "externalRequestsBlocked": 4,
+  "scope": "local synthetic Desktop UI; no public concurrency or production writes"
+}

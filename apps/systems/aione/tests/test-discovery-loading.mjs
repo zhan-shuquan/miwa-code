@@ -9,7 +9,7 @@ function fixture(){
  class MutationObserver{observe(){}disconnect(){}}
  const context=vm.createContext({location:{hostname:'aione.miwa-happyhouse.com'},document:{body:{},createElement:()=>new Element()},MutationObserver,subscribeBusinessSync:options=>{subscriptions.push(options);return {close(){}};},FormData,AbortSignal,crypto,console,
  fetch:(url,options)=>new Promise((resolve,reject)=>requests.push({url,options,resolve:b=>resolve({ok:true,json:async()=>b}),reject})),
- mountDiscoveryChannels:()=>{},mountDiscoveryWorkspace:()=>({setItems:r=>draws.push(r)}),receiveBrowserHandoff:async()=>{},resolveEmployeeLogin:async()=>{}});
+ mountAsideContent:()=>()=>{},mountDiscoveryChannels:()=>{},mountDiscoveryWorkspace:()=>({setItems:r=>draws.push(r)}),receiveBrowserHandoff:async()=>{},resolveEmployeeLogin:async()=>{}});
  vm.runInContext(source,context);return {nodes,root,host,add,requests,draws,subscriptions,context};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
