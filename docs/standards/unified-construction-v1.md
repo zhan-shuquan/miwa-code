@@ -24,6 +24,14 @@
 - 搜索、筛选、排序、批量操作及状态反馈复用现有能力；列表遵循[平台列表标准](../design-system/business-list-standard-current.md)，导入导出遵循[现有标准](discovery-import-export-current.md)。
 - 本批不修改页面、导航、视觉 Token 或业务交互。
 
+### 当前终端开发与验收约束（2026-12-17经营者确认）
+
+- 当前以 **Desktop Web（电脑端网页）** 为主要开发及验收目标。
+- **Mobile Web（手机端网页）、平板端专项适配、PWA及独立APP暂缓建设**，不作为本阶段新增开发范围。
+- 保留现有响应式能力；不因本约束新增或删除手机端专用实现，不改现有UI。
+- 业务对象、API、权限、业务规则及公共组件契约保持终端无关，不把电脑端展示假设写入公共业务契约。
+- 手机端专项建设须由经营者另行确认。暂缓专项建设不等于废弃现有手机业务或取消已经有效的兼容性约束。
+
 ## Component System
 
 - [现有 Component Registry](../../apps/systems/aione/js/components/component-registry.js) 是 UI 组件唯一登记处；分为平台框架、页面母版、共享组件、业务组件、基础元素。
@@ -42,6 +50,8 @@
 - 运行资源以[当前运行基线](../governance/AIONE_CURRENT_RUNTIME_BASELINE_V1.0.md)及[2026-12-11 ADR](../architecture/ADR-20261211-defer-production-erp-migration.md)为准；aione-pg-dev 是受保护正式库，不按名称清理。
 
 ## Development Roadmap
+
+各阶段当前均以Desktop Web电脑端网页为主要开发及验收目标，遵循上文终端约束。Mobile Web、平板专项适配、PWA及独立APP暂缓，经营者另行确认后再纳入路线图；不影响现有响应式能力及终端无关公共契约。
 
 1. 本批：标准归档、CURRENT 冲突修正、公共组件登记及治理门禁。
 2. 下一批：样品采购、到货、测样、选品确认真实闭环；并行专项为 ERPNext 真实商品读取、商品一览、搜索与详情。

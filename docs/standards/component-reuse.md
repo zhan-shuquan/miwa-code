@@ -22,3 +22,6 @@ UI登记只维护在[现有源码](../../apps/systems/aione/js/components/compon
 检查器验证源码、依赖及使用路径存在；不推断使用率、不替代浏览器验收。现有基础母版检查继续执行，不删测试。没有通用表单引擎或其他能力的充分证据时，只登记现有业务布局并标记VERIFY，不能填写BUILD后直接开发。
 
 已核对的历史偏差：`verify-level2-foundation-v1.4.mjs`要求Aside三态CSS，而起始main中的`js/shell/aside.js`与`css/shell/aside.css`已是隐藏占位。该旧测试当前失败，不是本批回归；未删除、修改或绕过既有测试。Contextual Aside登记为COMPATIBILITY_STUB / VERIFY，不在本批恢复旧UI。Object Action Controls源码存在，但未检出直接调用，同样标记VERIFY。
+
+
+最终Review补充（2026-12-17）：[正式Shell锁定标准](../../apps/systems/aione/docs/AIONE_SIDEBAR_ASIDE_LOCK_V1.0.md)仍列出三态；9月5日代码提交只证明实现改变，未找到满足原标准变更纪律的正式替代依据。**不能认定三态要求已正式废止**。Contextual Aside维持VERIFY / COMPATIBILITY_STUB，保留历史测试；证据、风险及后续处理见[最终Review记录](../governance/unified-standards-v1-review-20261217.md)。此结论不影响已有选品页面内的业务Aside，也不授权恢复全局旧UI。

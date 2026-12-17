@@ -55,3 +55,43 @@ Contextual Aside仅兼容占位，已登记VERIFY；Object Action Controls存在
 ERPNext商品一览专项：先锁定只读接口/字段、真实主数据映射、分页搜索和详情Contract、现有权限及失败处理；复用列表/对象母版，不开生产写入、不把规划当完成。
 
 只有Review通过并获得相应批次授权后才推进后续业务。当前PR等待经营者及总工程师Review。
+
+
+## PR #261 最终Review补充（2026-12-17）
+
+### 终端范围与本次最小变更
+
+现有统一建设标准的Design System及Development Roadmap已归档经营者本次确认的Desktop Web优先约束：手机网页、平板专项适配、PWA及独立APP暂缓；保留现有响应式，不新增/删除手机专用实现；对象、API、权限、规则和公共组件契约终端无关；手机专项另行确认。
+
+本次追加只修改本报告、统一建设标准、原索引的验收依据引用和组件复用说明这4份文档/索引。未增加标准副本，未修改UI、注册表源码、测试、CI、业务逻辑或生产配置。
+
+### Contextual Aside证据与判定
+
+|层级|读取依据|核验结果|
+|---|---|---|
+|Platform Freeze层|[正式Sidebar / Aside锁定标准V1.0](../../apps/systems/aione/docs/AIONE_SIDEBAR_ASIDE_LOCK_V1.0.md)，2026-08-24，正式锁定，第2、4节|允许hidden/light/standard；不要求常显或填满；替代必须记录原内容、新内容、原因、影响及生效状态|
+|既有废弃定义|[Sidebar / Aside废弃标准](../../apps/systems/aione/docs/DEPRECATED_SIDEBAR_ASIDE_STANDARDS.md)|废弃AI常驻、第二Main、必须常显等，不废弃三态本身|
+|Page Type Freeze层历史依据|[二级母版V1.1候选](../../apps/systems/aione/docs/BASELINE_V1.1.0_LEVEL2_TEMPLATE_SYSTEM_UPGRADE.md)、[V1.4候选](../../apps/systems/aione/docs/BASELINE_V1.4.0_FIRST_THREE_STAGES_CANDIDATE.md)、[V1.9.5锁定候选](../../apps/systems/aione/docs/BASELINE_V1.9.5_SIDEBAR_ASIDE_LOCK_CANDIDATE.md)|存在候选/阶段性文件，不能将其升级成已确认的新Page Type Freeze。V1.9.5继续列三态；未找到正式批准取消三态的新Page Type Freeze|
+|当前具体业务Freeze|[利润分析与共享Aside V1](../product-freeze/profit-analysis-aside-v1-20261130.md)|复用workspace内部sw-split/sw-profit，明确不修改全局Shell Aside；不能作为全局三态的替代依据|
+|CURRENT退出机制|[唯一CURRENT及退出标准](../standards/unique-current-and-retirement.md)|明确处理商品之家旧入口等，不包含正式取消全局Aside三态的条款；本轮也禁止据此删除历史测试|
+|实际实现|[aside.js](../../apps/systems/aione/js/shell/aside.js)、[aside.css](../../apps/systems/aione/css/shell/aside.css)、[Template Registry](../../apps/systems/aione/js/templates/template-registry.js)|Aside隐藏、清空内容并保留空兼容方法；源码说Context Drawer仍待Product Freeze；企业出版Recipe仍列contextual-aside，不能声称无依赖|
+|Git历史|`b7adfe48e44764cd62ace45de6a70ed05fbd7ea2`、`41e2263e760b7e2c070ecebd9399a4a4a6e5767e`，2026-09-05|分别重置JS及移除固定Aside CSS，只证明Implementation Truth变化；提交说明不能替代经营者确认的Product Truth|
+|历史测试|[verify-level2-foundation-v1.4.mjs](../../apps/systems/aione/tests/verify-level2-foundation-v1.4.mjs)|仍断言三种data-aside-state选择器，实际报Contextual Aside缺hidden；保留原文件、断言和失败记录|
+
+**正式判定：缺少足够的正式替代依据，不能宣称三态要求已经被正式废止。** 保持VERIFY；不将“main已经隐藏Aside”等同于“产品已批准永久取消三态”。有效Platform职责和具体业务Freeze仍分别适用，本次不创建新Freeze覆盖它们。
+
+风险：未来开发者可能误以为全局上下文侧栏已完整实现；仍依赖它的页面可能只有兼容空方法。该缺口既存，本PR未引入或改变运行行为，也不代表所有业务页面已重验。
+
+后续建议：在经营者授权涉及Aside的批次中，先明确全局上下文辅助的当前Page Type/Platform Freeze及与页面内业务Aside的边界，盘点真实调用，再通过独立Review决定实现和相应验收断言。确认前保留三态历史要求和测试，不恢复旧UI、不删测试、不降低CI门禁。本次不启动该后续任务。
+
+### 最终检查与合并条件
+
+- 正式标准五部分、索引路径/状态/范围、验收依据及终端约束重新核验；不新建第二套标准或组件登记。
+- 原9项key/id/requiredBy/fixedOrder/platform/getter Contract保留；16项已有能力源码登记保持，服务单独引用；VERIFY不冒充完整实现。
+- Runtime仍指向受保护的aione-pg-dev；商品发现废弃清单仍直接引用2026-12-12定义；没有修改正式连接配置或业务流程。
+- 原Baseline Guard步骤与起始main比对，保留完整；新增治理检查继续执行，无修改历史测试以换取通过。
+- 本次执行命令与最终Head的GitHub CI结果记入PR正文；历史基础母版失败单独披露，不与CI通过混为一谈。
+
+**合并判定：在最新提交的相关检查及现有CI通过后，具备本批标准治理PR的Merge main条件。Aside差异属于已披露的既有定义/实现缺口，不是本批新增或扩大后的合并阻断项；但阻止宣称全局Aside已完整交付，也是在未来改动Aside前必须解决的前置条件。** 本批不依赖该功能执行，登记VERIFY及风险符合本次Review要求。若最新检查失败或发现运行Contract回归，则须先修复再作可合并结论。
+
+仅提交Review结论，不等于本次已经获准执行合并、部署或下一批开发。生产环境、数据、ERP、权限、费用和现有响应式/手机实现均未改动。
