@@ -40,7 +40,7 @@ function renderRichCard(item, options = {}) {
       ${options.media===false || (options.hideMissingImage && !options.image?.(item)) ? "" : `<div class="miwa-object-card__rich-visual">${sourceLink(visualHtml(item, options, title))}</div>`}
       <div class="miwa-object-card__rich-meta">
         <span class="miwa-object-card__type">${esc(type)}</span>
-        ${metaFields.filter(field=>!field.visible || field.visible(item)).map((field) => `<div><span>${esc(field.label || "")}</span><strong title="${esc(valueOf(field, item) ?? "")}">${htmlOf(field, item)}</strong></div>`).join("")}
+        ${metaFields.filter(field=>!field.visible || field.visible(item)).map((field) => `<div class="${field.wrap?'miwa-object-field--wrap':''}"><span>${esc(field.label || "")}</span><strong title="${esc(valueOf(field, item) ?? "")}">${htmlOf(field, item)}</strong></div>`).join("")}
       </div>
     </div>
     ${goal ? `<div class="miwa-object-card__goal"><strong>目标：</strong><span>${esc(goal)}</span></div>` : ""}

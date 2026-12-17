@@ -4,6 +4,7 @@ import {sessionCookie} from './employee-auth.js';
 import {createDeviceAuthorization} from '../auth/device-authorization.js';
 import {createIntakeStore} from '../services/content-intake-service.mjs';
 import {acceptanceOrigins} from '../services/realtime-acceptance-fixture.js';
+import {personalDriveSubmissionFolder} from '../services/selection-drive-folder-bindings.js';
 
 // Mount before general browser authentication: only these exact routes accept
 // anonymous pairing or device credentials. All other business routes stay gated.
@@ -25,7 +26,7 @@ export function createEmployeeDeviceGateway(pool,auth,{origin,acceptance=false})
   router.get(workspace+'/events',realtimeBusinessSync(pool,{authenticate:req=>devices.browser(cookie(req),{receipt:false}),origin}));
   router.get(workspace+'/mode',handle(async()=>({enabled:true,production:true,storage:'canonical'})));
   router.get(workspace+'/me',handle(async req=>{
-    const a=await browser(req);return {personId:a.personId,name:a.name,role:a.role,canonical:true};
+    const a=await browser(req);return {personId:a.personId,name:a.name,role:a.role,canonical:true,submissionFolder:personalDriveSubmissionFolder(a.personId,a.role)};
   }));
   router.get(workspace+'/sources',handle(async req=>{
     const a=await browser(req);return {records:await store.list(a),deleted:await store.deleted(a)};

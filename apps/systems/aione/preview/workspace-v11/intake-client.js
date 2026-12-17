@@ -155,7 +155,7 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
       submit:(text,key)=>api('sources',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({text})}),
       fetchRecords:async()=>(await api('sources')).records,
     });
-    collection.setItems(rows);
+    collection.setItems(rows,{loaded:appliedVersion>0});
   }
 
   async function command(id, body, key = crypto.randomUUID()) {

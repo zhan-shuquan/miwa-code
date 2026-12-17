@@ -47,7 +47,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "流程展示",
     "source": "apps/systems/aione/js/components/flow-component.js",
-    "contract": "步骤和计数由调用方提供，不执行状态迁移",
+    "contract": "步骤和计数由调用方提供，不执行状态迁移；compact可展示actor与icon的静态业务路线",
     "dependencies": [],
     "usage": ["apps/systems/aione/js/pages/business-page-template.js"],
     "reuse": "REUSE",
@@ -75,11 +75,12 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "搜索筛选排序批量及视图容器",
     "source": "apps/systems/aione/js/components/universal-workspace.js",
-    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责",
+    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责；toolbarMode adaptive按Main实宽单行收纳同一控件",
     "dependencies": [
       "apps/systems/aione/js/components/object-presenter.js",
       "apps/systems/aione/js/components/view-registry.js",
       "apps/systems/aione/js/components/workspace-batch-selection.js"
+      ,"apps/systems/aione/js/components/adaptive-workspace-toolbar.js"
     ],
     "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/selection-workbench.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
