@@ -1,3 +1,4 @@
+import {objectActionHtml as actionHtml} from './object-action-controls.js';
 import {renderSemanticIcons} from '../config/semantic-icons.js';
 /* ========================================
    Object Presenter｜标准对象卡片与列表唯一渲染组件
@@ -14,18 +15,6 @@ function htmlOf(field, item) {
   if(field.link){const href=field.link(item);const label=esc(valueOf(field,item)??'—');return /^https?:\/\//i.test(href||'')?`<span class="miwa-table-source"><span title="${label}">${label}</span><a href="${esc(href)}" title="${esc(href)}" aria-label="打开原始商品页面" target="_blank" rel="noopener noreferrer"><span data-icon="external"></span></a></span>`:label;}
   if (typeof field.renderHtml === "function") return field.renderHtml(item);
   return esc(valueOf(field, item) ?? "—");
-}
-function actionHtml(action, item) {
-  if (action.visible && !action.visible(item)) return "";
-  if (action.items) {
-    const items = action.items.map(child => actionHtml(child, item)).join("");
-    return items ? `<details class="miwa-object-actions-menu"><summary aria-label="更多操作">⋯</summary>${items}</details>` : "";
-  }
-  if(action.icon){return `<button type="button" class="miwa-object-icon-action" data-object-action="${esc(action.key)}" data-object-id="${esc(item.id)}" title="${esc(action.label)}" aria-label="${esc(action.label)}"><span data-icon="${esc(action.icon)}"></span></button>`;}
-  const label = typeof action.label === "function" ? action.label(item) : action.label;
-  const href = typeof action.href === "function" ? action.href(item) : action.href;
-  if (href) return `<a href="${esc(href)}" ${action.external ? 'target="_blank" rel="noopener noreferrer"' : ""}>${esc(label || "打开")}</a>`;
-  return `<button type="button" class="${action.primary ? "miwa-object-primary" : ""}" data-object-action="${esc(action.key || "action")}" data-object-id="${esc(item.id || "")}">${esc(label || "操作")}</button>`;
 }
 function visualHtml(item, options, title) {
   const image = options.image?.(item) || item.image || item.imageUrl || item.representativeImage?.url || "";

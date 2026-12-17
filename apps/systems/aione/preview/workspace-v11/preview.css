@@ -495,3 +495,16 @@ html:has(.pw) {
 .pw:not(.pw-mature) [data-page-primary-header]:not(.miwa-page-header) {position:sticky;top:var(--desktop-header-height,112px);z-index:12;background:var(--surface,#fff);padding:8px 0;margin-bottom:0}
 .pw:not(.pw-mature) [data-page-primary-header]:not(.miwa-page-header)+.sw-workspace-tabs {position:sticky;top:calc(var(--desktop-header-height,112px) + 58px);z-index:11;background:var(--surface,#fff);margin-top:0}
 @media(max-width:768px){.pw:not(.pw-mature) [data-page-primary-header]:not(.miwa-page-header){top:0}.pw:not(.pw-mature) [data-page-primary-header]:not(.miwa-page-header)+.sw-workspace-tabs{top:60px}}
+
+/* Existing channel nodes move to Shell Aside on Desktop only. */
+@media(min-width:1100px) {
+  #aside-host .pw-channel-module { border:0; margin:0; padding:0 10px 12px; box-shadow:none; }
+  #aside-host .pw-channel-header, #aside-host .pw-channel-next { display:none; }
+  #aside-host #discovery-channel-rows { display:block; }
+  #aside-host .pw-channel-row { display:block; margin:0 0 12px; }
+  #aside-host .pw-channel-category { font-weight:600; margin-bottom:4px; }
+  #aside-host .pw-channels { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; overflow:visible; padding:0; }
+  #aside-host .pw-channel { min-width:0; min-height:62px; padding:6px 2px; }
+  #aside-host .pw-channel-community { display:grid; grid-template-columns:1fr; gap:4px; }
+  #aside-host .pw-channel-footer { font-size:11px; margin-top:8px; padding-top:8px; }
+}

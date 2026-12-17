@@ -31,3 +31,20 @@ export function selectionActionBar(host, count, actions, onAction, onClear) {
     .querySelector("[data-selection-clear]")
     ?.addEventListener("click", onClear);
 }
+
+export function objectActionHtml(action, item) {
+  if (action.visible && !action.visible(item)) return "";
+  if (action.disabled) {
+    const label = typeof action.label === "function" ? action.label(item) : action.label;
+    return `<span class="miwa-object-action-disabled" aria-disabled="true">${action.icon ? `<span data-icon="${esc(action.icon)}" aria-hidden="true"></span>` : ""}${esc(label)}</span>`;
+  }
+  if (action.items) {
+    const items = action.items.map(child => objectActionHtml(child, item)).join("");
+    return items ? `<details class="miwa-object-actions-menu"><summary aria-label="更多操作">⋯</summary>${items}</details>` : "";
+  }
+  if(action.icon){return `<button type="button" class="miwa-object-icon-action" data-object-action="${esc(action.key)}" data-object-id="${esc(item.id)}" title="${esc(action.label)}" aria-label="${esc(action.label)}"><span data-icon="${esc(action.icon)}"></span></button>`;}
+  const label = typeof action.label === "function" ? action.label(item) : action.label;
+  const href = typeof action.href === "function" ? action.href(item) : action.href;
+  if (href) return `<a href="${esc(href)}" ${action.external ? 'target="_blank" rel="noopener noreferrer"' : ""}>${esc(label || "打开")}</a>`;
+  return `<button type="button" class="${action.primary ? "miwa-object-primary" : ""}" data-object-action="${esc(action.key || "action")}" data-object-id="${esc(item.id || "")}">${esc(label || "操作")}</button>`;
+}

@@ -1,11 +1,17 @@
-/* ========================================
-   AIONE Context Drawer｜RESET BASELINE
-   2026-09-05
-
-   Legacy fixed Aside styles intentionally removed.
-   Context Drawer V1 will be designed and implemented from zero after Product Freeze.
-======================================== */
-
-.desktop-aside-host{
-  display:none!important;
+/* Opt-in Desktop content; existing mobile layout and unmounted pages unchanged. */
+.desktop-aside-host { display:none!important; }
+@media(min-width:1100px) {
+  .app-body[data-context-panel] { grid-template-columns:var(--desktop-sidebar,224px) minmax(0,1fr) 300px; }
+  .app-body[data-context-panel="collapsed"] { grid-template-columns:var(--desktop-sidebar,224px) minmax(0,1fr) 40px; }
+  .app-body[data-context-panel] > .desktop-aside-host:not([hidden]) {
+    display:block!important; min-width:0; position:sticky; top:var(--context-top,0px);
+    height:calc(100dvh - var(--context-top,0px)); align-self:start;
+    border-left:1px solid var(--border-soft); background:var(--surface,#fff);
+  }
+  .context-aside-shell { display:flex; flex-direction:column; height:100%; min-height:0; }
+  .context-aside-head { display:flex; align-items:center; justify-content:space-between; padding:8px; gap:8px; }
+  .context-aside-head h2 { font-size:14px; margin:0; }
+  .context-aside-head button { border:0; background:transparent; color:var(--miwa-green); cursor:pointer; width:24px; min-height:32px; font-size:22px; }
+  .context-aside-body { min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+  .context-aside-body[hidden], .context-aside-head [hidden] { display:none; }
 }

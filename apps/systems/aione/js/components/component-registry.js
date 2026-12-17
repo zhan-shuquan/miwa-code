@@ -125,11 +125,11 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "platform",
     "responsibility": "平台上下文侧栏",
     "source": "apps/systems/aione/js/shell/aside.js",
-    "contract": "当前源码为隐藏占位及兼容空方法，不宣称三态Contextual Aside已实现",
+    "contract": "通过mountAsideContent显式挂载Desktop内容，按人员记忆展开/收起；旧三态Contract仍VERIFY，不宣称完整实现",
     "dependencies": [],
-    "usage": ["apps/systems/aione/js/miwa-system.js"],
+    "usage": ["apps/systems/aione/js/miwa-system.js", "apps/systems/aione/preview/workspace-v11/intake-client.js"],
     "reuse": "VERIFY",
-    "implementationStatus": "COMPATIBILITY_STUB",
+    "implementationStatus": "DESKTOP_OPT_IN_CONTENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
   },
   "appShell": {
@@ -185,10 +185,10 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/components/object-action-controls.js",
     "contract": "调用方和后端仍须校验权限及状态，组件不授予权限",
     "dependencies": [],
-    "usage": [],
-    "reuse": "VERIFY",
+    "usage": ["apps/systems/aione/js/components/object-presenter.js"],
+    "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
-    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。 未检出直接模块调用，使用状态需定向Review。"
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。 卡片与列表共用objectActionHtml；禁用反馈无可执行动作，不拥有认领服务。"
   },
   "productInfoForm": {
     "id": "product-info-form",

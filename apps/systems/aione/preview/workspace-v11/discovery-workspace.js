@@ -48,7 +48,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,submi
     {label:'业务结果',value:progress},
     {label:'下一步',visible:r=>!!r.owner&&!!purchase(r)&&pending(r),value:()=> '加入1688选品库，批量导出至本人Drive目录；系统接收成功后自动完成。'},
   ];
-  const actions=[{key:'claim',label:'认领',primary:true,visible:canClaim},{key:'unclaim',label:'取消认领',visible:mine}];
+  const actions=[{key:'claim',label:'认领',primary:true,visible:canClaim},{key:'unclaim',label:'取消认领',visible:mine},{key:'claimed',label:'已被认领',icon:'lock',disabled:true,visible:r=>internal&&pending(r)&&!!r.owner&&r.owner!==me.personId}];
   const workspace=createObjectWorkspace(host,{
     pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'collection',allowImport:!!submit,allowExport:!!fetchRecords,
     onImportRequest:()=>openDiscoveryImport({modal,submit,reload}),
