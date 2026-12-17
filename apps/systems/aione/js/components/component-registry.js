@@ -48,8 +48,8 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "responsibility": "流程展示",
     "source": "apps/systems/aione/js/components/flow-component.js",
     "contract": "步骤和计数由调用方提供，不执行状态迁移；compact可展示actor与icon的静态业务路线",
-    "dependencies": [],
-    "usage": ["apps/systems/aione/js/pages/business-page-template.js"],
+    "dependencies": ["apps/systems/aione/js/config/semantic-icons.js"],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -79,8 +79,8 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "dependencies": [
       "apps/systems/aione/js/components/object-presenter.js",
       "apps/systems/aione/js/components/view-registry.js",
-      "apps/systems/aione/js/components/workspace-batch-selection.js"
-      ,"apps/systems/aione/js/components/adaptive-workspace-toolbar.js"
+      "apps/systems/aione/js/components/workspace-batch-selection.js",
+      "apps/systems/aione/js/components/adaptive-workspace-toolbar.js"
     ],
     "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/selection-workbench.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
