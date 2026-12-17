@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "coverage": "本批已核验标准及直接依赖；不是全Repo已审计声明。新增CURRENT先登记scope，重叠语义由Review处理。",
+  "standards": [
+    {
+      "id": "unified-v1",
+      "name": "统一建设标准",
+      "category": "Engineering System",
+      "scope": "platform.construction",
+      "status": "CURRENT",
+      "version": "1.0",
+      "path": "docs/standards/unified-construction-v1.md",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs",
+        "docs/governance/unified-standards-v1-review-20261217.md"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "unique-current",
+      "name": "唯一CURRENT及退役机制",
+      "category": "Engineering System",
+      "scope": "engineering.current-retirement",
+      "status": "CURRENT",
+      "version": "2026-12-11",
+      "path": "docs/standards/unique-current-and-retirement.md",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "runtime",
+      "name": "运行基线",
+      "category": "Engineering System",
+      "scope": "runtime.topology",
+      "status": "CURRENT",
+      "version": "1.2",
+      "path": "docs/governance/AIONE_CURRENT_RUNTIME_BASELINE_V1.0.md",
+      "supersedes": [
+        "同路径V1.1的错误数据库及清理条款（Git历史）"
+      ],
+      "acceptance": [
+        ".github/workflows/aione-current-baseline-guard.yml"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "erp-adr",
+      "name": "暂缓ERP迁移决策",
+      "category": "Engineering System",
+      "scope": "infrastructure.erp-migration",
+      "status": "CURRENT",
+      "version": "2026-12-11",
+      "path": "docs/architecture/ADR-20261211-defer-production-erp-migration.md",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "discovery",
+      "name": "商品发现至选品池",
+      "category": "Business System",
+      "scope": "business.discovery",
+      "status": "CURRENT",
+      "version": "2026-12-12",
+      "path": "docs/product/discovery/current-closeout-20261212.md",
+      "supersedes": [
+        "discovery-legacy"
+      ],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "discovery-legacy",
+      "name": "旧商品发现Freeze入口",
+      "category": "Business System",
+      "scope": "business.discovery",
+      "status": "SUPERSEDED",
+      "version": "2026-12-09",
+      "path": "docs/product-freeze/product-discovery-closeout-current-20261209.md",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "discovery-retired",
+      "name": "商品发现废弃定义",
+      "category": "Engineering System",
+      "scope": "business.discovery.retirement",
+      "status": "CURRENT",
+      "version": "2026-12-17",
+      "path": "docs/governance/discovery-deprecated-current.md",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "work-record",
+      "name": "业务工作记录",
+      "category": "Business System",
+      "scope": "business.work-evidence",
+      "status": "CURRENT",
+      "version": "2026-12-12",
+      "path": "docs/standards/business-work-record-current.md",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "lists",
+      "name": "平台通用列表",
+      "category": "Design System",
+      "scope": "design.business-list",
+      "status": "CURRENT",
+      "version": "1.0",
+      "path": "docs/design-system/business-list-standard-current.md",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "imports",
+      "name": "商品发现导入导出",
+      "category": "Business System",
+      "scope": "business.discovery.import-export",
+      "status": "CURRENT",
+      "version": "1.0",
+      "path": "docs/standards/discovery-import-export-current.md",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "components",
+      "name": "组件登记",
+      "category": "Component System",
+      "scope": "components.ui-registry",
+      "status": "CURRENT",
+      "version": "1.0",
+      "path": "apps/systems/aione/js/components/component-registry.js",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs",
+        "apps/systems/aione/tests/verify-level2-foundation-v1.4.mjs",
+        "docs/governance/unified-standards-v1-review-20261217.md"
+      ],
+      "implementationStatus": "SOURCE_PRESENT_CONTRACT_CHECKED"
+    },
+    {
+      "id": "reuse",
+      "name": "组件服务复用边界",
+      "category": "Component System",
+      "scope": "components.reuse-policy",
+      "status": "CURRENT",
+      "version": "1.0",
+      "path": "docs/standards/component-reuse.md",
+      "supersedes": [],
+      "acceptance": [
+        "tools/aione-release-checks/verify-governance.test.mjs",
+        "docs/governance/unified-standards-v1-review-20261217.md"
+      ],
+      "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    }
+  ]
+}
