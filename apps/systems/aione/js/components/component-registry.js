@@ -13,12 +13,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "dependencies": [
       "apps/systems/aione/js/config/semantic-icons.js"
     ],
-    "usage": [
-      "apps/systems/aione/js/pages/business-page-template.js",
-      "apps/systems/aione/js/pages/content-page-template.js",
-      "apps/systems/aione/js/pages/product-home-current.js",
-      "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/product-home-current.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -30,11 +25,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/components/horizontal-rail.js",
     "contract": "滚动与绑定已有轨道，不改变导航定义",
     "dependencies": [],
-    "usage": [
-      "apps/systems/aione/js/pages/business-page-template.js",
-      "apps/systems/aione/js/pages/content-page-template.js",
-      "apps/systems/aione/js/pages/notifications.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/notifications.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -46,9 +37,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/components/type-rail.js",
     "contract": "按items/options渲染，状态由调用方提供",
     "dependencies": [],
-    "usage": [
-      "apps/systems/aione/js/pages/business-page-template.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -60,9 +49,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/components/flow-component.js",
     "contract": "步骤和计数由调用方提供，不执行状态迁移",
     "dependencies": [],
-    "usage": [
-      "apps/systems/aione/js/pages/business-page-template.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -74,10 +61,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/components/core-metrics.js",
     "contract": "展示传入指标，不生成业务事实",
     "dependencies": [],
-    "usage": [
-      "apps/systems/aione/js/pages/business-page-template.js",
-      "apps/systems/aione/js/pages/content-page-template.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -97,12 +81,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
       "apps/systems/aione/js/components/view-registry.js",
       "apps/systems/aione/js/components/workspace-batch-selection.js"
     ],
-    "usage": [
-      "apps/systems/aione/js/pages/business-page-template.js",
-      "apps/systems/aione/js/pages/content-page-template.js",
-      "apps/systems/aione/js/pages/selection-workbench.js",
-      "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/selection-workbench.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -116,12 +95,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "dependencies": [
       "apps/systems/aione/js/config/semantic-icons.js"
     ],
-    "usage": [
-      "apps/systems/aione/js/components/universal-workspace.js",
-      "apps/systems/aione/js/pages/business-page-template.js",
-      "apps/systems/aione/js/pages/content-page-template.js",
-      "apps/systems/aione/js/pages/selection-workbench.js"
-    ],
+    "usage": ["apps/systems/aione/js/components/universal-workspace.js", "apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/selection-workbench.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -140,12 +114,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "dependencies": [
       "apps/systems/aione/js/config/miwa-nine-elements.js"
     ],
-    "usage": [
-      "apps/systems/aione/js/config/business-page-definitions.js",
-      "apps/systems/aione/js/fields/field-standard.js",
-      "apps/systems/aione/js/pages/business-page-template.js",
-      "apps/systems/aione/js/pages/content-page-template.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/notification-detail.js", "apps/systems/aione/js/pages/notifications.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -158,9 +127,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/shell/aside.js",
     "contract": "当前源码为隐藏占位及兼容空方法，不宣称三态Contextual Aside已实现",
     "dependencies": [],
-    "usage": [
-      "apps/systems/aione/js/miwa-system.js"
-    ],
+    "usage": ["apps/systems/aione/js/miwa-system.js"],
     "reuse": "VERIFY",
     "implementationStatus": "COMPATIBILITY_STUB",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -206,12 +173,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/templates/level2-empty-base.js",
     "contract": "mountLevel2EmptyBase返回既有slots/context，不内置业务保存",
     "dependencies": [],
-    "usage": [
-      "apps/systems/aione/js/pages/business-page-template.js",
-      "apps/systems/aione/js/pages/content-page-template.js",
-      "apps/systems/aione/js/pages/miwa-company-home.js",
-      "apps/systems/aione/js/pages/selection-workbench.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/miwa-company-home.js", "apps/systems/aione/js/pages/selection-workbench.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -235,9 +197,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/components/product-info-layout.js",
     "contract": "arrangeProductInfo整理现有表单，不是通用表单引擎",
     "dependencies": [],
-    "usage": [
-      "apps/systems/aione/js/pages/selection-workspace.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/selection-workspace.js"],
     "reuse": "VERIFY",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -251,11 +211,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "dependencies": [
       "apps/systems/aione/js/services/selection-specification-fill.js"
     ],
-    "usage": [
-      "apps/systems/aione/backend/src/routes/selection-workspace.js",
-      "apps/systems/aione/backend/src/services/selection-workspace-contract.js",
-      "apps/systems/aione/js/pages/selection-workspace.js"
-    ],
+    "usage": ["apps/systems/aione/js/pages/selection-workspace.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -267,12 +223,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/components/file-intake.js",
     "contract": "bindFileIntake回调onFiles；业务解析/落库仍由导入服务执行",
     "dependencies": [],
-    "usage": [
-      "apps/systems/aione/js/components/market-research-workspace.js",
-      "apps/systems/aione/js/components/selection-assessment-workspace.js",
-      "apps/systems/aione/js/pages/selection-pool.js",
-      "apps/systems/aione/js/pages/selection-workspace.js"
-    ],
+    "usage": ["apps/systems/aione/js/components/market-research-workspace.js", "apps/systems/aione/js/components/selection-assessment-workspace.js", "apps/systems/aione/js/pages/selection-pool.js", "apps/systems/aione/js/pages/selection-workspace.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -284,12 +235,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source": "apps/systems/aione/js/config/semantic-icons.js",
     "contract": "renderSemanticIcons使用已有图标定义，不新增视觉Token",
     "dependencies": [],
-    "usage": [
-      "apps/systems/aione/js/components/object-presenter.js",
-      "apps/systems/aione/js/components/page-header.js",
-      "apps/systems/aione/js/pages/category-center-preview.js",
-      "apps/systems/aione/js/pages/miwa-business-home-book.js"
-    ],
+    "usage": ["apps/systems/aione/js/components/object-presenter.js", "apps/systems/aione/js/components/page-header.js", "apps/systems/aione/js/pages/category-center-preview.js", "apps/systems/aione/js/pages/miwa-business-home-book.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"

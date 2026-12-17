@@ -24,6 +24,7 @@
 |`tools/aione-release-checks/verify-governance.test.mjs`|22项正负例及起始main Contract快照核对|
 |`tools/aione-release-checks/fixtures/component-registry-legacy.json`|9项旧Contract测试快照，不是生产注册表|
 |`.github/workflows/aione-current-baseline-guard.yml`|仅增加Node检查；取完整Git历史供固定基线快照校验，所有原检查保留|
+|`tools/aione-release-checks/README.md`|继承现有检查入口，补充本批无依赖治理命令|
 |本文件|结果、限制、下一批准备|
 
 ## 实际检查
@@ -39,7 +40,7 @@
 
 ## 业务影响与未决事项
 
-没有改业务页面、数据字段、执行逻辑、导航或视觉Token。注册表只扩充元数据和已有能力登记；调用Contract保持兼容。没有将本次标准变更部署到正式环境。
+没有改业务页面、数据字段、执行逻辑、导航或视觉Token。注册表只扩充元数据和已有能力登记；调用Contract保持兼容。使用位置按精确相对import解析，排除后台同名服务造成的误登记。没有将本次标准变更部署到正式环境。
 
 索引覆盖本批核验标准及直接依赖，不冒充全Repo标准审计。相邻scope语义重叠、正文与源码业务语义仍需Review，检查器不作AI推断。
 
