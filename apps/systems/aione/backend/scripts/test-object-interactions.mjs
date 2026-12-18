@@ -7,7 +7,7 @@ const call=async(who,path,method='GET',body,status=200)=>{const r=await fetch(ba
 const root='/records/assignment-test-1/interactions';
 try{
  for(const kind of ['like','follow','favorite'])await Promise.all([1,2,3].map(()=>call('86001',root+'/reactions/'+kind,'PUT',{active:true})));
- let state=await call('86000',root);assert.equal(state.reactions.length,3);assert(!state.people.some(p=>p.id==='86006'));
+ let state=await call('86000',root);assert.equal(state.reactions.length,3);const list=await call('86000','/records?scope=all');assert.equal(list.items.find(r=>r.id==='assignment-test-1').interactions.length,3);assert(!state.people.some(p=>p.id==='86006'));
  const payload={kind:'comment',body:'合成评论 <script>不得执行</script>',requestId:randomUUID(),recipients:['86001']};
  const first=await call('86000',root+'/messages','POST',payload,201);await Promise.all([1,2,3].map(()=>call('86000',root+'/messages','POST',payload,201)));
  await call('86000',root+'/messages','POST',{...payload,body:'changed'},409);

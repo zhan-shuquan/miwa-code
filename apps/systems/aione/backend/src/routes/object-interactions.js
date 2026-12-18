@@ -17,7 +17,7 @@ export function createObjectInteractions({pool,tx,person,load,recipients,objectT
   await tx(async c=>{await load(req,c,req.params.id,true);
    await c.query(`INSERT INTO public.object_reactions(id,object_type,object_id,person_id,reaction_type,removed_at)
     VALUES($1,$2,$3,$4,$5,CASE WHEN $6 THEN NULL ELSE now() END)
-    ON CONFLICT(object_type,object_id,person_id,reaction_type) DO UPDATE SET removed_at=EXCLUDED.removed_at`,
+    ON CONFLICT(object_type,object_id,person_id,reaction_type) DO UPDATE SET removed_at=EXCLUDED.removed_at,created_at=CASE WHEN object_reactions.removed_at IS NOT NULL AND EXCLUDED.removed_at IS NULL THEN now() ELSE object_reactions.created_at END`,
     [randomUUID(),objectType,req.params.id,person(req),kind,req.body.active]);
   });res.json({active:req.body.active});
  }));

@@ -446,3 +446,7 @@
 .miwa-object-conversation{max-height:35vh;overflow:auto;margin-block:var(--space-3,12px)}
 .miwa-object-conversation article{padding-block:var(--space-2,8px);border-bottom:1px solid var(--border-default,#dde3df)}
 .miwa-object-conversation p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.miwa-object-interaction-bar{display:flex;flex-wrap:wrap;gap:var(--space-1,4px);width:100%;padding-top:var(--space-2,8px);border-top:1px solid var(--border-default,#dde3df)}
+.miwa-object-interaction-bar button[aria-pressed="true"]{color:var(--miwa-green);background:var(--miwa-green-light)}
+.miwa-object-interaction-bar [role="status"]{font-size:12px;overflow-wrap:anywhere}

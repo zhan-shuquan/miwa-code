@@ -1,5 +1,6 @@
+import {renderSemanticIcons} from '../config/semantic-icons.js';
 // Shared object conversation surface. API adapter enforces object access on every operation.
-export async function openObjectInteractions({modal,api,object,personId,href}) {
+export async function openObjectInteractions({modal,api,object,personId,href,onChanged=()=>{}}) {
  const dialog=modal('商品互动 · '+object.selectionNo),host=dialog.querySelector('[data-dialog-body]');
  const status=document.createElement('p');status.setAttribute('role','status');
  const toolbar=document.createElement('div'),thread=document.createElement('div'),form=document.createElement('form');
@@ -7,7 +8,7 @@ export async function openObjectInteractions({modal,api,object,personId,href}) {
  form.innerHTML='<label>评论或分享说明<textarea name="body" maxlength="4000" rows="3" placeholder="填写评论；@提醒请在下方选择成员"></textarea></label><label>@成员／分享给<select name="recipients" multiple aria-label="选择可访问此商品的成员"></select></label><p data-reply></p><button type="submit">发表评论</button><button type="button" data-share>分享／转发</button>';
  host.replaceChildren(toolbar,thread,form,status);let state,reply=null,busy=false,requestId=crypto.randomUUID();
  const name=id=>state.people.find(p=>p.id===id)?.displayName||state.people.find(p=>p.id===id)?.display_name||state.people.find(p=>p.id===id)?.name||id;
- const load=async()=>{state=await api('');draw();};
+ const load=async()=>{state=await api('');onChanged(state.reactions);draw();};
  function draw(){
   toolbar.replaceChildren();
   for(const [kind,label] of [['like','点赞'],['follow','关注'],['favorite','收藏']]){
@@ -32,4 +33,25 @@ export async function openObjectInteractions({modal,api,object,personId,href}) {
  form.onsubmit=e=>{e.preventDefault();send('comment');};form.querySelector('[data-share]').onclick=()=>send('share');
  try{await load();}catch(e){status.textContent=e.message;form.querySelectorAll('button').forEach(b=>b.disabled=true);}
  return dialog;
+}
+
+// Card and list share direct actions; no extra per-row read requests.
+export function mountObjectInteractions(host,{modal,api,object,personId,href}) {
+ const bar=document.createElement('div');bar.className='miwa-object-interaction-bar';bar.setAttribute('aria-label','商品互动');host.append(bar);
+ let reactions=object.interactions||[],busy=false;
+ const status=document.createElement('span');status.setAttribute('role','status');
+ const changed=next=>{reactions=next;object.interactions=next;draw();};
+ const open=()=>openObjectInteractions({modal,api,object,personId,href,onChanged:changed});
+ function draw(){bar.replaceChildren();
+  for(const [kind,label,icon] of [['like','点赞','like'],['follow','关注','notification'],['favorite','收藏','brand'],['comment','评论与回复','comment'],['share','分享／转发','shared'],['copy','复制链接','link']]){
+   const button=document.createElement('button');button.type='button';button.className='miwa-object-icon-action';button.dataset.interaction=kind;button.title=label;button.setAttribute('aria-label',label);
+   const glyph=document.createElement('span');glyph.dataset.icon=icon;button.append(glyph);
+   if(['like','follow','favorite'].includes(kind)){
+    const active=reactions.some(r=>r.person_id===personId&&r.reaction_type===kind);button.setAttribute('aria-pressed',String(active));const count=reactions.filter(r=>r.reaction_type===kind).length;if(count)button.append(document.createTextNode(String(count)));
+    button.disabled=busy;button.onclick=async()=>{if(busy)return;busy=true;draw();try{await api('/reactions/'+kind,'PUT',{active:!active});const next=reactions.filter(r=>!(r.person_id===personId&&r.reaction_type===kind));if(!active)next.push({person_id:personId,reaction_type:kind});changed(next);}catch(e){status.textContent=e.message;}finally{busy=false;draw();}};
+   }else if(kind==='copy')button.onclick=async()=>{try{await navigator.clipboard.writeText(new URL(href,location.href).href);status.textContent='已复制';}catch{status.textContent='复制未获浏览器许可，请打开商品后从地址栏复制。';}};
+   else button.onclick=open;
+   bar.append(button);
+  }bar.append(status);renderSemanticIcons(bar);
+ }draw();
 }

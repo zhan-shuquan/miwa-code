@@ -266,7 +266,8 @@ export function createSelectionPoolRouter({
           [r.id, JSON.stringify([...(r.selection_workspace.auxiliaryAssetIds || []), ...(r.selection_workspace.researchAssetIds || []).filter(id => !(r.selection_workspace.pool?.originalAssetIds || []).includes(id))])],
         )
       ).rows;
-    return { items: rows.map(r=>({...publicView(r),...((g.manage || r.owner_person_id===person(req)) ? {data:r.selection_workspace.data,pricing:r.selection_workspace.pricing} : {})})), total, limit, offset, stageCounts: Object.values(stageCounts) };
+    const interactionRows=rows.length?(await pool.query("SELECT object_id,reaction_type,person_id FROM public.object_reactions WHERE object_type='product_opportunity' AND object_id=ANY($1::text[]) AND removed_at IS NULL",[rows.map(r=>r.id)])).rows:[];
+    return { items: rows.map(r=>({...publicView(r),interactions:interactionRows.filter(i=>i.object_id===r.id).map(i=>({reaction_type:i.reaction_type,person_id:i.person_id})),...((g.manage || r.owner_person_id===person(req)) ? {data:r.selection_workspace.data,pricing:r.selection_workspace.pricing} : {})})), total, limit, offset, stageCounts: Object.values(stageCounts) };
   }
   router.get(
     "/records",

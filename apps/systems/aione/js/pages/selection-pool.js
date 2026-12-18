@@ -1,4 +1,4 @@
-import {openObjectInteractions} from '../components/object-interactions.js';
+import {mountObjectInteractions} from '../components/object-interactions.js';
 import {renderBusinessProgress} from '../components/flow-component.js';
 import {openSelectionPermissions} from './selection-permission-dialog.js';
 import {fieldInput} from '../components/selection-field-input.js';
@@ -52,7 +52,7 @@ export async function initSelectionPool(host,options={}) {
     {label:'任务来源',value:taskSource,visible:r=>!!taskSource(r)},{label:'业务阶段',value:r=>r.stage.label},{label:'下一步',value:r=>r.stage.nextAction},
     {label:'采购参考价',value:r=>r.referencePrice??'未登记'},{label:'选品时间',value:r=>date(r.createdAt)}];
   const actions=[{key:'open',label:'进入选品',href:route,visible:r=>mine(r)||g.manage},{key:'claim',label:'认领',visible:canClaim},
-    {key:'assign',label:'分配',visible:canAssign},{key:'interact',label:'互动'},{items:[{key:'return',label:'取消认领／转回待认领',visible:canReturn},
+    {key:'assign',label:'分配',visible:canAssign},{items:[{key:'return',label:'取消认领／转回待认领',visible:canReturn},
     {key:'archive',label:'归档',visible:canEdit},
     {key:'restore',label:'恢复',visible:r=>(g.manage||mine(r))&&!!r.archivedAt}]}];
   const extraFields=[{key:'item_group',label:'商品分类',value:r=>r.data?.item_group},
@@ -115,6 +115,7 @@ export async function initSelectionPool(host,options={}) {
     sortOptions:[...['itemCode','cost','suggestion','profit','margin'].map(field=>({value:field,label:({itemCode:'货号',cost:'采购价',suggestion:'建议售价',profit:'利润',margin:'利润率'})[field],field,type:field==='itemCode'?'text':'number',direction:'desc'})),{value:'newest',label:'最近添加',field:'createdAt',type:'date',direction:'desc'},{value:'number',label:'选品编号',field:'selectionNo'},{value:'title',label:'商品名称',field:'title'},{value:'price',label:'采购参考价',field:'referencePrice',type:'number'}],
     card:{variant:'product',href:r=>mine(r)||g.manage?route(r):'',number:r=>r.selectionNo,density:'compact',naturalHeight:true,adaptiveFields:true,hideMissingImage:true,image:r=>r.imageUrl,title:r=>r.title,type:()=>'',state:r=>r.stage.label,metaFields:[{label:"来源",value:r=>r.source?.platform||"手动"},...fields.filter(f=>f.key!=="selectionNo"&&f.key!=="item_code")],actions},
     list:{fields:listFields,actions},
+    mountActions:({item,host})=>mountObjectInteractions(host,{modal,object:item,personId:me,href:route(item),api:(path,method='GET',body)=>api('/records/'+encodeURIComponent(item.id)+'/interactions'+path,method,body)}),
     batch:{alwaysVisible:true,canSelect:r=>canClaim(r)||canAssign(r)||canReturn(r)||mine(r)||g.manage,canConfirm:g.assign?canAssign:canClaim,label:g.assign?'分配':'认领',onConfirm:records=>g.assign?assign(records):act('claim',records),
       secondaryActions:[{key:'copy',label:'复制',canConfirm:r=>mine(r)||g.manage,onConfirm:rs=>batchAction('copy',rs)},...(detailBoot.identity.admin?[{key:'delete',label:'删除',canConfirm:canEdit,onConfirm:rs=>batchAction('delete',rs)}]:[]),{key:'claim',label:'认领',canConfirm:canClaim,onConfirm:rs=>act('claim',rs)},{key:'return',label:'转回待认领',canConfirm:canReturn,onConfirm:rs=>act('return',rs)},{key:'edit',label:'批量编辑',canConfirm:canEdit,onConfirm:editBatch},{key:'archive',label:'归档',canConfirm:canEdit,onConfirm:rs=>batchAction('archive',rs)},{key:'restore',label:'恢复',canConfirm:r=>(g.manage||mine(r))&&!!r.archivedAt,onConfirm:rs=>batchAction('restore',rs)},...(options.allowFinalization?[{key:'submit',label:'提交ERP',canConfirm:r=>canEdit(r)&&r.status==='confirmed',onConfirm:rs=>batchAction('submit',rs)}]:[])]},
     onVisibleItems:items=>{filteredRows=items;drawTabs();drawStages();},
@@ -178,7 +179,7 @@ export async function initSelectionPool(host,options={}) {
     const button=event.target.closest('[data-object-action]');if(!button)return;
     const row=rows.find(r=>r.id===button.closest('[data-object-id]')?.dataset.objectId);if(!row)return;
     const action=button.dataset.objectAction;
-    try{if(action==='open')location.hash=route(row);else if(action==='assign')await assign([row],button);else if(action==='interact')await openObjectInteractions({modal,object:row,personId:me,href:route(row),api:(path,method='GET',body)=>api('/records/'+encodeURIComponent(row.id)+'/interactions'+path,method,body)});else if(['restore','archive'].includes(action))await batchAction(action,[row]);else await act(action,[row]);}catch(e){status.textContent=e.message;}
+    try{if(action==='open')location.hash=route(row);else if(action==='assign')await assign([row],button);else if(['restore','archive'].includes(action))await batchAction(action,[row]);else await act(action,[row]);}catch(e){status.textContent=e.message;}
   },{signal});
   try{await load();}catch(e){workspace.showError('选品读取失败',e.message);}
 }
