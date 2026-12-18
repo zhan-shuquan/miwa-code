@@ -11,7 +11,7 @@
     "1280px Desktop no horizontal page overflow",
     "1920/1440/1280/1100px with Aside open and closed: single toolbar row, no overflow",
     "manual workbook UI uses runtime-bound existing preflight/collect endpoints (synthetic transport), no production fallback",
-    "completion counts update through existing invalidation; no active claims defaults to available after initial load",
+    "completed scope includes other claimants; exact authorized related selection shows main image in card/list; denied related object stays unlinked; default stays mine even empty",
     "existing sub-1100 layout retains original Main channel nodes",
     "route exit releases Aside; no second sidebar on other pages"
   ],

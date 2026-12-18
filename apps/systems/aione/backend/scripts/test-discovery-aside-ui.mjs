@@ -18,17 +18,21 @@ const first='86000', second='86001'; // Synthetic sessions only; no real credent
 const names={[first]:'界面验收甲',[second]:'界面验收乙'};
 const rows=[null,first,second].map((owner,i)=>({id:'ui-'+i,discoveryNo:'FX26121700'+(i+1),title:'界面验收商品'+i,discoverer:first,discovererName:names[first],createdAt:'2026-12-17T01:00:00Z',owner,ownerName:names[owner],claimedAt:owner?'2026-12-17T02:00:00Z':null,sources:[{channelId:i===2?'1688':'instagram',url:i===2?'https://detail.1688.com/offer/1234567890123.html':'https://www.instagram.com/p/ui-fixture-'+i}],events:[]}));
 const streams=new Set(),requests=[];
+if(process.argv.includes('--serve'))rows.push({...rows[2],id:'ui-completed',discoveryNo:'FX261217005',libraryCompletion:{at:'2026-12-17T03:00:00Z'},selectionId:'synthetic-selection',selectionNo:'ui261217001'});
 function invalidate(){for(const res of streams)res.write('event: invalidate\ndata: {}\n\n');}
 const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://local'),p=url.pathname;
   const personId=(req.headers.cookie||'').includes('ui-person='+second)?second:first;
   const json=(body,status=200)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(body));};
+  if(p==='/preview-fixture/product.svg'){res.writeHead(200,{'content-type':'image/svg+xml'});res.end('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="240" height="160" rx="12" fill="#e8f2ed"/><rect x="80" y="30" width="80" height="70" rx="8" fill="#176b4d"/><text x="52" y="135" font-size="16">PREVIEW ONLY</text></svg>');return;}
   if(p==='/preview-as'&&[first,second].includes(url.searchParams.get('member'))){res.writeHead(302,{'set-cookie':'ui-person='+url.searchParams.get('member')+'; Path=/; SameSite=Lax','location':'/index.html#/product-home?view=discovery'});res.end();return;}
   if(p.startsWith('/api/')){
     requests.push({method:req.method,path:p});
     if(p.endsWith('/events')){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store'});res.write('event: ready\ndata: {}\n\n');streams.add(res);req.on('close',()=>streams.delete(res));return;}
     if(p==='/api/v1/auth/session')return json({purpose:'business',identity:{personId,subjectId:personId,displayName:names[personId],subjectType:'person'}});
     if(p==='/api/v1/selection-runtime')return json({mode:'candidate',apiBase:'/api/v1/selection-candidate',isolated:true});
+    if(p==='/api/v1/selection-candidate/pool/records/synthetic-selection')return json({id:'synthetic-selection',selectionNo:'ui261217001',sourceFacts:{image:'/preview-fixture/product.svg'}});
+    if(p==='/api/v1/selection-candidate/pool/records/denied-selection')return json({error:'记录不存在或无权访问'},404);
     if(p==='/api/v1/selection-candidate/pool/preflight')return json({valid:1,duplicate:0,invalid:0,suspected:0,rows:[{title:'合成导入商品'}]});
     if(p==='/api/v1/selection-candidate/pool/collect')return json({items:[{state:'created',id:'synthetic-only'}]});
     if(p.endsWith('/workspace/me'))return json({personId,name:names[personId],role:'internal',submissionFolder:personalDriveSubmissionFolder(personId,'internal')});
@@ -74,10 +78,17 @@ try{
   assert.equal(await page.$(card('ui-0')),null);
   assert.equal(await page.$$eval('[data-workspace-filter-key=discoverer],[data-discovery-unclaimed]',xs=>xs.length),0);
   assert.equal(await page.$$eval('.miwa-business-flow__step',xs=>xs.length),6);
+  assert.deepEqual(await page.$$eval('.miwa-flow-responsibilities span',xs=>xs.map(x=>x.textContent)),['员工操作','系统自动']);
+  assert.equal(await page.$$eval('[data-workspace-filter-key=progress]',xs=>xs.length),0);
+  assert.equal(await page.$$eval('[data-workspace-more] button',xs=>xs.filter(x=>x.textContent.includes('导入')).length),0);
   assert.equal(await page.$eval('.miwa-discovery-submission a',e=>e.href),personalDriveSubmissionFolder(first,'internal').url);
   await page.click('[data-discovery-state=all]');
   await page.click('[data-batch-enter]');await page.waitForSelector('[data-batch-controls]:not([hidden])');
   assert.equal(await page.$$eval('[data-batch-item]',xs=>xs.length),2);
+  assert.equal(await page.$eval('[data-batch-confirm]',e=>e.disabled),true);
+  assert.equal(await page.$eval('[data-batch-controls]',e=>window.getComputedStyle(e).position),'static');
+  await page.click('[data-batch-all]');assert.equal(await page.$$eval('[data-batch-item]:checked',xs=>xs.length),2);
+  assert.equal(await page.$eval('[data-batch-confirm]',e=>e.disabled),false);
   await page.click('[data-batch-cancel]');
   assert.deepEqual(await page.$$eval('[data-discovery-state]',xs=>xs.map(x=>x.textContent)),['我的认领 · 1','待认领 · 1','已完成 · 0','全部 · 3']);
   await page.click(card('ui-1')+' [data-object-action=delete]');await page.waitForSelector('dialog[open]');
@@ -129,11 +140,17 @@ try{
       const layout=await page.$eval('.miwa-universal-workspace__toolbar',bar=>({width:bar.clientWidth,scroll:bar.scrollWidth,tops:[...bar.children].filter(n=>n.getBoundingClientRect().height>0&&!n.hidden).map(n=>Math.round(n.getBoundingClientRect().top+n.getBoundingClientRect().height/2))}));
       assert(layout.scroll<=layout.width+1,JSON.stringify({width,collapsed,layout}));
       assert(Math.max(...layout.tops)-Math.min(...layout.tops)<4,JSON.stringify({width,collapsed,layout}));
+      const route=await page.$eval('.miwa-business-flow--route',e=>({display:window.getComputedStyle(e).display,width:e.clientWidth,scroll:e.scrollWidth,border:window.getComputedStyle(e.querySelector('li'),'::after').borderTopWidth,clip:window.getComputedStyle(e.querySelector('li')).clipPath}));assert.equal(route.display,'block');assert.equal(route.border,'1px');assert.equal(route.clip,'none');assert(route.scroll<=route.width+1);
+      await page.click('[data-batch-enter]');
+      const batch=await page.$eval('[data-batch-controls]',e=>({width:e.clientWidth,scroll:e.scrollWidth,top:e.getBoundingClientRect().top,bar:e.closest('.miwa-universal-workspace__toolbar').getBoundingClientRect().top}));assert(batch.scroll<=batch.width+1,JSON.stringify({width,collapsed,batch}));assert(Math.abs(batch.top-batch.bar)<8);
+      if(width===1440&&!collapsed)await page.screenshot({path:path.join(output,'batch-inline.png')});
+      await page.click('[data-batch-cancel]');
     }
   }
   checks.push('1920/1440/1280/1100px with Aside open and closed: single toolbar row, no overflow');
   await page.setViewport({width:1440,height:1000});
   await page.click('[data-workspace-import]');await page.waitForSelector('dialog[open] input[type=file]');
+  await page.screenshot({path:path.join(output,'import-dialog.png')});
   await page.$eval('dialog[open] input[type=file]',el=>{const transfer=new DataTransfer();transfer.items.add(new File(['商品ID,标题\n12345678901234567890,合成商品'],'test.csv',{type:'text/csv'}));el.files=transfer.files;el.dispatchEvent(new Event('change'));});
   await page.click('dialog[open] [data-preview]');await page.waitForSelector('dialog[open] [data-collect]:not([disabled])');await page.click('dialog[open] [data-collect]');
   await page.waitForFunction(()=>document.querySelector('dialog[open] [role=status]')?.textContent.includes('加入 1 条'));await page.$eval('dialog[open]',d=>d.close());
@@ -141,8 +158,17 @@ try{
   rows[1].libraryCompletion={at:'2026-12-17T03:00:00Z'};rows[1].selectionId='synthetic-selection';rows[1].selectionNo='ui261217001';invalidate();
   await page.waitForFunction(()=>document.querySelector('[data-discovery-state=completed]')?.textContent==='已完成 · 1');
   await page.click('[data-discovery-state=completed]');assert.equal(await page.$$eval('tr[data-object-id]',xs=>xs.length),1);
-  await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('[data-discovery-state=available][aria-pressed=true]');
-  checks.push('completion counts update through existing invalidation; no active claims defaults to available after initial load');
+  await page.waitForSelector('tr[data-object-id="ui-1"] .miwa-related-object-image img');
+  assert.equal(await page.$eval('tr[data-object-id="ui-1"] .miwa-related-object-image',a=>a.getAttribute('href')),'/#/product-home?view=entry&id=synthetic-selection');
+  await page.select('[data-card-column-switch]','3');await page.waitForSelector('article[data-object-id="ui-1"] .miwa-related-object-image img');
+  rows[2].libraryCompletion={at:'2026-12-17T03:01:00Z'};rows[2].selectionId='denied-selection';rows[2].selectionNo='ui261217002';invalidate();
+  await page.waitForFunction(()=>document.querySelector('[data-discovery-state=completed]')?.textContent==='已完成 · 2');
+  await page.waitForSelector('article[data-object-id="ui-2"]');
+  assert.equal(await page.$('article[data-object-id="ui-2"] .miwa-related-object-image'),null);
+  assert.equal(await page.$('article[data-object-id="ui-2"] a[href*="view=entry"]'),null);
+  await page.screenshot({path:path.join(output,'related-completed.png'),fullPage:true});
+  await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('[data-discovery-state=mine][aria-pressed=true]');
+  checks.push('completed scope includes other claimants; exact authorized related selection shows main image in card/list; denied related object stays unlinked; default stays mine even empty');
   await page.setViewport({width:1000,height:900});await page.waitForSelector('main [data-discovery-channels]');assert.equal(await page.$eval('#aside-host',e=>window.getComputedStyle(e).display),'none');checks.push('existing sub-1100 layout retains original Main channel nodes');
   await page.setViewport({width:1440,height:1000});await page.waitForSelector('#aside-host [data-discovery-channels]');
   await page.goto(base+'/index.html#/product-home?view=images');await page.waitForFunction(()=>!document.querySelector('.app-body').hasAttribute('data-context-panel'));assert.equal(await page.$$eval('#aside-host [data-discovery-channels]',x=>x.length),0);checks.push('route exit releases Aside; no second sidebar on other pages');

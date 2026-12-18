@@ -11,6 +11,13 @@ export function renderFlow(host, steps = [], options = {}) {
   const activeKey = options.activeKey ?? "";
   host.classList.add("miwa-business-flow");
   host.classList.toggle('miwa-business-flow--compact',options.compact===true);
+  host.classList.toggle('miwa-business-flow--route',options.route===true);
+  if(options.route){
+    const groups=[];
+    rows.forEach((step,index)=>{const previous=groups.at(-1);if(previous?.actor===step.actor)previous.count++;else groups.push({actor:step.actor,start:index,count:1});});
+    host.innerHTML=`<div class="miwa-flow-responsibilities">${groups.map(g=>`<span style="grid-column:${g.start+1}/span ${g.count}">${esc(g.actor)}</span>`).join('')}</div><ol class="miwa-flow-route">${rows.map((step,index)=>`<li class="miwa-business-flow__step${index===rows.length-1?' is-result':''}"><small>${String(index+1).padStart(2,'0')}</small><strong>${esc(step.label)}</strong><span>${esc(step.description)}</span></li>`).join('')}</ol>`;
+    host.style.setProperty('--flow-steps',rows.length);return;
+  }
   host.innerHTML = rows.map((raw, index) => {
     const step = typeof raw === "string" ? { label: raw } : (raw || {});
     const label = step.label || "";

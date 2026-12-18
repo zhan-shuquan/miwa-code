@@ -47,7 +47,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "流程展示",
     "source": "apps/systems/aione/js/components/flow-component.js",
-    "contract": "步骤和计数由调用方提供，不执行状态迁移；compact可展示actor与icon的静态业务路线",
+    "contract": "步骤和计数由调用方提供，不执行状态迁移；route按actor分组，圆形数字、辅助说明、连接箭头及结果节点；不表示实时进度",
     "dependencies": ["apps/systems/aione/js/config/semantic-icons.js"],
     "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
@@ -92,7 +92,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "同一对象卡片与列表呈现",
     "source": "apps/systems/aione/js/components/object-presenter.js",
-    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供",
+    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供；adaptiveFields按对象宽度排版；mountRelatedObject仅引用调用方已核对受权关联图片，不匹配或存储",
     "dependencies": [
       "apps/systems/aione/js/config/semantic-icons.js"
     ],

@@ -24,6 +24,7 @@ export function mountAdaptiveWorkspaceToolbar(section,{moreActions=[]}={}) {
   if(columns){const label=document.createElement('label');label.className='miwa-toolbar-card-control';label.title='卡片及列数';label.innerHTML='<span data-icon="apps" aria-hidden="true"></span>';columns.before(label);label.append(columns);for(const option of columns.options)option.textContent=option.value+'列';}
   const list=views.querySelector('[data-workspace-view="list"]');if(list)decorate(list,'列表','work');
   const more=disclosure('更多操作','more','workspaceMore');bar.append(more);
+  more.querySelector('.miwa-toolbar-label').hidden=true;
   more.lastElementChild.append(section.querySelector('[data-workspace-reset]'));
   for(const action of moreActions){const button=document.createElement('button');button.type='button';button.textContent=action.label;button.onclick=()=>{more.open=false;action.onClick();};more.lastElementChild.append(button);}
   const slots=[sorting,imp,exp].map(node=>{const marker=document.createComment('toolbar-position');node.before(marker);return {node,marker};});

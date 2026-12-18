@@ -1,4 +1,37 @@
-# 商品发现工作驱动型页面 V1.0｜Preview Review
+# 商品发现最终优化与业务应用收口 V1.0｜Preview Review
+
+## 2026-12-18 本轮最终交付（替代下文上轮实现描述）
+
+继续同一PR265及feat/discovery-action-workspace分支，未合并、未正式发布。实际提交SHA见PR head，不以旧main或截图时间冒充当前运行版本。
+
+### 已完成与复用
+
+- Page Header保留标题/添加及三个帮助入口。Flow新增可配置route模式：圆形序号、连续线及箭头、责任分组、辅助说明和绿色最终节点，不表示对象实时进度。
+- 四标签默认固定我的认领；已完成按授权集合而非仅本人，数量与当前列表相同范围。移除重复员工和认领状态筛选。
+- Universal Workspace adaptive保持单行，更多只显示图标，同一控件随Main宽度移动；Batch Selection原位切换，不浮动遮挡，当前可操作可见范围全选、空选择禁用、选中反馈、退出恢复。
+- 唯一1688导入，移除更多的链接导入入口。复用既有Dialog/file-intake/workbook-intake-dialog及preflight/collect，选择/拖入文件→检查→确认，底部统一右对齐，错误与结果仍来自原服务；既有导出保留。
+- Object Presenter按卡片实宽切一/双列，统一卡片/列表动作。Related Object使用现有受权pool/records/:id接口，仅当selectionId和selectionNo精确吻合，引用sourceFacts.image已有主图并跳转原选品入口；无权、失配、缺图或图片失效保持无图。不写数据库、不存图片、不猜关联。
+- 原Object Action Controls、认领事务/SSE、手工添加、渠道Aside、两种资料接收、人员贡献保持原实现。标准更新在现有CURRENT/列表/导入导出/Component Registry中，无第二套定义。
+
+### 本轮实测
+
+- PC原App Shell合成会话86000/86001：六步路线/责任分组、目录、四范围、默认空我的认领、其他人完成也计入授权完成集、无重复筛选/入口通过。
+- 1920/1440/1280/1100px × Aside展开/收起：普通及批量工具栏单行且无溢出，流程连接线存在，未被旧首节点样式裁切。
+- 合成SSE认领/取消/他人锁定、未保存同款输入保护、添加、删除取消不写入、当前可见全选和禁用规则、表格检查/导入反馈通过。
+- 合成受权关联在卡片及列表展示主图；无权详情不显示主图或跳转。历史记录使用同样确切关联读取，不迁移或写回。
+- 128文件语法/ESLint、现有两runtime模块Type Check、22项治理测试和治理检查通过。既有导出/CSV安全测试保留；最新CI结果以PR检查及交付消息为准。
+
+### 真实限制
+
+Preview为本机内存合成会话，不是正式86000/86001凭证或真实入库。原环境和端口复用，不新增资源；不可提交真实业务表格。真实Drive权限/上传/入池与正式历史主图展示未在本轮重跑，等Review和后续发布授权后按经营者真实商品逐步验证。
+
+主图仅引用现有sourceFacts.image，缺该字段的历史商品不猜图、不补迁移。选品详情仍由原权限保护。没有逐条上传处理中遥测，页面仍如实提示待提交/等待接收；视频待录制。无新增积分、AI或绩效算法。
+
+历史verify-level2-foundation-v1.4.mjs仍报`Contextual Aside缺hidden`，对应阶段00已登记的三态VERIFY差异。本轮不恢复旧UI、不删历史测试、不降低CI门禁；当前正式Aside展开/收起/记忆回归通过。此历史差异未被宣称修复。
+
+截图与测试证据见本目录evidence/discovery-action-workspace：cards.png、list.png、batch.png、import.png、related.png、result.json。
+
+## 上轮验证记录（历史，不覆盖上述2026-12-18定义）
 
 基线：main `f5af19af6184db7406f887d570daa0eee18c9fa5`。分支：`feat/discovery-action-workspace`。本批不合并、不部署正式环境。
 
