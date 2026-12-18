@@ -53,7 +53,7 @@ export function summarizeWork({works=[], evidence=[], results=[], sessions=[], d
   const facts = [], seen = new Set(), sourceKeys = new Map();
   // One admission may be represented by pool evidence and a linked discovery completion.
   const poolAdmissions=new Map();
-  for(const e of evidence.filter(e=>e.action_code==='pool-collect'&&!excluded(e))) {
+  for(const e of evidence.filter(e=>e.action_code==='pool-collect'&&successful(e.result_code)&&!excluded(e))) {
     const a=attribution(e,workById.get(e.work_item_id));
     const key=JSON.stringify([e.related_object_id,a.submitterPersonId||a.operatorPersonId]);
     const previous=poolAdmissions.get(key);
@@ -62,7 +62,7 @@ export function summarizeWork({works=[], evidence=[], results=[], sessions=[], d
   const add = (row, kind, type, at, key, valid, attrs, objectType, objectId) => {
     if (excluded(row)) return;
     // Deduplicate before date filtering: a retry on another day is not new work.
-    const identity=JSON.stringify([objectType,objectId,type,attrs.operatorPersonId,attrs.submitterPersonId,key]);
+    const identity=JSON.stringify([objectType,objectId,type,attrs.operatorPersonId,attrs.submitterPersonId,valid?key:row.id]);
     sourceKeys.set(row.id,identity);
     if (seen.has(identity)) return;
     seen.add(identity);

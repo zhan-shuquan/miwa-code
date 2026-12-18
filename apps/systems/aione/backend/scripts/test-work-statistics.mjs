@@ -29,6 +29,10 @@ test('result evidence linkage counted once; unknown same-title facts not merged'
  const data={evidence:[e('e')],results:[{id:'r',person_id:'86000',status:'validated',evidence_id:'e',observed_at:at},{id:'r2',person_id:'86000',status:'validated',result_type:'other-stage',related_object_id:'p1',observed_at:at},{id:'r3',person_id:'86000',status:'validated',result_type:'other-stage',related_object_id:'p1',observed_at:at}]};
  assert.equal(summarizeWork(data,'86000',range).results.resultCount,2);
 });
+test('failed attempt cannot consume successful stage outcome',()=>{
+ const s=summarizeWork({evidence:[e('failed',{result_code:'failed',happened_at:'2026-12-17T14:00:00Z'}),e('success')]},'86000',range);
+ assert.equal(s.results.resultCount,1);assert.equal(s.facts[0].id,'success');
+});
 test('operator, responsible, submitter and system separated; pool completion not double counted',()=>{
  const context={selection_workspace:{pool:{received1688:{evidence:{fileId:'drive-file'}}}}};
  const s=summarizeWork({works:[{id:'w',owner_person_id:'86001'}],evidence:[e('e',{work_item_id:'w',action_code:'pool-collect',object_context:context})],discovery:[{id:'d',object_id:'fx',actor_person_id:'86000',event_type:'discovery.intake-completed',created_at:at,payload:{selectionId:'p1',receipt:{evidence:{fileId:'drive-file'}}}}]},'86000',range);
