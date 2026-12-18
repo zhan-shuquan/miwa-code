@@ -177,6 +177,22 @@
         "docs/governance/unified-standards-v1-review-20261217.md"
       ],
       "implementationStatus": "DOCUMENTED_NOT_RUNTIME_REVALIDATED"
+    },
+    {
+      "id": "organization-talent",
+      "name": "组织与人才管理及职位岗位标准",
+      "category": "Business System",
+      "scope": "business.organization-talent",
+      "status": "CURRENT",
+      "version": "V1.0 / 2026-12-18",
+      "path": "docs/product-freeze/organization-talent-v1-current.md",
+      "supersedes": [
+        "同文档将Designation等同主岗位及将专业岗位当作Skill的旧表述"
+      ],
+      "acceptance": [
+        "docs/acceptance/hr-position-model-20261218.md"
+      ],
+      "implementationStatus": "ERP_JOB_MODEL_CONFIGURED_NO_EMPLOYEE_ASSIGNMENT_AIONE_NOT_CONNECTED"
     }
   ]
 }

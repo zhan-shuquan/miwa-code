@@ -1,0 +1,92 @@
+{
+  "MIWA Job Function": {
+    "name": "MIWA Job Function",
+    "custom": 1,
+    "module": "HR",
+    "istable": 0,
+    "autoname": "field:job_function_code",
+    "title_field": "job_function_name",
+    "track_changes": 1,
+    "fields": [
+      {
+        "fieldname": "job_function_code",
+        "fieldtype": "Data",
+        "label": "岗位编号",
+        "options": null,
+        "reqd": 1,
+        "unique": 1
+      },
+      {
+        "fieldname": "job_function_name",
+        "fieldtype": "Data",
+        "label": "专业岗位",
+        "options": null,
+        "reqd": 1,
+        "unique": 1
+      },
+      {
+        "fieldname": "designation",
+        "fieldtype": "Link",
+        "label": "正式职位",
+        "options": "Designation",
+        "reqd": 1,
+        "unique": 0
+      },
+      {
+        "fieldname": "description",
+        "fieldtype": "Text Editor",
+        "label": "岗位标准与责任边界",
+        "options": null,
+        "reqd": 0,
+        "unique": 0
+      },
+      {
+        "fieldname": "skills",
+        "fieldtype": "Table",
+        "label": "所需专业技能",
+        "options": "Designation Skill",
+        "reqd": 0,
+        "unique": 0
+      }
+    ]
+  },
+  "MIWA Employee Job Capability": {
+    "name": "MIWA Employee Job Capability",
+    "custom": 1,
+    "module": "HR",
+    "istable": 1,
+    "autoname": null,
+    "title_field": null,
+    "track_changes": 0,
+    "fields": [
+      {
+        "fieldname": "job_function",
+        "fieldtype": "Link",
+        "label": "兼岗能力",
+        "options": "MIWA Job Function",
+        "reqd": 1,
+        "unique": 0
+      }
+    ]
+  },
+  "Employee-custom_miwa_primary_job_function": {
+    "name": "Employee-custom_miwa_primary_job_function",
+    "dt": "Employee",
+    "fieldname": "custom_miwa_primary_job_function",
+    "fieldtype": "Link",
+    "label": "主要岗位",
+    "options": "MIWA Job Function",
+    "insert_after": "designation",
+    "reqd": 0
+  },
+  "Employee-custom_miwa_job_capabilities": {
+    "name": "Employee-custom_miwa_job_capabilities",
+    "dt": "Employee",
+    "fieldname": "custom_miwa_job_capabilities",
+    "fieldtype": "Table MultiSelect",
+    "label": "兼岗能力",
+    "options": "MIWA Employee Job Capability",
+    "insert_after": "custom_miwa_primary_job_function",
+    "reqd": 0
+  }
+}
