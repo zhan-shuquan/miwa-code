@@ -26,7 +26,7 @@ export function mountAdaptiveWorkspaceToolbar(section,{moreActions=[]}={}) {
   const more=disclosure('更多操作','more','workspaceMore');bar.append(more);
   more.querySelector('.miwa-toolbar-label').hidden=true;
   more.lastElementChild.append(section.querySelector('[data-workspace-reset]'));
-  for(const action of moreActions){const button=document.createElement('button');button.type='button';button.textContent=action.label;button.onclick=()=>{more.open=false;action.onClick();};more.lastElementChild.append(button);}
+  for(const action of moreActions){const button=document.createElement('button');button.type='button';if(action.key)button.dataset.workspaceAction=action.key;button.textContent=action.label;button.onclick=()=>{more.open=false;action.onClick();};more.lastElementChild.append(button);}
   const slots=[sorting,imp,exp].map(node=>{const marker=document.createComment('toolbar-position');node.before(marker);return {node,marker};});
   let lastWidth=-1;
   const update=()=>{

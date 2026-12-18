@@ -1,3 +1,4 @@
+import {openSelectionPermissions} from './selection-permission-dialog.js';
 import {fieldInput} from '../components/selection-field-input.js';
 import {openColumnEditor} from './selection-column-editor.js';
 import {aioneApi,aioneDownload} from '../services/aione-api-client.js';
@@ -23,7 +24,7 @@ export async function initSelectionPool(host,options={}) {
   let detailBoot,columns,filteredRows=[],rows=[],scope=options.initialScope==='pool'?'pending':options.initialScope||'mine',busy=false,disposed=false;
   const abort=new AbortController(),signal=abort.signal,imageUrls=new Map();
   window.addEventListener('hashchange',()=>{disposed=true;abort.abort();for(const url of imageUrls.values())URL.revokeObjectURL(url);},{once:true,signal});
-  host.innerHTML='<header class="pw-heading miwa-page-help-heading" data-selection-heading><div class="miwa-page-heading__primary"><h1>选品与录入</h1><a class="miwa-object-primary" href="#/product-home?view=entry&new=1">＋ 新增</a></div><div class="miwa-page-heading__help"></div></header><nav class="miwa-workspace-tabs miwa-workspace-tabs--underline" aria-label="选品工作视图"></nav><p role="status" aria-live="polite"></p><div data-selection-objects></div>';
+  host.innerHTML='<header class="pw-heading miwa-page-help-heading" data-selection-heading><div class="miwa-page-heading__primary"><h1>选品与录入</h1><a class="miwa-object-primary" href="#/product-home?view=entry&new=1">＋ 新增</a></div><div class="miwa-page-heading__help"></div></header><nav class="miwa-workspace-tabs miwa-workspace-tabs--underline" aria-label="选品工作视图"></nav><p data-pool-message role="status" aria-live="polite"></p><div data-selection-objects></div>';
   const heading=host.querySelector('header'),helpers=host.querySelector('.miwa-page-heading__help'),tabs=host.querySelector('nav'),status=host.querySelector('[role=status]');
   const helpActions=[];
   for(const [kind,label,icon] of [['guide','操作指南','knowledge'],['videos','视频教程','playCircle'],['benefits','积分与收益','wallet']]){
@@ -103,7 +104,7 @@ export async function initSelectionPool(host,options={}) {
   const workspace=createObjectWorkspace(host.querySelector('[data-selection-objects]'),{
     defaultSort:'newest',pageId,title:'',description:'',toolbarMode:'adaptive',views:['card','list'],cardColumns:[2,3,4,6,8],defaultCardColumns:6,pagination:true,pageSize:24,
     allowImport:!!g.collect,allowExport:true,onImportRequest:()=>openWorkbookIntake({modal,onApplied:load}),onExportRequest:()=>exportRecords(),
-    moreActions:[...(g.collect?[{label:'导入原有录入模板',onClick:()=>importTemplate()}]:[]),{label:'显示列设置',onClick:()=>configureColumns().catch(e=>status.textContent=e.message)},{label:'导出完整录入资料 Excel',onClick:()=>exportDetails('xlsx')},{label:'导出完整录入资料 CSV',onClick:()=>exportDetails('csv')}],
+    moreActions:[...(g.configureGrants?[{key:'grants',label:'负责人授权',onClick:()=>openSelectionPermissions({host,api,load,esc,guarded:fn=>async()=>{try{return await fn();}catch(e){status.textContent=e.message;}}}).catch(e=>status.textContent=e.message)}]:[]),...(g.collect?[{label:'导入原有录入模板',onClick:()=>importTemplate()}]:[]),{label:'显示列设置',onClick:()=>configureColumns().catch(e=>status.textContent=e.message)},{label:'导出完整录入资料 Excel',onClick:()=>exportDetails('xlsx')},{label:'导出完整录入资料 CSV',onClick:()=>exportDetails('csv')}],
     searchPlaceholder:'搜索选品编号、货号、商品或人员',searchText:r=>[r.selectionNo,r.itemCode,r.title,r.selectorName,r.ownerName,r.owner].join(' '),
     filters:[{key:'category',label:'分类',options:[]},{key:'owner',label:'负责人',options:[]},{key:'selector',label:'原始选品人',options:[]},{key:'from',label:'开始日期（JST）',type:'date'},{key:'to',label:'结束日期（JST）',type:'date'},{key:'minMargin',label:'最低利润率',type:'number'},{key:'stage',label:'业务阶段',options:[]},{key:'archive',label:'归档',options:[{value:'active',label:'未归档'},{value:'archived',label:'已归档'}],value:'active'}],
     filterItem:(r,s)=>visible(r)&&(!s.filters.category||r.data?.item_group===s.filters.category)&&(!s.filters.owner||r.owner===s.filters.owner)&&(!s.filters.selector||r.selector===s.filters.selector)&&(!s.filters.from||r.businessDate>=s.filters.from)&&(!s.filters.to||r.businessDate<=s.filters.to)&&(s.filters.minMargin===''||(r.margin!=null&&r.margin>=Number(s.filters.minMargin)))&&(!s.filters.stage||r.stage.code===s.filters.stage)&&(!s.filters.archive||(s.filters.archive==='archived'?!!r.archivedAt:!r.archivedAt)),
