@@ -80,10 +80,7 @@ export function workspaceRoute(hash) {
 }
 
 // One selection collection entry; existing single-object and legacy collection routes remain compatible.
-export const PRODUCT_WORKSPACE_SIDEBAR = [
-  { id: "product-selection", label: "选品与录入", route: "product-home?view=discovery&scope=channels", icon: "product", children: [
-    { id: "product-discovery", label: "商品发现", route: "product-home?view=discovery&scope=channels", icon: "search", children: [] },
-    { id: "product-selections", label: "选品与录入", route: "product-home?view=entry&scope=mine", icon: "product", children: [] },
-  ] },
-  ...["images","video","listing","operations","products"].map(view=>PRODUCT_WORKSPACE_NAVIGATION.find(n=>n.view===view)).map(n => ({ id: "product-"+n.view, label:n.label, route:"product-home?view="+n.view, icon:"product", children:[] })),
-];
+export const PRODUCT_WORKSPACE_SIDEBAR = ["discovery","entry","images","video","listing","operations","products"].map(view => {
+  const item = PRODUCT_WORKSPACE_NAVIGATION.find(n=>n.view===view);
+  return {id:"product-"+view,label:item.label,route:"product-home?view="+view+(view==='entry'?'&scope=mine':''),icon:view==='discovery'?'search':'product',children:[]};
+});

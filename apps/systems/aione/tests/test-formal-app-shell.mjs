@@ -17,8 +17,8 @@ for (const preview of [false, true]) {
   }
   const product = resolveSidebarContext('product-home').items;
   assert.deepEqual(product, PRODUCT_WORKSPACE_SIDEBAR);
-  assert.deepEqual(product.map(item=>item.label),['选品与录入','图片制作','视频制作','商品上架','商品运营','商品一览']);
-  assert.deepEqual(product[0].children.map(item=>item.label),['商品发现','选品与录入']);
+  assert.deepEqual(product.map(item=>item.label),['商品发现','选品与录入','图片制作','视频制作','商品上架','商品运营','商品一览']);
+  assert(product.every(item=>item.children.length===0));
   for (const item of [...product,...product[0].children])assert(productBusinessRoute('#/'+item.route));
   assert.equal(productBusinessRoute('#/product-home?view=entry&new=1').create,true);
   assert.equal(productBusinessRoute('#/product-home?view=entry').create,false);

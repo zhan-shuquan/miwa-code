@@ -104,7 +104,7 @@ export async function refreshWorkAttention(options = {}) {
       const result = computeWorkAttention(response.items || [], response.personId || personId);
       const snapshot=JSON.stringify([personId,(response.items||[]).filter(i=>i.metadata?.businessDriven).map(i=>[i.id,i.status,i.ownerPersonId,i.updatedAt])]);
       if(snapshot!==businessSnapshot){businessSnapshot=snapshot;window.dispatchEvent(new CustomEvent('aione:business-work-snapshot-changed'));}
-      try{const notices=await aioneApi('/api/v1/work-home/notices');setBusinessNotifications(notices.personId,notices.items||[]);}catch{/* Work attention remains available if notices fail; no synthetic success. */}
+      try{const notices=await aioneApi('/api/v1/work-home/notices');let interactions=[];try{interactions=(await aioneApi('/api/v1/selection-workspace/pool/interaction-notices')).items||[];}catch{/* Other domains may not have selection access. */}setBusinessNotifications(notices.personId,[...(notices.items||[]),...interactions]);}catch{/* Work attention remains available if notices fail; no synthetic success. */}
       lastSuccessAt = Date.now();
       return applyAttention(result, { reason:options.reason || "refresh", mode:"database", lastSuccessAt });
     } catch (error) {

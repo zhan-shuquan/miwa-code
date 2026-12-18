@@ -1,3 +1,4 @@
+import {createObjectInteractions} from './object-interactions.js';
 import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
 import {createSelectionCollector} from '../services/selection-collector.js';
 import { Router } from "express";
@@ -30,10 +31,10 @@ export function createSelectionPoolRouter({
         next(e);
       }
     };
-  const grants = async (req) =>
+  const grants = async (req, c = pool) =>
     admin(req.aioneIdentity)
       ? { collect: true, assign: true, manage: true }
-      : (await config("pool-grants"))?.[person(req)] || {};
+      : (await c.query("SELECT value FROM selection_workspace_config WHERE key='pool-grants'")).rows[0]?.value?.[person(req)] || {};
   const requireGrant = async (req, key) => {
     if (!(await grants(req))[key]) fail("没有此选品池操作权限", 403);
   };
@@ -77,10 +78,24 @@ export function createSelectionPoolRouter({
         [id],
       )
     ).rows[0];
-    if (!r || !canRead(req, r, await grants(req)))
+    if (!r || !canRead(req, r, await grants(req, c)))
       fail("记录不存在或无权访问", 404);
     return r;
   };
+  router.get('/interaction-notices',run(async(req,res)=>{
+    const g=await grants(req),messages=await pool.query(`SELECT m.*,p.selection_workspace,p.owner_person_id,p.created_by_person_id,p.archived_at,p.selection_no
+      FROM public.object_messages m JOIN product_opportunities p ON p.id=m.object_id
+      WHERE m.object_type='product_opportunity' AND m.person_id<>$1 AND ($1=ANY(m.recipients) OR EXISTS (SELECT 1 FROM public.object_reactions r WHERE r.object_type=m.object_type AND r.object_id=m.object_id AND r.person_id=$1 AND r.reaction_type='follow' AND r.removed_at IS NULL AND m.created_at>=r.created_at)) ORDER BY m.created_at DESC,m.id DESC LIMIT 100`,[person(req)]);
+    res.set('Cache-Control','no-store').json({items:messages.rows.filter(r=>canRead(req,r,g)).map(r=>({id:'object-message:'+r.id,createdAt:r.created_at,level:'normal',requiresAck:false,
+      title:(r.kind==='share'?'收到商品分享：':'商品评论提醒：')+r.selection_no,summary:r.body,source:'选品与录入',url:'#/product-home?view=entry&id='+encodeURIComponent(r.object_id)}))});
+  }));
+  router.use('/records/:id/interactions',createObjectInteractions({pool,tx,person,load,objectType:'product_opportunity',
+    recipients:async(req,c=pool)=>{
+      const r=await load(req,c,req.params.id),all=await employees.eligible({client:c}),out=[];
+      for(const p of all){const identity={personId:p.id,subjectId:p.id,subjectType:'person'},other={aioneIdentity:identity};if(canRead(other,r,await grants(other,c)))out.push(p);}
+      return out;
+    }
+  }));
   router.get(
     "/bootstrap",
     run(async (req, res) => {

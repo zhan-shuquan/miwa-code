@@ -4,11 +4,21 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "id":"member-assignment-dialog", "category":"shared",
     "responsibility":"业务对象快速选择负责人及可选要求",
     "source":"apps/systems/aione/js/components/member-assignment-dialog.js",
-    "contract":"接收已授权people、records、personId、onAssign；最近成员仅个人偏好；业务事务和权限由调用服务负责",
-    "dependencies":["apps/systems/aione/preview/workspace-v11/dialog.js"],
+    "contract":"接收anchor、已授权people、records、personId、onAssign；304px锚定选择器；最近成员仅个人偏好；业务事务和权限由调用服务负责",
+    "dependencies":[],
     "usage":["apps/systems/aione/js/pages/selection-pool.js"],
     "reuse":"REUSE", "implementationStatus":"SOURCE_PRESENT",
     "acceptance":"独立隔离Preview验证单条和批量选择，其他业务尚未接入；不引入新任务引擎。"
+  },
+  "objectInteractions": {
+    "id":"object-interactions","category":"shared",
+    "responsibility":"统一点赞、关注、收藏、评论、回复、提醒、分享与复制链接",
+    "source":"apps/systems/aione/js/components/object-interactions.js",
+    "contract":"业务适配器提供api、已授权object、personId与href；复用object_reactions，公共object_messages持久化会话，通知复用原入口，不增加任务或权限",
+    "dependencies":["apps/systems/aione/preview/workspace-v11/dialog.js"],
+    "usage":["apps/systems/aione/js/pages/selection-pool.js"],
+    "reuse":"REUSE","implementationStatus":"SOURCE_PRESENT",
+    "acceptance":"独立PostgreSQL及双身份浏览器验证；仅选品接入，生产迁移尚未执行。"
   },
   "selectionFieldInput": {
     "id":"selection-field-input", "category":"business",
@@ -67,7 +77,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "流程展示",
     "source": "apps/systems/aione/js/components/flow-component.js",
-    "contract": "步骤和计数由调用方提供，不执行状态迁移；route按actor分组，圆形数字、辅助说明、连接箭头及结果节点；不表示实时进度",
+    "contract": "renderFlow展示声明节点；renderBusinessProgress复用同一渲染支持children、展开记忆回调、阶段筛选及sequence/parallel/conditional/dependencies元数据，不执行状态迁移；route说明整体路线而非单对象实时进度",
     "dependencies": ["apps/systems/aione/js/config/semantic-icons.js"],
     "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",

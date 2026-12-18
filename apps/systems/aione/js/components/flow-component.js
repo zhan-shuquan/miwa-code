@@ -31,3 +31,20 @@ export function renderFlow(host, steps = [], options = {}) {
   }).join("");
   if(options.compact)renderSemanticIcons(host);
 }
+
+// Hierarchical presentation of declared facts, not a workflow executor.
+// relation/dependencies describe sequence, parallel and conditional branches without enforcing them.
+export function renderBusinessProgress(host,nodes=[],options={}) {
+  host.replaceChildren();
+  const draw=(target,items,depth=0)=>{
+    const flow=document.createElement('div');target.append(flow);renderFlow(flow,items,{compact:true,activeKey:depth?options.activeChild:options.activeKey,clickable:depth>0});
+    items.forEach((node,index)=>{const el=flow.children[index];if(!el)return;el.dataset.flowRelation=node.relation||'sequence';if(node.dependencies?.length)el.title='依赖：'+node.dependencies.join('、');});
+    if(depth>=(options.maxDepth??2)-1)return;
+    for(const node of items){if(!node.children?.length||depth===0&&node.key!==options.activeKey)continue;
+      const details=document.createElement('details');details.className='miwa-flow-children';details.open=options.expanded!==false;
+      const summary=document.createElement('summary');summary.textContent=node.childrenLabel||node.label+'业务阶段';details.append(summary);target.append(details);
+      summary.addEventListener('click',()=>options.onExpandedChange?.(!details.open));draw(details,node.children,depth+1);
+    }
+  };draw(host,nodes);
+  host.onclick=e=>{const b=e.target.closest('button[data-flow-key]');if(b)options.onSelect?.(b.dataset.flowKey);};
+}

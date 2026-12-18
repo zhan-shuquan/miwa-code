@@ -2,7 +2,7 @@ import {selectionAssignmentFixture} from './selection-assignment-fixture.mjs';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import express from 'express';
-const f=await selectionAssignmentFixture(),app=f.app,root=fileURLToPath(new URL('../../',import.meta.url));
+const f=await selectionAssignmentFixture({richPreview:true}),app=f.app,root=fileURLToPath(new URL('../../',import.meta.url));
 app.get('/__preview/as/:id',(req,res)=>{if(!['86000','86001','86002'].includes(req.params.id))return res.sendStatus(404);res.cookie('selection_test_person',req.params.id,{httpOnly:true,sameSite:'strict'});res.redirect('/#/product-home?view=entry&scope=mine');});
 app.get('/__preview/identity',(req,res)=>res.json(req.aioneIdentity));
 app.get('/api/v1/me',(req,res)=>res.json(req.aioneIdentity));
