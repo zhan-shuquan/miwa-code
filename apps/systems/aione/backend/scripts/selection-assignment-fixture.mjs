@@ -2,7 +2,7 @@ import {workStatisticsFixture} from './work-statistics-fixture.mjs';
 import {readFile} from 'node:fs/promises';
 import express from 'express';
 import {createSelectionWorkspaceRouter} from '../src/routes/selection-workspace.js';
-export async function selectionAssignmentFixture(){
+export async function selectionAssignmentFixture({connectorToken}={}){
   const f=await workStatisticsFixture(),connect=f.pool.connect;
   const scoped={connect:async()=>{const c=await connect();await c.query('SET search_path TO '+f.schema);return c;},query:async(...args)=>{const c=await scoped.connect();try{return await c.query(...args);}finally{c.release();}}};
   await scoped.query(`CREATE TABLE people(id text PRIMARY KEY,display_name text);
@@ -25,7 +25,7 @@ export async function selectionAssignmentFixture(){
     if(!people.some(p=>p.memberId===id))return res.status(401).json({error:'Unknown isolated identity'});
     req.aioneIdentity={personId:id,subjectId:id,subjectType:'person',displayName:'合成员工'+id,identitySource:'local_isolated_fixture'};next();
   });
-  app.use('/api/v1/selection-workspace',createSelectionWorkspaceRouter(scoped,{allowRemoteFetch:false,allowReportSync:false,formalItemIntake:false}));
+  app.use('/api/v1/selection-workspace',createSelectionWorkspaceRouter(scoped,{allowRemoteFetch:false,allowReportSync:false,formalItemIntake:false,connectorToken}));
   app.use('/api/v1',core);
   app.use((e,_req,res,_next)=>res.status(e.status||e.statusCode||500).json({error:e.message}));
   return {...f,pool:scoped,app};

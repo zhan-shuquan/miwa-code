@@ -32,7 +32,7 @@ export async function initSelectionPool(host,options={}) {
   }
   enhancePageHeader(heading,{helpActions});
   const visible=r=>scope==='mine'?r.owner===me&&!r.archivedAt:scope==='pending'?!r.owner&&r.claimState==='pending'&&!r.archivedAt:true;
-  const mutable=r=>!r.archivedAt&&r.status!=='submitted';
+  const mutable=r=>!r.archivedAt&&!['submitted','submitting'].includes(r.status);
   const canClaim=r=>mutable(r)&&!r.owner&&r.claimState==='pending';
   const mine=r=>r.owner===me;
   const canReturn=r=>mutable(r)&&!r.itemCode&&(mine(r)||g.manage)&&!!r.owner;
@@ -71,7 +71,7 @@ export async function initSelectionPool(host,options={}) {
   async function batchAction(action,records,patch){
     if(!records.length)return false;
     if(records.length>100)throw Error('一次最多处理100条，请缩小范围');
-    if(action!=='edit'&&!confirm(`确认对 ${records.length} 条执行${{archive:'归档',restore:'恢复',submit:'提交ERP'}[action]||action}？`))return false;
+    if(action!=='edit'&&!confirm(`确认对 ${records.length} 条执行${{archive:'归档',restore:'恢复',submit:'提交ERP',copy:'复制为新草稿',delete:'删除'}[action]||action}？`))return false;
     await workspaceApi('/api/v1/selection-workspace/batch',{method:'POST',body:JSON.stringify({action,items:records.map(r=>({id:r.id,version:r.version})),...(patch?{patch}:{})})});
     announceWorkItemsChanged({reason:'selection-business'});await load();return true;
   }
@@ -111,7 +111,7 @@ export async function initSelectionPool(host,options={}) {
     card:{variant:'rich-media',density:'compact',naturalHeight:true,adaptiveFields:true,hideMissingImage:true,image:r=>r.imageUrl,title:r=>r.title,type:()=>'',state:r=>r.stage.label,metaFields:fields,actions},
     list:{fields:listFields,actions},
     batch:{canSelect:r=>canClaim(r)||canAssign(r)||canReturn(r)||mine(r)||g.manage,canConfirm:g.assign?canAssign:canClaim,label:g.assign?'分配':'认领',onConfirm:records=>g.assign?assign(records):act('claim',records),
-      secondaryActions:[{key:'claim',label:'认领',canConfirm:canClaim,onConfirm:rs=>act('claim',rs)},{key:'return',label:'转回待认领',canConfirm:canReturn,onConfirm:rs=>act('return',rs)},{key:'edit',label:'批量编辑',canConfirm:canEdit,onConfirm:editBatch},{key:'archive',label:'归档',canConfirm:canEdit,onConfirm:rs=>batchAction('archive',rs)},{key:'restore',label:'恢复',canConfirm:r=>(g.manage||mine(r))&&!!r.archivedAt,onConfirm:rs=>batchAction('restore',rs)},...(options.allowFinalization?[{key:'submit',label:'提交ERP',canConfirm:r=>canEdit(r)&&r.status==='confirmed',onConfirm:rs=>batchAction('submit',rs)}]:[])]},
+      secondaryActions:[{key:'copy',label:'复制',canConfirm:r=>mine(r)||g.manage,onConfirm:rs=>batchAction('copy',rs)},...(detailBoot.identity.admin?[{key:'delete',label:'删除',canConfirm:canEdit,onConfirm:rs=>batchAction('delete',rs)}]:[]),{key:'claim',label:'认领',canConfirm:canClaim,onConfirm:rs=>act('claim',rs)},{key:'return',label:'转回待认领',canConfirm:canReturn,onConfirm:rs=>act('return',rs)},{key:'edit',label:'批量编辑',canConfirm:canEdit,onConfirm:editBatch},{key:'archive',label:'归档',canConfirm:canEdit,onConfirm:rs=>batchAction('archive',rs)},{key:'restore',label:'恢复',canConfirm:r=>(g.manage||mine(r))&&!!r.archivedAt,onConfirm:rs=>batchAction('restore',rs)},...(options.allowFinalization?[{key:'submit',label:'提交ERP',canConfirm:r=>canEdit(r)&&r.status==='confirmed',onConfirm:rs=>batchAction('submit',rs)}]:[])]},
     onVisibleItems:items=>{filteredRows=items;drawTabs();},
   });
   function drawTabs(){

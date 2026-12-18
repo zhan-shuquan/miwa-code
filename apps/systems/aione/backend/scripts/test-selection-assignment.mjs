@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {selectionAssignmentFixture} from './selection-assignment-fixture.mjs';
 import {recordSelectionWork} from '../src/services/selection-workflow.js';
 import {syncResearchTask} from '../src/services/selection-pool-service.js';
-const f=await selectionAssignmentFixture(),server=f.app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+const connectorToken=crypto.randomUUID();
+const f=await selectionAssignmentFixture({connectorToken}),server=f.app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
 const base='http://127.0.0.1:'+server.address().port;
 const call=async(who,path,body,expected=200)=>{const r=await fetch(base+'/api/v1/'+path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-test-person':who},...(body?{body:JSON.stringify(body)}:{})});const value=await r.json();assert.equal(r.status,expected,JSON.stringify(value));return value;};
 const command=(who,body,status)=>call(who,'selection-workspace/pool/action',body,status);
@@ -50,6 +51,12 @@ try{
  assert.equal(evidence.length,1);assert.equal(evidence[0].work_item_id,'selection-research:assignment-test-2');assert.equal(evidence[0].payload.actorKind,'system');
  await command('86000',assign(['assignment-test-5'],'86001',{'assignment-test-5':1},{taskOptions:{note:'核对包装',priority:'high',dueAt:'2027-01-01T00:00:00Z'}}));
  const optional=(await f.pool.query("SELECT priority,description,due_at FROM work_items WHERE id='selection-research:assignment-test-5'")).rows[0];assert.equal(optional.priority,'high');assert.equal(optional.description,'核对包装');assert(optional.due_at);
+ const jobId=crypto.randomUUID(),lease=crypto.randomUUID();
+ await f.pool.query("INSERT INTO selection_erp_jobs(id,selection_id,selection_version,payload,status,lease_token) VALUES($1,'assignment-test-5',2,$2,'processing',$3)",[jobId,{testOnly:false,data:{item_code:'TEST-ONLY-005'}},lease]);
+ const receipt=()=>fetch(base+'/api/v1/selection-workspace/connector/jobs/'+jobId+'/result',{method:'POST',headers:{'content-type':'application/json','x-aione-connector-token':connectorToken},body:JSON.stringify({status:'succeeded',leaseToken:lease,result:{stage:'item_created',selectionId:'assignment-test-5',itemCode:'TEST-ONLY-005'}})});
+ assert.equal((await receipt()).status,200);assert.equal((await receipt()).status,409);
+ const completed=(await call('86001','work-home')).items.find(w=>w.relatedObjectId==='assignment-test-5');assert.equal(completed.status,'completed');
+ const completedEvidence=(await f.pool.query("SELECT * FROM work_evidence WHERE related_object_id='assignment-test-5' AND action_code='erp-result'")).rows;assert.equal(completedEvidence.length,1);assert.equal(completedEvidence[0].work_item_id,completed.id);assert.equal(completedEvidence[0].person_id,null);
  // Missing task storage must roll back ownership and event writes, never report success.
  await f.pool.query('ALTER TABLE work_items RENAME TO test_unavailable_work_items');
  try{await command('86000',assign(['assignment-test-6'],'86001',{'assignment-test-6':1}),503);}
