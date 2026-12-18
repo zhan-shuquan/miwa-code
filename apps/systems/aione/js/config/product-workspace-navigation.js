@@ -14,8 +14,8 @@ export const PRODUCT_WORKSPACE_NAVIGATION = [
     view: "entry",
     label: "选品与录入",
     tabs: [
-      ["pool", "选品池"],
       ["mine", "我的选品"],
+      ["pending", "待认领"],
       ["all", "全部选品"],
     ],
   },
@@ -65,9 +65,10 @@ export function workspaceRoute(hash) {
   const config =
     PRODUCT_WORKSPACE_NAVIGATION.find((n) => n.view === view) ||
     PRODUCT_WORKSPACE_NAVIGATION[0];
+  if(config.view === "entry" && query.get("scope") === "pool") query.set("scope", "pending");
   const scope = config.tabs.some(([id]) => id === query.get("scope"))
     ? query.get("scope")
-    : config.view === "entry" && !query.get("id") ? "all" : config.tabs[0][0];
+    : config.view === "entry" && !query.get("id") ? "mine" : config.tabs[0][0];
   query.set("view", config.view);
   query.set("scope", scope);
   return {
@@ -78,12 +79,11 @@ export function workspaceRoute(hash) {
   };
 }
 
-// Sidebar is business scope; entry remains a compatible object route, never a menu item.
+// One selection collection entry; existing single-object and legacy collection routes remain compatible.
 export const PRODUCT_WORKSPACE_SIDEBAR = [
   { id: "product-selection", label: "选品与录入", route: "product-home?view=discovery&scope=channels", icon: "product", children: [
     { id: "product-discovery", label: "商品发现", route: "product-home?view=discovery&scope=channels", icon: "search", children: [] },
-    { id: "product-pool", label: "选品池", route: "product-home?view=entry&scope=pool", icon: "product", children: [] },
-    { id: "product-selections", label: "选品一览", route: "product-home?view=entry&scope=all", icon: "list", children: [] },
+    { id: "product-selections", label: "选品与录入", route: "product-home?view=entry&scope=mine", icon: "product", children: [] },
   ] },
   ...["images","video","listing","operations","products"].map(view=>PRODUCT_WORKSPACE_NAVIGATION.find(n=>n.view===view)).map(n => ({ id: "product-"+n.view, label:n.label, route:"product-home?view="+n.view, icon:"product", children:[] })),
 ];

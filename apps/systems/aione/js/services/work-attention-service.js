@@ -1,3 +1,4 @@
+import {setBusinessNotifications} from '../data/notification-store.js';
 import { aioneApi } from "./aione-api-client.js";
 import { getCollaborationData, onCollaborationChange } from "../data/collaboration-store.js";
 
@@ -37,7 +38,7 @@ function relationIds(item = {}) {
 export function getWorkAttentionReason(item = {}, personId = currentPersonId(), now = Date.now()) {
   if (!personId) return "";
   const status = normalizeStatus(item.status);
-  if (status === "completed") return "";
+  if (["completed","cancelled","archived"].includes(status)) return "";
   const ids = relationIds(item);
   const isOwner = ids.owner === String(personId);
   const isCreator = ids.creator === String(personId);
@@ -100,6 +101,7 @@ export async function refreshWorkAttention(options = {}) {
     try {
       const response = await aioneApi("/api/v1/work-home?limit=200");
       const result = computeWorkAttention(response.items || [], response.personId || personId);
+      try{const notices=await aioneApi('/api/v1/work-home/notices');setBusinessNotifications(notices.personId,notices.items||[]);}catch{/* Work attention remains available if notices fail; no synthetic success. */}
       lastSuccessAt = Date.now();
       return applyAttention(result, { reason:options.reason || "refresh", mode:"database", lastSuccessAt });
     } catch (error) {

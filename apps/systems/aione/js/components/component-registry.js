@@ -1,5 +1,25 @@
 /* AIONE Component Registry｜唯一UI登记；元数据不代表上线验收。 */
 export const COMPONENT_REGISTRY=Object.freeze({
+  "memberAssignment": {
+    "id":"member-assignment-dialog", "category":"shared",
+    "responsibility":"业务对象快速选择负责人及可选要求",
+    "source":"apps/systems/aione/js/components/member-assignment-dialog.js",
+    "contract":"接收已授权people、records、personId、onAssign；最近成员仅个人偏好；业务事务和权限由调用服务负责",
+    "dependencies":["apps/systems/aione/preview/workspace-v11/dialog.js"],
+    "usage":["apps/systems/aione/js/pages/selection-pool.js"],
+    "reuse":"REUSE", "implementationStatus":"SOURCE_PRESENT",
+    "acceptance":"独立隔离Preview验证单条和批量选择，其他业务尚未接入；不引入新任务引擎。"
+  },
+  "selectionFieldInput": {
+    "id":"selection-field-input", "category":"business",
+    "responsibility":"选品字段契约对应的原有输入控件",
+    "source":"apps/systems/aione/js/components/selection-field-input.js",
+    "contract":"复用原单条录入fieldInput，由字段定义和当前值生成输入；不保存业务数据",
+    "dependencies":[],
+    "usage":["apps/systems/aione/js/pages/selection-workspace.js","apps/systems/aione/js/pages/selection-pool.js"],
+    "reuse":"REUSE", "implementationStatus":"SOURCE_PRESENT",
+    "acceptance":"原渲染函数提取复用，单条工作台与批量编辑共用。"
+  },
   "pageHeader": {
     "id": "page-header",
     "requiredBy": [

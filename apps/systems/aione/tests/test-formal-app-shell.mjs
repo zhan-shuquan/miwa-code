@@ -18,10 +18,11 @@ for (const preview of [false, true]) {
   const product = resolveSidebarContext('product-home').items;
   assert.deepEqual(product, PRODUCT_WORKSPACE_SIDEBAR);
   assert.deepEqual(product.map(item=>item.label),['选品与录入','图片制作','视频制作','商品上架','商品运营','商品一览']);
-  assert.deepEqual(product[0].children.map(item=>item.label),['商品发现','选品池','选品一览']);
+  assert.deepEqual(product[0].children.map(item=>item.label),['商品发现','选品与录入']);
   for (const item of [...product,...product[0].children])assert(productBusinessRoute('#/'+item.route));
   assert.equal(productBusinessRoute('#/product-home?view=entry&new=1').create,true);
   assert.equal(productBusinessRoute('#/product-home?view=entry').create,false);
+  assert.equal(productBusinessRoute('#/product-home?view=entry').scope,'mine');
   assert.equal(productBusinessRoute('#/product-home?view=entry&scope=pool').scope,'pool');
   assert.equal(productBusinessRoute('#/product-home?view=entry&id=selection%3A123').id,'selection:123');
   assert.equal(productBusinessRoute('#/product-home?center=product-center&view=2').scope,'sku');

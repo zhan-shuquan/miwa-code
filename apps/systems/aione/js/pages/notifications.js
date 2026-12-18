@@ -180,7 +180,7 @@ export function initNotificationsPage() {
     list.innerHTML = rows.map((item) => `
       <article class="notification-item${item.readAt ? " is-read" : ""}${item.level === "important" ? " is-important" : ""}">
         <header><div><span>${esc(item.label || "通知")}</span><h2><a href="${detailUrl(item)}">${esc(item.title)}</a></h2></div><time>${esc(fmt(item.createdAt))}</time></header>
-        <p>${esc(item.summary || "")}</p>
+        <p>${esc(item.summary || "")}</p>${item.business && /^#\/product-home\?view=entry&id=[\w%-]+$/.test(item.url||"") ? `<a href="${esc(item.url)}">进入选品工作台</a>` : ""}
         <div class="notification-item__meta"><span>来源：${esc(item.source || "AIONE")}</span><span>对象：${esc(item.scope || "相关人员")}</span>${item.dueAt ? `<span>时间：${esc(fmt(item.dueAt))}</span>` : ""}</div>
         <footer>
           <a class="notification-item__detail" href="${detailUrl(item)}">查看详情</a>

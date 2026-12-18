@@ -525,7 +525,7 @@ export function createSelectionWorkspaceRouter(
         "operationRate",
         "selectionRationale",
         "operatingStrategy",
-        "erpStatus",
+        "erpStatus", "taskSource", "stage", "nextAction", "referencePrice",
       ]);
       const { columns, widths = {} } = req.body;
       if (
@@ -726,6 +726,7 @@ export function createSelectionWorkspaceRouter(
       ];
     let where =
       "selection_workspace IS NOT NULL AND ($1::boolean OR owner_person_id=$2) AND ($3='' OR selection_no ILIKE '%'||$3||'%' OR title ILIKE '%'||$3||'%' OR selection_workspace->'data'->>'item_code' ILIKE '%'||$3||'%') AND ($4='' OR selection_workspace->>'status'=$4) AND (archived_at IS NOT NULL)=$5";
+    if(q.ids){const ids=String(q.ids).split(',');if(ids.length>1000)fail('一次最多导出1000条');values.push(ids);where+=' AND id=ANY($'+values.length+'::text[])';}
     if (q.owner && (admin(req.aioneIdentity) || req.selectionManager)) {
       values.push(q.owner);
       where += " AND owner_person_id=$" + values.length;
@@ -995,7 +996,7 @@ export function createSelectionWorkspaceRouter(
       };
     }
     const workspace = {
-      ...(previous ? {} : {assessments:{schemaVersion:1,market:{required:false}}}),
+      ...(previous ? {} : {assessments:{schemaVersion:1,market:{required:false}},pool:{origin:"private",state:"claimed",claimedBy:person(req)||actor(req),claimedAt:new Date().toISOString()}}),
       ...previous?.selection_workspace,
       sourceReview: {
         erpReview: sourceReview.erpReview,

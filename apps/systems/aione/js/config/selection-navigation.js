@@ -27,7 +27,7 @@ export function productBusinessRoute(hash) {
   if(view==='products')return {view:'products',scope:center==='product-center'&&query.get('view')==='2'?'sku':query.get('scope')||'all',create:query.get('new')==='1'};
   if(view==='pool')return {view:'selection',scope:query.get('scope')||'pool',id:''};
   if(view==='list')return {view:'selection',scope:query.get('scope')||'all',id:''};
-  if(view==='entry')return {view:'selection',scope:query.get('scope')||'all',id:query.get('id')||'',create:!query.has('id')&&query.get('new')==='1'};
+  if(view==='entry')return {view:'selection',scope:query.get('scope')||'mine',id:query.get('id')||'',create:!query.has('id')&&query.get('new')==='1'};
   if(['images','video','listing','operations'].includes(view))return {view:'unreleased',label:PRODUCT_WORKSPACE_NAVIGATION.find(item=>item.view===view).label};
   // Superseded overview/handbook and unknown old center bookmarks cannot render a second product home.
   return {view:'discovery',scope:query.get('scope')||'channels'};
