@@ -5,7 +5,7 @@ const visible = `(w.id IS NOT NULL AND (
  COALESCE(w.responsible_person_id,w.owner_person_id)=$2 OR w.created_by_person_id=$2
  OR w.assigned_by_person_id=$2 OR w.verifier_person_id=$2
  OR EXISTS(SELECT 1 FROM public.work_item_participants wp WHERE wp.work_item_id=w.id AND wp.person_id=$2 AND wp.left_at IS NULL)
- OR (COALESCE(w.metadata->>'visibility',w.metadata->>'visibilityScope','company') NOT IN ('private','restricted','sensitive') AND COALESCE(w.metadata->>'sensitive','false') <> 'true')))`;
+ OR (LOWER(COALESCE(w.metadata->>'visibility',w.metadata->>'visibilityScope','company')) NOT IN ('private','restricted','sensitive') AND LOWER(COALESCE(w.metadata->>'sensitive','false')) <> 'true')))`;
 const objectContext = `jsonb_build_object('title',p.title,'selection_workspace',p.selection_workspace) AS object_context`;
 const joins = `LEFT JOIN public.work_items w ON w.id=f.work_item_id
  LEFT JOIN public.product_opportunities p ON f.related_object_type='product_opportunity' AND p.id=f.related_object_id`;
@@ -21,7 +21,8 @@ export async function readWorkStatistics(pool, personId, viewerId, query={}) {
       WHERE f.person_id=$1 AND (${visible} OR (w.id IS NULL AND $1=$2))`,
     results:`SELECT f.*,${objectContext},to_jsonb(w) AS linked_work FROM public.result_facts f ${joins}
       WHERE f.person_id=$1 AND (${visible} OR (w.id IS NULL AND $1=$2))`,
-    sessions:`SELECT f.*,to_jsonb(w) AS linked_work FROM public.work_sessions f LEFT JOIN public.work_items w ON w.id=f.work_item_id
+    sessions:`SELECT f.*,to_jsonb(w) AS linked_work,${objectContext} FROM public.work_sessions f LEFT JOIN public.work_items w ON w.id=f.work_item_id
+      LEFT JOIN public.product_opportunities p ON w.related_object_type='product_opportunity' AND p.id=w.related_object_id
       WHERE f.person_id=$1 AND (${visible} OR (w.id IS NULL AND $1=$2))`,
     discovery:`SELECT e.*,r.body::jsonb AS object_context FROM public.discovery_events e JOIN public.discovery_records r ON r.id=e.object_id
       WHERE e.actor_person_id=$1 AND $1=$2`
