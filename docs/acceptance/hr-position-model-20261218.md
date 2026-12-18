@@ -57,4 +57,4 @@ AIONE未新增页面、字段投影或接口；ERP存在目录不等于AIONE已�
 - 相关治理测试22/22通过、verify-governance PASS、git diff --check通过；远端CI须在安全推送分支后核对，不以本地检查替代。
 - 合并前生产基线：Vercel dpl_ArHytAx2sNjX2uRdAnh6k8nh87oq，Commit 8ec6890572610a56ae75062cea0f5def3570da83，正式域名aione.miwa-happyhouse.com。本轮不发布运行版本。
 - GitHub Actions当前仅执行检查；仓库Cloud Build触发器定义的includedFiles不包含本轮docs路径。Vercel项目根目录apps/systems/aione，Ignored Build Step为Automatic，无Deploy Hook。已开启的Skip unaffected projects不能代替明确隔离：仓库不满足官方workspace要求。
-- 拟临时仅跳过docs/hr-position-model-v1及带HR-DOCS-20261218-NO-DEPLOY标记的合并提交，其他提交保持构建；自动审批拒绝了该设置变更，设置未修改。待经营者批准该最小发布隔离后推送、核对CI及合并；完成前不宣称main已归档或本轮已收口。
+- 拟临时仅跳过docs/hr-position-model-v1及带HR-DOCS-20261218-NO-DEPLOY标记的合并提交，其他提交保持构建；此前自动审批拒绝后，经营者已明确批准该最小发布隔离。本次仅修改Ignored Build Step，原值Automatic（null）已保存；浏览器回读确认命令仅跳过本分支及上述合并标记，其他提交exit 1仍构建。合并须以远端CI通过为条件；跳过的部署进入终态且无待执行队列后恢复原值，再核对原生产Deployment。最终PR记录合并SHA、CI及恢复证据，不追加运行代码。
