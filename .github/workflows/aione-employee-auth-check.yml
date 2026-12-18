@@ -58,6 +58,10 @@ jobs:
           CHROME_PATH=$(which google-chrome) node scripts/test-realtime-rollout-recovery.mjs
           CHROME_PATH=$(which google-chrome) node scripts/test-discovery-aside-ui.mjs
           node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs
+      - name: Shared work statistics and isolated read-only aggregation
+        run: |
+          node --test scripts/test-work-statistics.mjs
+          node scripts/test-work-statistics-postgres.mjs
       - name: Upload isolated realtime browser evidence
         if: always()
         uses: actions/upload-artifact@v4

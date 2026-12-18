@@ -1,3 +1,4 @@
+import { createWorkStatisticsView, workStatisticsRange } from '../components/work-statistics-view.js';
 import { aioneApi } from "../services/aione-api-client.js";
 import { announceWorkItemsChanged, computeWorkAttention } from "../services/work-attention-service.js?v=20260826-v1.9.30.2-work-attention";
 import { renderSemanticIcons } from "../config/semantic-icons.js?v=20260824-v1.9.5-sidebar-aside-lock-candidate";
@@ -273,17 +274,14 @@ function personProfile(personId){const id=String(personId||"");const directory=w
 function participantFacts(item){const facts=[];const ownerId=String(item.ownerPersonId||"");if(ownerId)facts.push({personId:ownerId,role:"owner"});for(const p of item.participants||[]){const pid=String(p.personId||"");if(!pid||pid===ownerId||p.role==="observer")continue;facts.push({personId:pid,role:p.role||"collaborator"});}return facts;}
 function recordReferenceDate(item){return dateObject(item.completedAt||item.updatedAt||item.startedAt||item.createdAt);}
 function rangeStart(range,now=new Date()){
-  const d=new Date(now);d.setHours(0,0,0,0);
-  if(range==="week"){const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d;}
-  if(range==="month"){d.setDate(1);return d;}
-  if(range==="year"){d.setMonth(0,1);return d;}
+  if(["week","month","year"].includes(range))return new Date(workStatisticsRange(range,now).from+'T00:00:00+09:00');
   return new Date(0);
 }
 function recordsInRange(items,range){const start=rangeStart(range).getTime();return items.filter((item)=>{const d=recordReferenceDate(item);return Boolean(d&&d.getTime()>=start);});}
 function finalResultText(item){return String(item.resultSummary||item.metadata?.resultSummary||item.metadata?.finalResult||item.expectedResult||"已形成闭环事实，详细结果请查看工作详情。").trim();}
 function creatorLabel(item){const id=String(item.createdByPersonId||"").trim();return id?personProfile(id).displayName||id:sourceLabel(item);}
 function recordEvidenceText(item){const n=Number(item.evidenceCount||item.metadata?.evidenceCount||0)||0;if(n>0)return `${n}项证据`;if(item.metadata?.evidenceUri||item.metadata?.evidenceSummary)return "已有证据";return "查看详情";}
-function recordDurationLabel(item){const t=durationText(item.activeSeconds);return t?t.replace(/^已记录 /,""):"—";}
+function recordDurationLabel(item){const t=durationText(item.activeSeconds);return t?t.replace(/^已记录 /,""):"未采集";}
 function recordListRowHtml(item){const project=projectLabel(item),summary=summaryLinksHtml(item,{compact:true});return `<tr data-work-item-id="${esc(item.id)}"><td>${esc(dateText(item.completedAt||item.updatedAt||item.createdAt))}</td><td><button class="miwa-work-title-link" type="button" data-work-open="${esc(item.id)}"><strong>${esc(item.title||"未命名工作")}</strong><small>${esc(finalResultText(item))}</small></button></td><td><strong>${esc(businessLabel(item))}</strong><small>${esc(project||contextLabel(item))}</small></td><td>${esc(ownerLabel(item))}<small>来源：${esc(creatorLabel(item))}</small></td><td><span class="miwa-work-table-status">${esc(item.status==="completed"?"已闭环":statusLabel(item.status))}</span></td><td>${esc(recordDurationLabel(item))}</td><td>${esc(recordEvidenceText(item))}</td><td><div class="miwa-work-summary-cell">${summary}</div></td><td><button class="miwa-work-table-action" type="button" data-work-open="${esc(item.id)}">查看记录</button></td></tr>`;}
 function recordCardHtml(item){const project=projectLabel(item),summary=summaryLinksHtml(item);return `<article class="miwa-work-record-card" data-work-item-id="${esc(item.id)}"><div class="miwa-work-record-card__head"><div><span>${esc(dateText(item.completedAt||item.updatedAt||item.createdAt))}</span><h3>${esc(item.title||"未命名工作")}</h3></div><span class="miwa-work-table-status">${esc(item.status==="completed"?"已闭环":statusLabel(item.status))}</span></div><p>${esc(finalResultText(item))}</p><div class="miwa-work-record-card__meta"><span>${esc(businessLabel(item))}${project?` · ${esc(project)}`:""}</span><span>负责人 ${esc(ownerLabel(item))}</span><span>有效工时 ${esc(recordDurationLabel(item))}</span><span>证据 ${esc(recordEvidenceText(item))}</span></div><div class="miwa-work-record-card__summary"><b>工作总结</b><div>${summary}</div></div><button class="miwa-work-table-action" type="button" data-work-open="${esc(item.id)}">查看完整记录</button></article>`;}
 function recordRowsHtml(items,view,columns="3"){if(!items.length)return `<div class="miwa-work-empty">当前条件下暂无工作记录。</div>`;if(view==="list")return `<div class="miwa-work-table-wrap"><table class="miwa-work-table miwa-work-record-table"><thead><tr><th>完成时间</th><th>工作事项 / 最终结果</th><th>事业 / 项目</th><th>负责人 / 来源</th><th>闭环结果</th><th>有效工时</th><th>证据</th><th>工作总结</th><th>操作</th></tr></thead><tbody>${items.map(recordListRowHtml).join("")}</tbody></table></div>`;return `<div class="miwa-work-card-grid miwa-work-record-card-grid cols-${esc(columns)}">${items.map(recordCardHtml).join("")}</div>`;}
@@ -576,7 +574,11 @@ export async function initMiwaWorkHome(){
     if(refs.error)refs.error.innerHTML=mode==="unavailable"?`<div class="miwa-work-error" role="alert">工作数据暂时无法读取，请点击刷新重试。</div>`:"";
   }
 
+  let statisticsView, statisticsItems;
   function renderRecords(){
+    if(!statisticsView){const target=document.createElement("div");target.setAttribute("data-work-statistics","");refs.recordContent.before(target);statisticsView=createWorkStatisticsView(target,aioneApi);}
+    void statisticsView(filters.member==="all"?identity().subjectId:filters.member,recordRange,{refresh:statisticsItems!==allItems});
+    statisticsItems=allItems;
     const historical=allItems.filter(item=>routeMatches(item,allItems));
     const ranged=recordsInRange(historical,recordRange);
     const filtered=applyBrowserFilters(ranged,{useRoute:false}).filter(item=>summaryFilterMatches(item,summaryFilter));
