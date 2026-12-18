@@ -813,7 +813,7 @@ export async function initMiwaWorkHome(){
   refs.dialog?.addEventListener("click",e=>{if(e.target===refs.dialog)closeDetail();});
 
   const businessSync=new AbortController();
-  window.addEventListener('aione:business-notices-changed',()=>{if(host.isConnected&&!activeDetail)refresh().catch(workError);},{signal:businessSync.signal});
+  window.addEventListener('aione:business-work-snapshot-changed',()=>{if(host.isConnected&&!activeDetail)refresh().catch(workError);},{signal:businessSync.signal});
   window.addEventListener('hashchange',()=>businessSync.abort(),{once:true,signal:businessSync.signal});
   await refresh();
   return true;

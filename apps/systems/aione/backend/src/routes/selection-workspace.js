@@ -1341,6 +1341,7 @@ export function createSelectionWorkspaceRouter(
               req,
               { ...r, record_version: r.record_version + 1 },
               action,
+              {owner:r.owner_person_id},
             );
             continue;
           }

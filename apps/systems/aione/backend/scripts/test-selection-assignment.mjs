@@ -57,6 +57,11 @@ try{
  assert.equal((await receipt()).status,200);assert.equal((await receipt()).status,409);
  const completed=(await call('86001','work-home')).items.find(w=>w.relatedObjectId==='assignment-test-5');assert.equal(completed.status,'completed');
  const completedEvidence=(await f.pool.query("SELECT * FROM work_evidence WHERE related_object_id='assignment-test-5' AND action_code='erp-result'")).rows;assert.equal(completedEvidence.length,1);assert.equal(completedEvidence[0].work_item_id,completed.id);assert.equal(completedEvidence[0].person_id,null);
+ await call('86001','selection-workspace/batch',{action:'archive',items:[{id:'assignment-test-3',version:2}]});
+ assert.equal((await f.pool.query("SELECT status FROM work_items WHERE id='selection-research:assignment-test-3'")).rows[0].status,'cancelled');
+ assert.equal((await call('86001','work-home/notices')).items[0].url,null);
+ await call('86001','selection-workspace/batch',{action:'restore',items:[{id:'assignment-test-3',version:3}]});
+ assert.equal((await f.pool.query("SELECT status FROM work_items WHERE id='selection-research:assignment-test-3'")).rows[0].status,'pending');
  // Missing task storage must roll back ownership and event writes, never report success.
  await f.pool.query('ALTER TABLE work_items RENAME TO test_unavailable_work_items');
  try{await command('86000',assign(['assignment-test-6'],'86001',{'assignment-test-6':1}),503);}
