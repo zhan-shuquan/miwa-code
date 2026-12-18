@@ -3,7 +3,7 @@
 ## 范围与确认
 
 经营者已确认九项规则，并于本轮另行批准MIWA Job Function、兼岗子表及Employee可空字段的最小结构扩展。规则唯一正文更新于原有组织与人才管理Product Freeze，不新建第二份CURRENT。
-基线main：8ec68905（PR #266合并后）；本轮独立分支docs/hr-position-model-v1，仅文档及配置证据，不合并main、不发布AIONE页面。
+基线main：8ec68905（PR #266合并后）；本轮独立分支docs/hr-position-model-v1，仅文档及配置证据。经营者已授权最终Review通过后合并main；本次不部署AIONE、不分配员工、不启用薪资、不扩大权限。合并前必须确认不会触发自动生产部署。
 
 ## 实际配置
 
@@ -48,3 +48,13 @@ AIONE未新增页面、字段投影或接口；ERP存在目录不等于AIONE已�
 直接目录：http://localhost:8081/desk/hr-setup/miwa-job-function
 岗位记录：http://localhost:8081/desk/hr-setup/miwa-job-function/MIWA-JF-001
 中文业务字段已可读；原生对象标题仍为MIWA Job Function，未追加菜单汉化开发。AIONE尚未展示本模型，正式员工任命、薪资及积分结算未启用。本轮授权的HR基础配置及统一验收完成。
+
+## 最终文档Review（2026-12-18）
+
+- 九项正式规则与经营者确认正文逐条一致；正式职位、主岗、兼岗能力、技能、等级及业务权限分离，唯一CURRENT仍为原组织人才Freeze。
+- 本次差异仅5份文档/配置证据，不含运行代码、迁移、员工数据、密钥、数据库备份或CI变更。
+- 最小岗位模型、原生字段及目录维护权限与实际回读、经营者页面保存证据一致；未启用项目与后续任命前校验明确保留。
+- 相关治理测试22/22通过、verify-governance PASS、git diff --check通过；远端CI须在安全推送分支后核对，不以本地检查替代。
+- 合并前生产基线：Vercel dpl_ArHytAx2sNjX2uRdAnh6k8nh87oq，Commit 8ec6890572610a56ae75062cea0f5def3570da83，正式域名aione.miwa-happyhouse.com。本轮不发布运行版本。
+- GitHub Actions当前仅执行检查；仓库Cloud Build触发器定义的includedFiles不包含本轮docs路径。Vercel项目根目录apps/systems/aione，Ignored Build Step为Automatic，无Deploy Hook。已开启的Skip unaffected projects不能代替明确隔离：仓库不满足官方workspace要求。
+- 拟临时仅跳过docs/hr-position-model-v1及带HR-DOCS-20261218-NO-DEPLOY标记的合并提交，其他提交保持构建；自动审批拒绝了该设置变更，设置未修改。待经营者批准该最小发布隔离后推送、核对CI及合并；完成前不宣称main已归档或本轮已收口。
