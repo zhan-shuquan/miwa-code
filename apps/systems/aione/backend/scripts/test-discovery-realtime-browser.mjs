@@ -46,8 +46,8 @@ try{
   }
   // Three independent cookie sessions; two backend pool/listener instances.
   const observe=async(p,owner)=>p.waitForFunction((sel,expected)=>{const c=[...document.querySelectorAll(sel)].find(el=>el.getClientRects().length);return c&&(expected?c.textContent.includes('隔离验收'+expected)&&!c.querySelector('[data-object-action=claim]'):!!c.querySelector('[data-object-action=claim]'));},{timeout:1000},selector,owner);
-  // Keep all pending visible while claim state changes; progress=unclaimed must remove the row.
-  for(const p of pages)await p.select('[data-workspace-filter-key=progress]','');
+  // CURRENT uses the all-work tab, not a duplicate claim-state filter.
+  for(const p of pages){assert.equal(await p.$('[data-workspace-filter-key=progress]'),null);assert.equal(await p.$eval('[data-discovery-state=all]',b=>b.getAttribute('aria-pressed')),'true');}
   let start=performance.now();await pages[0].click(selector+' [data-object-action=claim]');await Promise.all(pages.map(p=>observe(p,'86000')));timings.push({operation:'claim',milliseconds:Math.round(performance.now()-start)});
   let record=(await request(0,'/sources/'+id)).body;assert.equal(record.owner,'86000');assert(record.claimedAt);const firstAt=record.claimedAt;
   assert.equal((await request(1,'/sources/'+id+'/command',{action:'claim'})).status,403);
