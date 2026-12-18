@@ -27,7 +27,7 @@ Grade、Salary Structure、Salary Component、Employee Skill Map、Appraisal及O
 
 ## 权限与尚未启用
 
-新DocType最初无角色授权，经营者现有HR Manager不能从页面访问；最小目录读取/创建/编辑权限另行申请，不改变用户或已有业务角色。
+新DocType的最小目录权限已获经营者明确授权：仅现有HR Manager角色read/write/create=1，delete/share/export/print/email/report/import/submit/cancel/amend=0。不修改任何User角色分配或其他DocType权限。刷新该账号权限缓存后，原生页面访问正常，无需重新登录。
 AIONE未新增页面、字段投影或接口；ERP存在目录不等于AIONE已展示。主岗任命、兼岗能力认证、人员历史及机器校验、其他岗位、工作量定额、考试题及正式薪资均不在本轮实施范围。标准岗位模板在原Freeze中，后续仅补充岗位差异。
 
 ## 回退
@@ -38,3 +38,13 @@ AIONE未新增页面、字段投影或接口；ERP存在目录不等于AIONE已�
 
 同一配置脚本第二次执行：created=[]、updated=[]，复用5项对象及记录；未产生重复配置。新对象与字段实际快照见[结构证据](hr-position-model-schema-20261218.json)。治理测试22项通过，verify-governance PASS，git diff --check通过。
 
+
+## 最终经营者会话验收
+
+在经营者现有info账号Chrome会话打开目录及MIWA-JF-001，显示正确职位、职责及10项技能。新建原生表单可打开，未保存测试岗位。实际在原岗位描述末尾补充正式标准引用，点击保存显示“已保存”，刷新后保留；数据库modified_by为经营者账号，原生Version为vb0dsm2b9n。目录仍仅1条，不使用合成员工冒充真人维护。
+
+服务端权限核验read/write/create=true，delete/share/export=false。即使原生侧栏显示通用分享入口也不代表拥有分享权，本轮未执行分享。最终17类受保护对象摘要一致，主岗空、兼岗0行，16套薪资及6项禁用项目保留。备份和审计在既有本地私有备份目录留存。
+
+直接目录：http://localhost:8081/desk/hr-setup/miwa-job-function
+岗位记录：http://localhost:8081/desk/hr-setup/miwa-job-function/MIWA-JF-001
+中文业务字段已可读；原生对象标题仍为MIWA Job Function，未追加菜单汉化开发。AIONE尚未展示本模型，正式员工任命、薪资及积分结算未启用。本轮授权的HR基础配置及统一验收完成。

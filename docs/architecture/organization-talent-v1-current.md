@@ -94,6 +94,6 @@ Training Result在Scheduled活动下自动完成状态失败已复现。配置�
 - `Employee.custom_miwa_primary_job_function`：可空Link→MIWA Job Function，位于designation后。
 - `Employee.custom_miwa_job_capabilities`：可空Table MultiSelect→MIWA Employee Job Capability；复用原生多选交互，不新增权限引擎。
 - 11份现有Employee原有字段逐表摘要不变；主岗均空、兼岗子表0行。Grade、Skill Map、薪资、业务角色、用户权限不变。
-- 本轮新目录最初无角色权限，Administrator可管理；现有经营者HR Manager访问最小授权另行确认并记录验收。不新增用户角色，不给普通员工开放HR数据。
+- 本轮新目录最初无角色权限；经营者另行明确批准后，仅给现有HR Manager角色授予read/write/create，delete/share/export及其他标志均为0。经营者现有账号已通过原生页面保存及刷新回读验收。不新增用户角色，不给普通员工开放HR数据。
 
 原生Link校验已验证；编号及名称唯一、主岗字段单值通过元数据验证。Table MultiSelect为原生UI能力，本轮没有对真实员工执行任命，也未实现兼岗认证历史或跨岗资格审批。主岗与兼岗重复、职位不相符等未来员工维护规则仍需在实际任命前确定并验证，不把目录配置等同于完整任命流程。
