@@ -1,0 +1,21 @@
+{
+  "checks": [
+    "original channel catalogue, URLs and logos in single 300px independently scrolling Shell Aside",
+    "single delete confirmation cancel preserves record and claim without writes",
+    "collapse expands Main by 260px and persists after reload",
+    "86000/86001 own claim scopes, six steps, server-bound personal folders and removal of duplicate person filters",
+    "preferences isolated per person",
+    "existing SSE consumer updates three presentation states and retains unsaved link; synthetic claim/unclaim callbacks unchanged",
+    "same public action renderer in card and list",
+    "manual add preserved (memory fixture only)",
+    "1280px Desktop no horizontal page overflow",
+    "1920/1440/1280/1100px with Aside open and closed: single toolbar row, no overflow",
+    "manual workbook UI uses runtime-bound existing preflight/collect endpoints (synthetic transport), no production fallback",
+    "completed scope includes other claimants; exact authorized related selection shows main image in card/list; denied related object stays unlinked; default stays mine even empty",
+    "existing sub-1100 layout retains original Main channel nodes",
+    "route exit releases Aside; no second sidebar on other pages"
+  ],
+  "errors": [],
+  "externalRequestsBlocked": 9,
+  "scope": "local synthetic Desktop UI; no public concurrency or production writes"
+}

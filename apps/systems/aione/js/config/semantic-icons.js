@@ -5,6 +5,7 @@
 ======================================== */
 
 const ICON_PATHS = Object.freeze({
+  filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"></path>',
   wallet: '<rect x="3" y="5" width="18" height="15" rx="2"></rect><path d="M3 8h18M17 12h4v5h-4z"></path>',
   trash: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"></path>',
   playCircle: '<circle cx="12" cy="12" r="9"></circle><path d="m10 8 6 4-6 4V8Z"></path>',

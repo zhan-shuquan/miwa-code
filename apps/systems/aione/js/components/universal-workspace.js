@@ -1,5 +1,6 @@
 import {renderObjectCards,renderObjectList} from "./object-presenter.js";
 import {createWorkspaceBatchSelection} from "./workspace-batch-selection.js";
+import {mountAdaptiveWorkspaceToolbar} from './adaptive-workspace-toolbar.js';
 /* ========================================
    Universal Workspace｜统一多视图工作区
    公共控制：搜索｜多条件筛选｜排序｜导入｜导出｜视图｜重置
@@ -122,6 +123,7 @@ export function createUniversalWorkspace(parent, options = {}) {
     <div class="miwa-workspace-state" data-workspace-state hidden role="status" aria-live="polite"></div>
     ${paginationEnabled ? `<footer class="miwa-workspace-pagination" data-workspace-pagination><span data-workspace-range>当前显示 0 / 0 项</span><nav aria-label="分页"><button type="button" data-workspace-page="prev">上一页</button><span data-workspace-page-label>1 / 1</span><button type="button" data-workspace-page="next">下一页</button></nav></footer>` : ""}`;
   parent.appendChild(section);
+  const adaptive=options.toolbarMode==='adaptive'?mountAdaptiveWorkspaceToolbar(section,options):null;
 
   // Opt-in pilot: preserve existing page defaults and the same control/event nodes.
   if (options.toolbarMode === "compact") {
@@ -330,7 +332,7 @@ export function createUniversalWorkspace(parent, options = {}) {
   filterDefs.forEach((filter) => setFilterOptions(filter.key, filter.options, filter.value));
   sync();
   return Object.freeze({
-    section, state, nodes, viewHosts,
+    section, state, nodes, viewHosts, adaptive,
     getState: () => ({ ...state, filters: { ...state.filters } }),
     groupItems,
     getViewHost: (id) => viewHosts.get(id) || null,
@@ -358,6 +360,7 @@ export function createObjectWorkspace(parent, options={}) {
   let items=[],batch;
   const workspace=createUniversalWorkspace(parent,{...options,onStateChange:(state,reason)=>{if(reason==='search'||reason==='reset'||reason.startsWith('filter:'))batch?.reset();render();options.onStateChange?.(state,reason);}});
   if(options.batch)batch=createWorkspaceBatchSelection(workspace.section.querySelector('.miwa-universal-workspace__toolbar'),{...options.batch,onChange:()=>render()});
+  workspace.adaptive?.attachBatch();
   function render(){
     const state=workspace.getState();
     const visible=workspace.sortItems(items.filter(item=>(!options.filterItem || options.filterItem(item,state)) && String(options.searchText?.(item)||JSON.stringify(item)).toLowerCase().includes(state.query.toLowerCase())));

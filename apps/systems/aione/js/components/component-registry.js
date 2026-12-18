@@ -47,9 +47,9 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "流程展示",
     "source": "apps/systems/aione/js/components/flow-component.js",
-    "contract": "步骤和计数由调用方提供，不执行状态迁移",
-    "dependencies": [],
-    "usage": ["apps/systems/aione/js/pages/business-page-template.js"],
+    "contract": "步骤和计数由调用方提供，不执行状态迁移；route按actor分组，圆形数字、辅助说明、连接箭头及结果节点；不表示实时进度",
+    "dependencies": ["apps/systems/aione/js/config/semantic-icons.js"],
+    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -75,11 +75,12 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "搜索筛选排序批量及视图容器",
     "source": "apps/systems/aione/js/components/universal-workspace.js",
-    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责",
+    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责；toolbarMode adaptive按Main实宽单行收纳同一控件",
     "dependencies": [
       "apps/systems/aione/js/components/object-presenter.js",
       "apps/systems/aione/js/components/view-registry.js",
-      "apps/systems/aione/js/components/workspace-batch-selection.js"
+      "apps/systems/aione/js/components/workspace-batch-selection.js",
+      "apps/systems/aione/js/components/adaptive-workspace-toolbar.js"
     ],
     "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/selection-workbench.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
@@ -91,7 +92,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "同一对象卡片与列表呈现",
     "source": "apps/systems/aione/js/components/object-presenter.js",
-    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供",
+    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供；adaptiveFields按对象宽度排版；mountRelatedObject仅引用调用方已核对受权关联图片，不匹配或存储",
     "dependencies": [
       "apps/systems/aione/js/config/semantic-icons.js"
     ],

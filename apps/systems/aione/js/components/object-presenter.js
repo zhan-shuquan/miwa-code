@@ -10,6 +10,16 @@ function valueOf(field, item) {
   if (typeof field.value === "function") return field.value(item);
   return item?.[field.key];
 }
+// Caller supplies an already authorized, exact related object; no matching or storage here.
+export function mountRelatedObject(host,{id,label,imageUrl,href}) {
+  if(!host?.isConnected||!id||!href?.startsWith('/#/'))return;
+  const target=host.querySelector('[data-related-selection]');
+  if(target){const a=document.createElement('a');a.href=href;a.textContent=label;target.replaceWith(a);}
+  if(typeof imageUrl!=='string'||! /^(https:\/\/|\/(?!\/))/i.test(imageUrl)||imageUrl.includes('\\'))return;
+  host.querySelector('.miwa-related-object-image')?.remove();
+  const a=document.createElement('a'),img=document.createElement('img');a.href=href;a.className='miwa-related-object-image';img.src=imageUrl;img.alt='关联选品商品主图';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>a.remove();a.append(img);
+  (host.matches('tr')?host.querySelector('td:not(.miwa-table-selection)'):host.querySelector('.miwa-object-card__rich-identity'))?.prepend(a);
+}
 function htmlOf(field, item) {
   if(field.actions){return field.result?.(item)?`<span class="miwa-object-result">${esc(field.result(item))}</span>`:field.actions.map(a=>actionHtml(a,item)).join('');}
   if(field.link){const href=field.link(item);const label=esc(valueOf(field,item)??'—');return /^https?:\/\//i.test(href||'')?`<span class="miwa-table-source"><span title="${label}">${label}</span><a href="${esc(href)}" title="${esc(href)}" aria-label="打开原始商品页面" target="_blank" rel="noopener noreferrer"><span data-icon="external"></span></a></span>`:label;}
@@ -36,11 +46,11 @@ function renderRichCard(item, options = {}) {
   const result = options.result?.(item) || null;
   return `<article class="miwa-object-card miwa-object-card--rich-media${options.density === 'compact' ? ' miwa-object-card--compact' : ''}${options.naturalHeight?' miwa-object-card--natural':''}${options.focusId && String(options.focusId) === String(item.id) ? " is-focused" : ""}" data-object-id="${esc(item.id || "")}">
     <header class="miwa-object-card__rich-head"><h3 title="${esc(title)}">${sourceLink(esc(title))}</h3>${href ? `<a class="miwa-object-card__source-icon" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="打开原商品链接" aria-label="打开原商品链接">↗</a>` : ""}${options.hideState?"":`<span class="miwa-object-card__state">${esc(state)}</span>`}${(options.headerActions||[]).map(a=>actionHtml(a,item)).join("")}</header>
-    <div class="miwa-object-card__rich-identity">
+    <div class="miwa-object-card__rich-identity${options.adaptiveFields?' miwa-object-fields--adaptive':''}">
       ${options.media===false || (options.hideMissingImage && !options.image?.(item)) ? "" : `<div class="miwa-object-card__rich-visual">${sourceLink(visualHtml(item, options, title))}</div>`}
       <div class="miwa-object-card__rich-meta">
         <span class="miwa-object-card__type">${esc(type)}</span>
-        ${metaFields.filter(field=>!field.visible || field.visible(item)).map((field) => `<div><span>${esc(field.label || "")}</span><strong title="${esc(valueOf(field, item) ?? "")}">${htmlOf(field, item)}</strong></div>`).join("")}
+        ${metaFields.filter(field=>!field.visible || field.visible(item)).map((field) => `<div class="${field.wrap?'miwa-object-field--wrap':''}"><span>${esc(field.label || "")}</span><strong title="${esc(valueOf(field, item) ?? "")}">${htmlOf(field, item)}</strong></div>`).join("")}
       </div>
     </div>
     ${goal ? `<div class="miwa-object-card__goal"><strong>目标：</strong><span>${esc(goal)}</span></div>` : ""}

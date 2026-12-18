@@ -40,14 +40,14 @@ try{
     page.on('request',r=>{if(!r.url().startsWith(bases[i%2])){void r.abort();return;}void r.continue({headers:{...r.headers(),cookie:SESSION_COOKIE+'='+sessions[i],origin}});});
     await page.goto(bases[i%2]+'/index.html#/product-home?view=discovery',{waitUntil:'domcontentloaded'});
     await page.waitForSelector('[data-discovery-state=all]',{timeout:20000}).catch(async e=>{console.error(JSON.stringify({errors,body:await page.$eval('body',x=>x.innerText.slice(0,1800))}));throw e;});
-    await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('查看全部待认领')).click());
-    await page.waitForSelector(selector+' [data-object-action=claim]');
     await page.waitForFunction(()=>document.querySelector('[data-realtime="connected"]'));
+    await page.click('[data-discovery-state=all]');
+    await page.waitForSelector(selector+' [data-object-action=claim]');
   }
   // Three independent cookie sessions; two backend pool/listener instances.
   const observe=async(p,owner)=>p.waitForFunction((sel,expected)=>{const c=[...document.querySelectorAll(sel)].find(el=>el.getClientRects().length);return c&&(expected?c.textContent.includes('隔离验收'+expected)&&!c.querySelector('[data-object-action=claim]'):!!c.querySelector('[data-object-action=claim]'));},{timeout:1000},selector,owner);
-  // Keep all pending visible while claim state changes; progress=unclaimed must remove the row.
-  for(const p of pages)await p.select('[data-workspace-filter-key=progress]','');
+  // CURRENT uses the all-work tab, not a duplicate claim-state filter.
+  for(const p of pages){assert.equal(await p.$('[data-workspace-filter-key=progress]'),null);assert.equal(await p.$eval('[data-discovery-state=all]',b=>b.getAttribute('aria-pressed')),'true');}
   let start=performance.now();await pages[0].click(selector+' [data-object-action=claim]');await Promise.all(pages.map(p=>observe(p,'86000')));timings.push({operation:'claim',milliseconds:Math.round(performance.now()-start)});
   let record=(await request(0,'/sources/'+id)).body;assert.equal(record.owner,'86000');assert(record.claimedAt);const firstAt=record.claimedAt;
   assert.equal((await request(1,'/sources/'+id+'/command',{action:'claim'})).status,403);
@@ -61,7 +61,7 @@ try{
   await mkdir('preflight-output',{recursive:true});
   for(let i=0;i<3;i++)await pages[i].screenshot({path:'preflight-output/realtime-'+['86000','86001','86009'][i]+'.png',fullPage:true});
   const count=record.events.length;if(winner===0){assert.equal((await request(0,'/sources/'+id+'/command',{action:'claim'},key)).status,200);assert.equal((await request(0,'/sources/'+id)).body.events.length,count);}
-  for(let i=0;i<3;i++)assert.equal(await pages[i].$eval('[data-discovery-unclaimed]',b=>b.textContent),'查看全部待认领 · 0');
+  for(let i=0;i<3;i++)assert.equal(await pages[i].$eval('[data-discovery-state=available]',b=>b.textContent),'待认领 · 0');
   if(winner!==2){assert.equal(await pages[2].$eval('[data-batch-count]',b=>b.textContent),'已选 0 条');assert.equal(await pages[2].$eval('[data-batch-confirm]',b=>b.disabled),true);}
   checks.push('card/list claimant and timestamp; unclaimed count; stale batch eligibility removed');
   assert.equal(record.workSessions.length,2);assert.equal(record.workSessions[0].startAt,firstAt);checks.push('three sessions / two backend instances: claim release and one concurrent winner; preserved work history');

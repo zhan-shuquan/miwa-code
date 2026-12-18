@@ -236,6 +236,68 @@
 .miwa-object-group-row strong{font-size:13px}.miwa-object-group-row span{margin-left:8px;color:#176B4D;font-size:11.5px;font-weight:800}
 @media(max-width:820px){.miwa-universal-workspace__toolbar{display:flex}.miwa-universal-workspace__toolbar .miwa-object-search{flex-basis:100%}.miwa-workspace-filter-group{width:100%}.miwa-object-table{font-size:12.5px}}
 /* Optional compact workspace controls. Existing workspaces retain their layout. */
+/* Desktop action workspace: opt-in, existing command nodes and preferences. */
+.miwa-workspace-adaptive [hidden]{display:none!important}
+.miwa-workspace-adaptive .miwa-universal-workspace__toolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;position:relative;min-width:0}
+.miwa-workspace-adaptive .miwa-object-search{flex:1 1 100px;min-width:60px;width:auto}
+.miwa-workspace-adaptive .miwa-object-search input{width:100%;min-width:0}
+.miwa-workspace-adaptive .miwa-universal-workspace__toolbar>details,.miwa-workspace-adaptive .miwa-universal-workspace__toolbar>button,.miwa-workspace-adaptive .miwa-object-view-switch,.miwa-workspace-adaptive .miwa-workspace-batch{flex:0 0 auto;margin:0}
+.miwa-workspace-adaptive details{position:relative}
+.miwa-workspace-adaptive summary{list-style:none;cursor:pointer;border:1px solid var(--border);border-radius:6px;padding:8px;white-space:nowrap}
+.miwa-workspace-adaptive summary::-webkit-details-marker{display:none}
+.miwa-workspace-adaptive button,.miwa-workspace-adaptive summary,.miwa-toolbar-card-control{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.miwa-workspace-adaptive [data-icon]{display:inline-flex;width:16px;height:16px;flex:none}
+.miwa-workspace-adaptive [data-icon] svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7}
+.miwa-workspace-adaptive .miwa-workspace-filter-group{display:grid;width:auto}
+.miwa-workspace-adaptive [data-density=icons]>.miwa-object-view-switch .miwa-toolbar-label,.miwa-workspace-adaptive [data-density=icons]>button .miwa-toolbar-label,.miwa-workspace-adaptive [data-density=icons]>details>summary .miwa-toolbar-label,.miwa-workspace-adaptive [data-density=icons]>.miwa-workspace-batch .miwa-toolbar-label{display:none}
+.miwa-workspace-adaptive .miwa-toolbar-card-control{padding-left:6px}
+.miwa-workspace-adaptive .miwa-toolbar-card-control select{width:58px;min-width:0;padding:7px 2px}
+.miwa-workspace-adaptive .miwa-object-view-switch{display:flex;flex-wrap:nowrap}
+.miwa-workspace-adaptive [data-workspace-filters]>.miwa-workspace-popover{left:0;right:auto}
+.miwa-workspace-adaptive .miwa-workspace-batch{position:relative}
+.miwa-workspace-adaptive .is-selecting>:not(.miwa-workspace-batch){display:none!important}
+.miwa-workspace-adaptive .is-selecting .miwa-workspace-batch{flex:1;min-width:0}
+.miwa-workspace-adaptive [data-batch-controls]:not([hidden]){display:flex;align-items:center;flex-wrap:nowrap;gap:var(--space-2,8px);width:100%;min-height:36px}
+.miwa-workspace-adaptive [data-batch-cancel]{margin-left:auto}
+.miwa-workspace-adaptive [data-batch-controls]>label{display:flex;flex-direction:row;align-items:center;gap:6px;margin:0}
+.miwa-workspace-adaptive .miwa-universal-workspace__toolbar :is(button,summary,select){font:inherit;min-height:34px;border:1px solid var(--border);border-radius:var(--radius-sm,6px);background:var(--white);color:var(--text);padding:6px 8px}
+.miwa-workspace-adaptive button:disabled{opacity:.45;cursor:not-allowed}
+.miwa-workspace-adaptive [data-object-id].is-selected{outline:2px solid var(--miwa-green);outline-offset:-2px;background:var(--surface-muted)}
+.miwa-business-flow.miwa-business-flow--route{display:block;padding:8px 0;background:none;overflow:visible}
+.miwa-flow-responsibilities,.miwa-flow-route{display:grid;grid-template-columns:repeat(var(--flow-steps),minmax(0,1fr));padding:0;margin:0;list-style:none}
+.miwa-flow-responsibilities span{text-align:center;color:var(--text-muted);font-size:var(--font-size-xs,11px);padding-bottom:8px}
+.miwa-flow-route .miwa-business-flow__step{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 4px;margin:0;gap:5px;background:none;clip-path:none;min-width:0;border:0}
+.miwa-flow-route .miwa-business-flow__step:first-child{clip-path:none}
+.miwa-flow-route .miwa-business-flow__step:not(:last-child)::after{content:'→';position:absolute;left:calc(50% + 18px);right:calc(-50% + 18px);top:14px;border-top:1px solid var(--border);line-height:0;text-align:center;color:var(--text-muted)}
+.miwa-business-flow--route .miwa-flow-route small{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--miwa-green);border-radius:50%;color:var(--miwa-green);font-size:12px;background:var(--white)}
+.miwa-business-flow--route .miwa-flow-route .is-result small{background:var(--miwa-green);color:var(--white)}
+.miwa-flow-route strong{font-size:var(--font-size-sm,12px);font-weight:600;overflow-wrap:anywhere}
+.miwa-flow-route li>span{font-size:var(--font-size-xs,11px);color:var(--text-muted)}
+.miwa-object-fields--adaptive{container-type:inline-size}
+.miwa-object-fields--adaptive .miwa-object-card__rich-meta{grid-template-columns:1fr!important}
+@container(min-width:260px){.miwa-object-fields--adaptive .miwa-object-card__rich-meta{grid-template-columns:repeat(2,minmax(0,1fr))!important}.miwa-object-fields--adaptive .miwa-object-field--wrap{grid-column:1/-1}}
+.miwa-related-object-image{display:block;margin-bottom:8px}.miwa-related-object-image img{display:block;max-width:100%;width:100%;height:120px;object-fit:contain}td .miwa-related-object-image img{width:48px;height:48px}
+.miwa-intake-dialog [data-dialog-body]{display:flex;flex-direction:column;gap:12px}
+.miwa-intake-dialog .miwa-intake-actions{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--border);padding-top:12px}
+.miwa-intake-dialog button,.miwa-intake-dialog input::file-selector-button{font:inherit;border:1px solid var(--border);border-radius:var(--radius-sm,6px);padding:8px 12px;background:var(--white);color:var(--text)}
+.miwa-intake-dialog .miwa-object-primary{background:var(--miwa-green);color:var(--white)}
+.miwa-intake-dialog button:disabled{opacity:.45}
+.miwa-intake-dialog [data-intake-results]{max-height:260px;overflow:auto}
+.miwa-business-flow.miwa-business-flow--compact{display:flex;gap:0;padding:8px 0;margin:0;background:none}
+.miwa-business-flow--compact .miwa-business-flow__step{flex:1;min-width:0;clip-path:none;background:none;border:0;border-radius:0;padding:5px 8px;display:flex;align-items:center;gap:5px;position:relative;font-size:12px}
+.miwa-business-flow--compact .miwa-business-flow__step:not(:last-child)::after{content:'';position:absolute;right:0;width:8px;border-top:1px solid var(--border-color)}
+.miwa-business-flow--compact small{color:var(--miwa-green-deep);font-size:11px}
+.miwa-business-flow--compact em{display:block;font-style:normal;font-size:10px;color:var(--text-muted)}
+.miwa-business-flow--compact i{display:inline-flex;flex:none;width:16px;height:16px;color:var(--miwa-green-deep)}
+.miwa-business-flow--compact svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7}
+.miwa-business-flow--compact .miwa-business-flow__step:last-child{color:var(--miwa-green-deep)}
+.miwa-discovery-submission{font-size:12px;margin:4px 0 12px;color:var(--text-muted)}
+.miwa-discovery-submission a{color:var(--miwa-green)}
+.miwa-workspace-tabs button{white-space:nowrap}
+.miwa-workspace-adaptive .miwa-universal-workspace__toolbar>button{width:auto;min-width:32px;padding:8px}
+.miwa-workspace-adaptive .miwa-object-view-switch .miwa-toolbar-card-control{display:flex;flex-direction:row;margin:0;gap:2px}
+.miwa-workspace-adaptive .miwa-object-view-switch .miwa-toolbar-card-control select{margin:0;min-height:32px}
+.miwa-object-card__rich-meta .miwa-object-field--wrap strong{white-space:normal;text-overflow:clip;overflow:visible;overflow-wrap:anywhere}
 .miwa-workspace-compact [hidden] { display: none !important; }
 .miwa-workspace-compact .miwa-level2-block__head[hidden] { display: none; }
 .miwa-workspace-compact details, .miwa-object-more { position: relative; }

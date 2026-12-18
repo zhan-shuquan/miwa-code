@@ -67,7 +67,7 @@
       "category": "Business System",
       "scope": "business.discovery",
       "status": "CURRENT",
-      "version": "2026-12-12",
+      "version": "V1.0 / 2026-12-17",
       "path": "docs/product/discovery/current-closeout-20261212.md",
       "supersedes": [
         "discovery-legacy"

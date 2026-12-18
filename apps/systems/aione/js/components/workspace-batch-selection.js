@@ -8,7 +8,7 @@ export function createWorkspaceBatchSelection(toolbar,{canSelect=()=>true,canCon
   const allLabel=document.createElement('label'),all=document.createElement('input');all.type='checkbox';all.dataset.batchAll='';all.setAttribute('aria-label','全选当前筛选结果');allLabel.append(all,'全选');
   const count=document.createElement('span');count.dataset.batchCount='';count.setAttribute('aria-live','polite');
   const confirm=document.createElement('button');confirm.type='button';confirm.textContent=label;confirm.className='miwa-object-primary';confirm.dataset.batchConfirm='';
-  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';cancel.dataset.batchCancel='';
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent=toolbar.closest('.miwa-workspace-adaptive')?'退出批量':'取消';cancel.dataset.batchCancel='';
   const message=document.createElement('span');message.setAttribute('role','status');
   const extra=secondaryActions.map(action=>{const b=document.createElement('button');b.textContent=action.label;b.dataset.batchAction=action.key;b.onclick=async()=>{if(busy)return;const records=eligible().filter(r=>selected.has(String(r.id))&&(action.canConfirm||canSelect)(r));if(!records.length)return;busy=true;sync();try{if(await action.onConfirm(records)!==false){active=false;selected.clear();}}catch(e){message.textContent=e.message;}finally{busy=false;change();}};return b;});
   controls.append(allLabel,count,confirm,...extra,cancel,message);host.append(trigger,controls);toolbar.append(host);
@@ -41,7 +41,8 @@ export function createWorkspaceBatchSelection(toolbar,{canSelect=()=>true,canCon
       if(!active||!canSelect(item)||!container)return;
       const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.batchItem=String(item.id);checkbox.checked=selected.has(String(item.id));checkbox.disabled=busy;
       checkbox.setAttribute('aria-label','选择 '+(item.title||item.id));
-      checkbox.onchange=()=>{if(busy){checkbox.checked=selected.has(String(item.id));return;}checkbox.checked?selected.add(String(item.id)):selected.delete(String(item.id));sync();};container.prepend(checkbox);
+      const object=container.closest('[data-object-id]');object?.classList.toggle('is-selected',checkbox.checked);
+      checkbox.onchange=()=>{if(busy){checkbox.checked=selected.has(String(item.id));return;}checkbox.checked?selected.add(String(item.id)):selected.delete(String(item.id));object?.classList.toggle('is-selected',checkbox.checked);sync();};container.prepend(checkbox);
     },
   });
 }

@@ -51,6 +51,10 @@ jobs:
         working-directory: .
         run: node tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config tools/aione-release-checks/eslint.config.mjs apps/systems/aione/js/services/realtime-business-sync.js apps/systems/aione/js/components/workspace-batch-selection.js apps/systems/aione/preview/workspace-v11/intake-client.js apps/systems/aione/backend/src/http/realtime-business-sync.js apps/systems/aione/backend/src/services/realtime-business-sync.js apps/systems/aione/api/aione-bridge.js apps/systems/aione/api/realtime-acceptance-boundary.js apps/systems/aione/backend/src/http/realtime-acceptance.js apps/systems/aione/backend/src/services/realtime-acceptance-fixture.js
 
+      - name: Lint action workspace presentation and personal folder contract
+        working-directory: .
+        run: node tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config tools/aione-release-checks/eslint.config.mjs apps/systems/aione/js/components/adaptive-workspace-toolbar.js apps/systems/aione/js/components/workbook-intake-dialog.js apps/systems/aione/js/components/universal-workspace.js apps/systems/aione/js/components/flow-component.js apps/systems/aione/js/components/object-presenter.js apps/systems/aione/backend/src/services/selection-drive-folder-bindings.js apps/systems/aione/backend/src/http/employee-device-gateway.js
+
       - name: Verify security-patched XLSX compatibility and high-severity dependency gate
         run: npm run check:dependency-security
 
