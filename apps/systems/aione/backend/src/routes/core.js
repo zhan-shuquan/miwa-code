@@ -3,6 +3,7 @@ import pool, { withTransaction } from "../../db.js";
 import { CORE_RESOURCES, IMMUTABLE_FACT_RESOURCES } from "../core-model.js";
 import { getRequestContext, requireWriteActor } from "../http/context.js";
 import { makeId, recordBusinessEvent } from "../services/event-service.js";
+import { readWorkStatistics } from "../services/work-statistics-reader.js";
 
 const router = Router();
 
@@ -839,32 +840,8 @@ router.get("/time-summary", async (req, res, next) => {
 
 router.get("/people/:personId/work-summary", async (req, res, next) => {
   try {
-    const values = [req.params.personId];
-    const timeWhere = ["person_id = $1"];
-    const workWhere = ["COALESCE(responsible_person_id,owner_person_id) = $1", "archived_at IS NULL"];
-    if (req.query.from) {
-      values.push(req.query.from);
-      timeWhere.push(`work_date >= $${values.length}::date`);
-      workWhere.push(`created_at >= $${values.length}`);
-    }
-    if (req.query.to) {
-      values.push(req.query.to);
-      timeWhere.push(`work_date < $${values.length}::date`);
-      workWhere.push(`created_at < $${values.length}`);
-    }
-    const [timeResult, workResult, evidenceResult, resultFacts] = await Promise.all([
-      pool.query(`SELECT COALESCE(SUM(effective_work_seconds),0)::bigint AS effective_work_seconds, COALESCE(SUM(unclassified_seconds),0)::bigint AS unclassified_seconds FROM public.v_person_daily_time_summary WHERE ${timeWhere.join(" AND ")}`, values),
-      pool.query(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status='completed')::int AS completed, COUNT(*) FILTER (WHERE status IN ('pending','in_progress','blocked','waiting'))::int AS open FROM public.work_items WHERE ${workWhere.join(" AND ")}`, values),
-      pool.query(`SELECT COUNT(*)::int AS evidence_count FROM public.work_evidence WHERE person_id=$1`, [req.params.personId]),
-      pool.query(`SELECT COUNT(*)::int AS result_count FROM public.result_facts WHERE person_id=$1 AND status IN ('observed','validated')`, [req.params.personId])
-    ]);
-    res.json({
-      personId: req.params.personId,
-      time: snakeToCamel(timeResult.rows[0]),
-      work: snakeToCamel(workResult.rows[0]),
-      evidence: snakeToCamel(evidenceResult.rows[0]),
-      results: snakeToCamel(resultFacts.rows[0])
-    });
+    res.set('Cache-Control','no-store');
+    res.json(await readWorkStatistics(pool,req.params.personId,getRequestContext(req).personId,req.query));
   } catch (error) {
     next(error);
   }

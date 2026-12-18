@@ -5,6 +5,8 @@ UI登记只维护在[现有源码](../../apps/systems/aione/js/components/compon
 
 ## 服务引用（非 UI 注册项）
 
+工作记录统计（2026-12-18，待Review）：`js/components/work-statistics-view.js` 提供共享日期范围、统计展示及请求状态保护；工作之家原记录入口调用。`backend/src/services/work-statistics.js` 负责纯统计口径，`work-statistics-reader.js` 负责复用现有对象权限及只读查询。没有新增对象、通知服务或第二套统计存储，不修改原9项运行Contract。其他岗位接入时复用既有业务事实与本服务，不能复制页面统计函数。
+
 |能力|现有源码|复用判断与边界|
 |---|---|---|
 |草稿保存|[selection-draft-save](../../apps/systems/aione/js/services/selection-draft-save.js)|REUSE：串行保存、保留请求期间编辑、rebase冲突；不是自动保存开关，不修改既有价格|
