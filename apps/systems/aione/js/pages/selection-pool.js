@@ -1,4 +1,5 @@
 import {mountObjectInteractions} from '../components/object-interactions.js';
+import {selectionBusinessPhases, selectionPhaseFor} from '../config/selection-business-progress.js';
 import {renderBusinessProgress} from '../components/flow-component.js';
 import {openSelectionPermissions} from './selection-permission-dialog.js';
 import {fieldInput} from '../components/selection-field-input.js';
@@ -52,9 +53,9 @@ export async function initSelectionPool(host,options={}) {
     {label:'任务来源',value:taskSource,visible:r=>!!taskSource(r)},{label:'业务阶段',value:r=>r.stage.label},{label:'下一步',value:r=>r.stage.nextAction},
     {label:'采购参考价',value:r=>r.referencePrice??'未登记'},{label:'选品时间',value:r=>date(r.createdAt)}];
   const actions=[{key:'open',label:'进入选品',href:route,visible:r=>mine(r)||g.manage},{key:'claim',label:'认领',visible:canClaim},
-    {key:'assign',label:'分配',visible:canAssign},{items:[{key:'return',label:'取消认领／转回待认领',visible:canReturn},
+    {key:'assign',label:'分配',icon:'talent',visible:canAssign},{groups:[{key:'business',label:'业务操作',items:[{key:'return',label:'取消认领／转回待认领',visible:canReturn},
     {key:'archive',label:'归档',visible:canEdit},
-    {key:'restore',label:'恢复',visible:r=>(g.manage||mine(r))&&!!r.archivedAt}]}];
+    {key:'restore',label:'恢复',visible:r=>(g.manage||mine(r))&&!!r.archivedAt}]}]}];
   const extraFields=[{key:'item_group',label:'商品分类',value:r=>r.data?.item_group},
     {key:'cost',label:'采购价(CNY)',value:r=>r.data?.custom_单个采购价},
     {key:'price',label:'实际售价',value:r=>r.data?.custom_实际售价},
@@ -110,23 +111,23 @@ export async function initSelectionPool(host,options={}) {
     allowImport:!!g.collect,allowExport:true,onImportRequest:()=>importTemplate(),onExportRequest:()=>exportRecords(),
     moreActions:[...(g.configureGrants?[{key:'grants',label:'负责人授权',onClick:()=>openSelectionPermissions({host,api,load,esc,guarded:fn=>async()=>{try{return await fn();}catch(e){status.textContent=e.message;}}}).catch(e=>status.textContent=e.message)}]:[]),...(g.collect?[{label:'导入原有录入模板',onClick:()=>importTemplate()}]:[]),{label:'显示列设置',onClick:()=>configureColumns().catch(e=>status.textContent=e.message)},{label:'导出完整录入资料 Excel',onClick:()=>exportDetails('xlsx')},{label:'导出完整录入资料 CSV',onClick:()=>exportDetails('csv')}],
     searchPlaceholder:'搜索选品编号、货号、商品或人员',searchText:r=>[r.selectionNo,r.itemCode,r.title,r.selectorName,r.ownerName,r.owner].join(' '),
-    filters:[{key:'platform',label:'来源平台',options:[]},{key:'category',label:'分类',options:[]},{key:'owner',label:'负责人',options:[]},{key:'selector',label:'原始选品人',options:[]},{key:'from',label:'开始日期（JST）',type:'date'},{key:'to',label:'结束日期（JST）',type:'date'},{key:'minMargin',label:'最低利润率',type:'number'},{key:'stage',label:'业务阶段',options:[]},{key:'archive',label:'归档',options:[{value:'active',label:'未归档'},{value:'archived',label:'已归档'}],value:'active'}],
-    filterItem:(r,s)=>visible(r)&&(!s.filters.platform||r.source?.platform===s.filters.platform)&&(!s.filters.category||r.data?.item_group===s.filters.category)&&(!s.filters.owner||r.owner===s.filters.owner)&&(!s.filters.selector||r.selector===s.filters.selector)&&(!s.filters.from||r.businessDate>=s.filters.from)&&(!s.filters.to||r.businessDate<=s.filters.to)&&(s.filters.minMargin===''||(r.margin!=null&&r.margin>=Number(s.filters.minMargin)))&&(!s.filters.stage||r.stage.code===s.filters.stage)&&(!s.filters.archive||(s.filters.archive==='archived'?!!r.archivedAt:!r.archivedAt)),
+    filters:[{key:'phase',label:'业务流程',type:'hidden'},{key:'platform',label:'来源平台',options:[]},{key:'category',label:'分类',options:[]},{key:'owner',label:'负责人',options:[]},{key:'selector',label:'原始选品人',options:[]},{key:'from',label:'开始日期（JST）',type:'date'},{key:'to',label:'结束日期（JST）',type:'date'},{key:'minMargin',label:'最低利润率',type:'number'},{key:'stage',label:'业务阶段',options:[]},{key:'archive',label:'归档',options:[{value:'active',label:'未归档'},{value:'archived',label:'已归档'}],value:'active'}],
+    filterItem:(r,s)=>visible(r)&&(!s.filters.platform||r.source?.platform===s.filters.platform)&&(!s.filters.category||r.data?.item_group===s.filters.category)&&(!s.filters.owner||r.owner===s.filters.owner)&&(!s.filters.selector||r.selector===s.filters.selector)&&(!s.filters.from||r.businessDate>=s.filters.from)&&(!s.filters.to||r.businessDate<=s.filters.to)&&(s.filters.minMargin===''||(r.margin!=null&&r.margin>=Number(s.filters.minMargin)))&&(!s.filters.phase||selectionPhaseFor(r)===s.filters.phase)&&(!s.filters.stage||r.stage.code===s.filters.stage)&&(!s.filters.archive||(s.filters.archive==='archived'?!!r.archivedAt:!r.archivedAt)),
     sortOptions:[...['itemCode','cost','suggestion','profit','margin'].map(field=>({value:field,label:({itemCode:'货号',cost:'采购价',suggestion:'建议售价',profit:'利润',margin:'利润率'})[field],field,type:field==='itemCode'?'text':'number',direction:'desc'})),{value:'newest',label:'最近添加',field:'createdAt',type:'date',direction:'desc'},{value:'number',label:'选品编号',field:'selectionNo'},{value:'title',label:'商品名称',field:'title'},{value:'price',label:'采购参考价',field:'referencePrice',type:'number'}],
     card:{variant:'product',href:r=>mine(r)||g.manage?route(r):'',number:r=>r.selectionNo,density:'compact',naturalHeight:true,adaptiveFields:true,hideMissingImage:true,image:r=>r.imageUrl,title:r=>r.title,type:()=>'',state:r=>r.stage.label,metaFields:[{label:"来源",value:r=>r.source?.platform||"手动"},...fields.filter(f=>f.key!=="selectionNo"&&f.key!=="item_code")],actions},
     list:{fields:listFields,actions},
-    mountActions:({item,host})=>mountObjectInteractions(host,{modal,object:item,personId:me,href:route(item),api:(path,method='GET',body)=>api('/records/'+encodeURIComponent(item.id)+'/interactions'+path,method,body)}),
+    mountActions:({item,host})=>mountObjectInteractions(host,{modal,object:item,personId:me,href:route(item),unifiedMenu:true,api:(path,method='GET',body)=>api('/records/'+encodeURIComponent(item.id)+'/interactions'+path,method,body)}),
     batch:{alwaysVisible:true,canSelect:r=>canClaim(r)||canAssign(r)||canReturn(r)||mine(r)||g.manage,canConfirm:g.assign?canAssign:canClaim,label:g.assign?'分配':'认领',onConfirm:records=>g.assign?assign(records):act('claim',records),
       secondaryActions:[{key:'copy',label:'复制',canConfirm:r=>mine(r)||g.manage,onConfirm:rs=>batchAction('copy',rs)},...(detailBoot.identity.admin?[{key:'delete',label:'删除',canConfirm:canEdit,onConfirm:rs=>batchAction('delete',rs)}]:[]),{key:'claim',label:'认领',canConfirm:canClaim,onConfirm:rs=>act('claim',rs)},{key:'return',label:'转回待认领',canConfirm:canReturn,onConfirm:rs=>act('return',rs)},{key:'edit',label:'批量编辑',canConfirm:canEdit,onConfirm:editBatch},{key:'archive',label:'归档',canConfirm:canEdit,onConfirm:rs=>batchAction('archive',rs)},{key:'restore',label:'恢复',canConfirm:r=>(g.manage||mine(r))&&!!r.archivedAt,onConfirm:rs=>batchAction('restore',rs)},...(options.allowFinalization?[{key:'submit',label:'提交ERP',canConfirm:r=>canEdit(r)&&r.status==='confirmed',onConfirm:rs=>batchAction('submit',rs)}]:[])]},
     onVisibleItems:items=>{filteredRows=items;drawTabs();drawStages();},
   });
   let flowExpanded=true;try{flowExpanded=localStorage.getItem(pageId+':flow')!=='closed';}catch{/* optional */}
   function drawStages(){
-    const definitions=[['unclaimed','待认领'],['need_source','待找货源'],['source_found','已找到货源'],['entering','资料录入中'],['await_confirmation','待确认选品'],['confirmed','已确认选品'],['erp_processing','ERP处理中'],['erp_success','ERP建档成功'],['no_source','暂无合适货源'],['archived','已归档']];
-    const children=definitions.map(([key,label])=>({key,label,count:rows.filter(r=>visible(r)&&r.stage.code===key).length,relation:['no_source','archived'].includes(key)?'conditional':'sequence'}));
-    const nodes=['选品与录入','图片制作','视频制作','商品上架','商品运营'].map((label,i)=>({key:String(i),label,...(i===0?{children,childrenLabel:'选品业务阶段 · 市场调研与样品测试按需进行'}:{})}));
-    renderBusinessProgress(host.querySelector('[data-business-progress]'),nodes,{activeKey:'0',activeChild:workspace.getState().filters.stage,expanded:flowExpanded,onExpandedChange:expanded=>{flowExpanded=expanded;try{localStorage.setItem(pageId+':flow',expanded?'open':'closed');}catch{/* optional */}},onSelect:key=>workspace.setFilter(workspace.getState().filters.stage===key?'':key,'stage')});
+    const children=selectionBusinessPhases.map(phase=>({...phase,count:rows.filter(r=>visible(r)&&selectionPhaseFor(r)===phase.key).length}));
+    const nodes=['选品与录入','图片制作','视频制作','商品上架','商品运营'].map((label,i)=>({key:String(i),label,...(i===0?{children,childrenLabel:'选品业务 · 调研按需进行，样品测试由采购岗位负责'}:{})}));
+    renderBusinessProgress(host.querySelector('[data-business-progress]'),nodes,{activeKey:'0',activeChild:workspace.getState().filters.phase,expanded:flowExpanded,onExpandedChange:expanded=>{flowExpanded=expanded;try{localStorage.setItem(pageId+':flow',expanded?'open':'closed');}catch{/* optional */}},onSelect:key=>workspace.setFilter(workspace.getState().filters.phase===key?'':key,'phase')});
   }
+
   function drawTabs(){
     tabs.replaceChildren();
     for(const [key,label] of [['mine','我的选品'],['pending','待认领'],['all','全部选品']]){

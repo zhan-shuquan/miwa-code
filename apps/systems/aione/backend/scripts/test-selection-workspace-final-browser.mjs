@@ -10,8 +10,8 @@ const dir=await mkdtemp(path.join(tmpdir(),'aione-pr269-import-'));
 const browser=await puppeteer.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--no-sandbox']});
 try{
  const page=await browser.newPage();page.on('response',async r=>{if(/pool\/(preflight|collect)$/.test(r.url()))console.log(r.status(),await r.text());});page.on('pageerror',e=>console.log('JS',e.message));await page.setViewport({width:1440,height:1000});await page.goto(base+'/__preview/as/86000');await page.waitForSelector('[data-selection-scope=all]');await page.click('[data-selection-scope=all]');
- await page.click('[data-flow-key=confirmed]');await page.waitForSelector('[data-object-id="assignment-test-9"]');assert.equal(await page.$$eval('article[data-object-id]',els=>els.length),1);
- await page.click('[data-flow-key=confirmed]');
+ await page.click('[data-flow-key=decision]');await page.waitForSelector('[data-object-id="assignment-test-9"]');assert.equal(await page.$$eval('article[data-object-id]',els=>els.length),1);
+ await page.click('[data-flow-key=decision]');
  await page.click('.miwa-flow-children summary');assert.equal(await page.$eval('.miwa-flow-children',e=>e.open),false);
  await page.reload();await page.waitForSelector('.miwa-flow-children');assert.equal(await page.$eval('.miwa-flow-children',e=>e.open),false);await page.click('.miwa-flow-children summary');
  await page.click('a[href="#/product-home?view=entry&new=1"]');await page.waitForFunction(()=>document.body.innerText.includes('市场调研'));assert.match(page.url(),/new=1/);

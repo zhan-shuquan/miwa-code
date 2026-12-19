@@ -5,7 +5,7 @@ import { materialSuggestion, materialIsManual } from '../services/selection-mate
 import { OPERATING_FIELDS, operatingValues } from '../services/selection-operating-fields.js';
 import { costValue, createTrialScenario } from '../services/selection-profit-scenario.js';
 import { arrangeProfitWorkspace, renderProfitScenario } from '../components/selection-profit-workspace.js';
-import { businessWorkspaceHeader, selectionHeaderStatus } from "../components/business-workspace-header.js";
+import { businessWorkspaceHeader, selectionHeaderStatus, syncWorkspaceRepresentativeImage } from "../components/business-workspace-header.js";
 import { mountSpecifications } from '../components/selection-specifications.js';
 import { mergeSavedDraft, serializeDraftSaves, rebaseDraft } from '../services/selection-draft-save.js';
 import { bindFileIntake } from "../components/file-intake.js";
@@ -573,6 +573,8 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
       sequence = 0;
     let auxiliaryUploading = Promise.resolve();
     const header = businessWorkspaceHeader({
+      // PR269 representative-image extension (shared header only).
+      representativeImage: true,
       title: "选品录入",
       identity: '<span data-selection-number></span><span data-save-state></span><span data-selector></span><span data-owner></span>',
       status: '<span>正式商品货号：<strong data-formal-code></strong></span><span>选品结论：<span data-conclusion-status></span></span><span data-intake-status></span>',
@@ -1325,6 +1327,7 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
     }));
     async function images() {
       const emptyBox = content.querySelector("[data-images]");
+      syncWorkspaceRepresentativeImage(content, null);
       if (!record) {
         if (emptyBox)
           emptyBox.innerHTML =
@@ -1353,6 +1356,7 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
           dialog.showModal();
         });
       }
+      syncWorkspaceRepresentativeImage(content, box.querySelector(".sw-image-open"));
     }
     on(content.querySelector('[data-remove-product]'), 'click', guarded(async () => {
       if (!record?.assets?.length) return;

@@ -14,7 +14,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "id":"object-interactions","category":"shared",
     "responsibility":"统一点赞、关注、收藏、评论、回复、提醒、分享与复制链接",
     "source":"apps/systems/aione/js/components/object-interactions.js",
-    "contract":"业务适配器提供api、已授权object、personId与href；复用object_reactions，公共object_messages持久化会话，通知复用原入口，不增加任务或权限",
+    "contract":"业务适配器提供api、已授权object、personId与href；unifiedMenu复用同一对象更多菜单分组收纳分享/复制，直接互动不重复展示；复用object_reactions，公共object_messages持久化会话，通知复用原入口，不增加任务或权限",
     "dependencies":["apps/systems/aione/preview/workspace-v11/dialog.js"],
     "usage":["apps/systems/aione/js/pages/selection-pool.js"],
     "reuse":"REUSE","implementationStatus":"SOURCE_PRESENT",
@@ -219,7 +219,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "usage": ["apps/systems/aione/js/components/object-presenter.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
-    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。 卡片与列表共用objectActionHtml；禁用反馈无可执行动作，不拥有认领服务。"
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。 卡片与列表共用objectActionHtml；groups为可选分组菜单Contract，未使用groups的原消费者输出保持不变；禁用反馈无可执行动作，不拥有认领服务。"
   },
   "productInfoForm": {
     "id": "product-info-form",

@@ -37,7 +37,7 @@ function normalizeGroupOptions(options = []) {
 function normalizeFilters(options = {}) {
   if (Array.isArray(options.filters) && options.filters.length) {
     return options.filters.map((filter, index) => ({
-      type: ['date','number'].includes(filter.type)?filter.type:'select',
+      type: ['date','number','hidden'].includes(filter.type)?filter.type:'select',
       key: String(filter.key || `filter${index + 1}`),
       label: filter.label || filter.allLabel || "筛选",
       allLabel: filter.allLabel || `全部${filter.label || ""}` || "全部",
@@ -156,6 +156,7 @@ export function createUniversalWorkspace(parent, options = {}) {
     section.querySelector("[data-workspace-import]").hidden = true;
     // Filter labels remain visible inside the disclosure, not just accessible names.
     filters.querySelectorAll("[data-workspace-filter-key]").forEach((node) => {
+      if(node.type === "hidden")return;
       const label = document.createElement("label");
       label.textContent = node.getAttribute("aria-label");
       node.before(label);

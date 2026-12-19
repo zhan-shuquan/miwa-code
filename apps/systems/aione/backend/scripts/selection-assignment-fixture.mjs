@@ -1,6 +1,7 @@
 import {workStatisticsFixture} from './work-statistics-fixture.mjs';
 import {readFile} from 'node:fs/promises';
 import express from 'express';
+import {BINDINGS} from '../src/services/selection-workspace-contract.js';
 import {createSelectionWorkspaceRouter} from '../src/routes/selection-workspace.js';
 export async function selectionAssignmentFixture({connectorToken,richPreview=false}={}){
   const f=await workStatisticsFixture(),connect=f.pool.connect;
@@ -16,6 +17,12 @@ export async function selectionAssignmentFixture({connectorToken,richPreview=fal
   for(const name of ['0060_object_reactions','0216_object_messages'])await scoped.query(await readFile(new URL('../../../../../data-code/migrations/'+name+'.sql',import.meta.url),'utf8'));
   const people=['86000' ,'86001','86002','86006'].map(id=>({memberId:id,name:'合成员工'+id,employeeId:'SYNTHETIC-'+id,status:id==='86006'?'Left':'Active',prefix:'test'+id}));
   const snapshot={fields:[{id:'item_name',label:'商品简称',type:'Data'},{id:'item_group',label:'商品分类',type:'Link'}],categories:[],brands:[],settings:{logistics:[],fees:[],exchanges:[],platforms:[]},rules:{sha256:'synthetic'},version:'synthetic',selectionChannels:[],capturedAt:new Date().toISOString(),receivedAt:new Date().toISOString(),catalog:[]};
+  if(richPreview){
+    // Full existing field contract, synthetic values only; never reduce the actual workspace to two fields.
+    const labels={item_code:'商品货号',item_name:'商品简称',item_group:'商品分类',brand:'品牌',stock_uom:'单位'};
+    snapshot.fields=Object.entries(BINDINGS).map(([id,[,type]])=>({id,label:labels[id]||id.replace(/^custom_/,'').replace(/^miwa_/,''),type:type==='number'?'Float':type==='textarea'?'Long Text':'Data',options:[]}));
+    snapshot.categories=[{name:'合成验收分类',is_group:0}];snapshot.brands=['合成验收品牌'];snapshot.platforms=['Rakuten'];snapshot.uoms=['Nos'];
+  }
   for(const [key,value] of Object.entries({'erp':snapshot,'erp-employees':{employees:people,receivedAt:new Date().toISOString()},'pool-grants':{'86000':{research:true,collect:true,assign:true,manage:true},'86001':{research:true,collect:true},'86002':{research:true,collect:true},'86006':{}}}))
     await scoped.query('INSERT INTO selection_workspace_config(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[key,value]);
   for(let i=1;i<=6;i++)await scoped.query(`INSERT INTO product_opportunities(id,title,selection_no,selection_workspace,created_by_person_id) VALUES($1,$2,$3,$4,'86000')`,['assignment-test-'+i,'隔离验收商品 '+i,'test26121800'+i,{status:'draft',data:{item_name:'隔离验收商品 '+i,sourceUrl:'https://detail.1688.com/offer/999000000'+i+'.html'},pool:{origin:'public',state:'pending'}}]);
