@@ -1,3 +1,4 @@
+import {createObjectInteractions} from './object-interactions.js';
 import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
 import {createSelectionCollector} from '../services/selection-collector.js';
 import { Router } from "express";
@@ -30,10 +31,10 @@ export function createSelectionPoolRouter({
         next(e);
       }
     };
-  const grants = async (req) =>
+  const grants = async (req, c = pool) =>
     admin(req.aioneIdentity)
       ? { collect: true, assign: true, manage: true }
-      : (await config("pool-grants"))?.[person(req)] || {};
+      : (await c.query("SELECT value FROM selection_workspace_config WHERE key='pool-grants'")).rows[0]?.value?.[person(req)] || {};
   const requireGrant = async (req, key) => {
     if (!(await grants(req))[key]) fail("没有此选品池操作权限", 403);
   };
@@ -57,6 +58,9 @@ export function createSelectionPoolRouter({
     createdAt: r.created_at,
     version: r.record_version,
     claimState: r.selection_workspace.pool?.state,
+    taskSource: !r.owner_person_id ? null : r.selection_workspace.pool?.state === "assigned" && r.selection_workspace.pool?.assignedBy ? "assigned" : r.selection_workspace.pool?.state === "claimed" && r.selection_workspace.pool?.claimedBy === r.owner_person_id ? "autonomous" : null,
+    itemCode: r.selection_workspace.data?.item_code || null,
+    archivedAt: r.archived_at || null,
     status: r.selection_workspace.status,
     assets: r.assets || [],
   });
@@ -74,10 +78,24 @@ export function createSelectionPoolRouter({
         [id],
       )
     ).rows[0];
-    if (!r || !canRead(req, r, await grants(req)))
+    if (!r || !canRead(req, r, await grants(req, c)))
       fail("记录不存在或无权访问", 404);
     return r;
   };
+  router.get('/interaction-notices',run(async(req,res)=>{
+    const g=await grants(req),messages=await pool.query(`SELECT m.*,p.selection_workspace,p.owner_person_id,p.created_by_person_id,p.archived_at,p.selection_no
+      FROM public.object_messages m JOIN product_opportunities p ON p.id=m.object_id
+      WHERE m.object_type='product_opportunity' AND m.person_id<>$1 AND ($1=ANY(m.recipients) OR EXISTS (SELECT 1 FROM public.object_reactions r WHERE r.object_type=m.object_type AND r.object_id=m.object_id AND r.person_id=$1 AND r.reaction_type='follow' AND r.removed_at IS NULL AND m.created_at>=r.created_at)) ORDER BY m.created_at DESC,m.id DESC LIMIT 100`,[person(req)]);
+    res.set('Cache-Control','no-store').json({items:messages.rows.filter(r=>canRead(req,r,g)).map(r=>({id:'object-message:'+r.id,createdAt:r.created_at,level:'normal',requiresAck:false,
+      title:(r.kind==='share'?'收到商品分享：':'商品评论提醒：')+r.selection_no,summary:r.body,source:'选品与录入',url:'#/product-home?view=entry&id='+encodeURIComponent(r.object_id)}))});
+  }));
+  router.use('/records/:id/interactions',createObjectInteractions({pool,tx,person,load,objectType:'product_opportunity',
+    recipients:async(req,c=pool)=>{
+      const r=await load(req,c,req.params.id),all=await employees.eligible({client:c}),out=[];
+      for(const p of all){const identity={personId:p.id,subjectId:p.id,subjectType:'person'},other={aioneIdentity:identity};if(canRead(other,r,await grants(other,c)))out.push(p);}
+      return out;
+    }
+  }));
   router.get(
     "/bootstrap",
     run(async (req, res) => {
@@ -155,16 +173,17 @@ export function createSelectionPoolRouter({
   async function list(req, exporting = false) {
     const g = await grants(req),
       q = req.query,
-      scope = q.scope || "pending";
-    if (scope === "all" && !g.manage) fail("没有全部选品查看权限", 403);
+      scope = q.scope || "mine";
+
     const values = [person(req) || ""],
       conditions = [
         "$1::text IS NOT NULL",
-        "selection_workspace->'pool'->>'origin'='public'",
+        "selection_workspace IS NOT NULL",
+        ...(g.manage ? [] : ["(owner_person_id=$1 OR (selection_workspace->'pool'->>'origin'='public' AND selection_workspace->'pool'->>'state'='pending' AND archived_at IS NULL)" + (g.collect ? " OR created_by_person_id=$1)" : ")")]),
       ];
     if (scope === "pending")
       conditions.push(
-        "selection_workspace->'pool'->>'state'='pending' AND archived_at IS NULL",
+        "owner_person_id IS NULL AND selection_workspace->'pool'->>'origin'='public' AND selection_workspace->'pool'->>'state'='pending' AND archived_at IS NULL",
       );
     else if (scope === "mine")
       conditions.push("owner_person_id=$1 AND archived_at IS NULL");
@@ -173,6 +192,7 @@ export function createSelectionPoolRouter({
       values.push(v);
       return "$" + values.length;
     };
+    if(q.ids){const ids=String(q.ids).split(',');if(ids.length>1000)fail('一次最多导出1000条');conditions.push('id=ANY('+bind(ids)+'::text[])');}
     if (q.q) {
       const p = bind("%" + String(q.q).slice(0, 300) + "%");
       conditions.push(
@@ -246,7 +266,8 @@ export function createSelectionPoolRouter({
           [r.id, JSON.stringify([...(r.selection_workspace.auxiliaryAssetIds || []), ...(r.selection_workspace.researchAssetIds || []).filter(id => !(r.selection_workspace.pool?.originalAssetIds || []).includes(id))])],
         )
       ).rows;
-    return { items: rows.map(publicView), total, limit, offset, stageCounts: Object.values(stageCounts) };
+    const interactionRows=rows.length?(await pool.query("SELECT object_id,reaction_type,person_id FROM public.object_reactions WHERE object_type='product_opportunity' AND object_id=ANY($1::text[]) AND removed_at IS NULL",[rows.map(r=>r.id)])).rows:[];
+    return { items: rows.map(r=>({...publicView(r),interactions:interactionRows.filter(i=>i.object_id===r.id).map(i=>({reaction_type:i.reaction_type,person_id:i.person_id})),...((g.manage || r.owner_person_id===person(req)) ? {data:r.selection_workspace.data,pricing:r.selection_workspace.pricing} : {})})), total, limit, offset, stageCounts: Object.values(stageCounts) };
   }
   router.get(
     "/records",
@@ -346,6 +367,12 @@ export function createSelectionPoolRouter({
         !(await employees.eligible()).some(e=>e.id===owner)
       )
         fail("负责人尚未关联在职ERP员工或未获选品业务权限");
+      const taskOptions=req.body.taskOptions;
+      if(taskOptions!=null && (typeof taskOptions!=='object'||Array.isArray(taskOptions)||
+        Object.keys(taskOptions).some(k=>!['note','priority','dueAt'].includes(k))||
+        (taskOptions.note!=null&&(typeof taskOptions.note!=='string'||taskOptions.note.length>2000))||
+        (taskOptions.priority!=null&&!['low','normal','high','urgent'].includes(taskOptions.priority))||
+        (taskOptions.dueAt!=null&&!Number.isFinite(Date.parse(taskOptions.dueAt)))))fail('任务补充要求无效');
       const result = await tx(async (c) => {
         await c.query(
           "SELECT pg_advisory_xact_lock(hashtext('selection-number-flow'))",
@@ -359,10 +386,11 @@ export function createSelectionPoolRouter({
               [id],
             )
           ).rows[0];
-          if (!r || r.selection_workspace.pool?.origin !== "public")
+          if (!r)
             fail("记录不存在", 404);
+          if (r.selection_workspace.pool?.origin !== "public" && !g.manage && r.owner_person_id !== person(req)) fail("无权分配此记录",403);
           const ws = r.selection_workspace,
-            p = ws.pool;
+            p = ws.pool ||= {};
           if (
             r.archived_at ||
             ws.status === "submitted" ||
@@ -384,9 +412,16 @@ export function createSelectionPoolRouter({
             fail("没有此记录操作权限", 403);
           const now = new Date().toISOString(),
             previousOwner = r.owner_person_id;
-          if (action === "assign" && previousOwner === owner && p.state === "assigned") {
+          if (action === "assign" && previousOwner === owner && p.state === "assigned" && (!taskOptions || Object.entries(taskOptions).every(([key,value])=>p.taskOptions?.[key]===value))) {
             out.push(publicView(r));
             continue;
+          }
+          if (action === "assign") {
+            const expected = req.body.versions?.[id];
+            if (!Number.isInteger(expected) || expected !== r.record_version)
+              fail("商品负责人或资料已变化，请重新载入后分配", 409);
+            if (previousOwner && previousOwner !== owner && req.body.confirmReassignment !== true)
+              fail("已有负责人，请确认责任转交后重新分配", 409);
           }
           if (["claim", "assign"].includes(action))
             ws.data = applyDefaults(ws.data || {}, await snapshot());
@@ -403,12 +438,14 @@ export function createSelectionPoolRouter({
             Object.assign(p, {
               state: "assigned",
               assignedBy: actor(req),
-              assignedAt: now,
+              assignedAt: previousOwner===owner ? p.assignedAt || now : now,
+              ...(taskOptions?{taskOptions:{...p.taskOptions,...taskOptions}}:{}),
             });
           }
           if (action === "return") {
             r.owner_person_id = null;
             p.state = "pending";
+            p.origin = "public";
           }
           if (action === "abandon") {
             p.state = "abandoned";
@@ -441,6 +478,7 @@ export function createSelectionPoolRouter({
             previousOwner,
             owner: updated.owner_person_id,
             reason: reason || null,
+            ...(action==='assign' && taskOptions?{taskOptions}:{}),
           });
           out.push(publicView(updated));
         }

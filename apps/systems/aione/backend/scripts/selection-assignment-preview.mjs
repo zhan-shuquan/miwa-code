@@ -1,0 +1,15 @@
+import {selectionAssignmentFixture} from './selection-assignment-fixture.mjs';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import express from 'express';
+const f=await selectionAssignmentFixture({richPreview:true}),app=f.app,root=fileURLToPath(new URL('../../',import.meta.url));
+app.get('/__preview/as/:id',(req,res)=>{if(!['86000','86001','86002'].includes(req.params.id))return res.sendStatus(404);res.cookie('selection_test_person',req.params.id,{httpOnly:true,sameSite:'strict'});res.redirect('/#/product-home?view=entry&scope=mine');});
+app.get('/__preview/identity',(req,res)=>res.json(req.aioneIdentity));
+app.get('/api/v1/me',(req,res)=>res.json(req.aioneIdentity));
+app.get('/api/v1/selection-runtime',(_req,res)=>res.json({mode:'production',apiBase:'/api/v1/selection-workspace',isolated:false,allowFinalization:false}));
+app.get('/api/v1/employee-invitations/capabilities',(_req,res)=>res.json({manageInvitations:false}));
+app.get('/',async(_req,res)=>{const html=await readFile(root+'index.html','utf8');res.type('html').send(html.replace('<head>','<head><script>window.AIONE_SELECTION_PREVIEW=true;</script>').replace('<body', '<body data-isolated-preview="synthetic"').replace('</body>','<aside role="note" style="position:fixed;bottom:0;left:0;z-index:10000;background:#fff5d6;padding:4px 12px;font-size:12px">隔离Preview · 合成测试身份与资料 · 不连接生产ERP</aside></body>'));});
+app.use('/api',(_req,res)=>res.status(403).json({error:'Endpoint not enabled in this isolated fixture'}));
+for(const dir of ['js','css','components','pages','assets','fonts','images','preview'])app.use('/'+dir,express.static(root+dir));
+const server=app.listen(Number(process.env.SELECTION_PREVIEW_PORT||8779),'127.0.0.1',()=>console.log('ISOLATED SYNTHETIC PREVIEW http://127.0.0.1:'+server.address().port+'/__preview/as/86000 and /86001; no production or ERP connection.'));
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,async()=>{server.closeAllConnections();server.close();await f.close();process.exit(0);});

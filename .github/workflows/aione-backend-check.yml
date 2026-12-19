@@ -53,7 +53,7 @@ jobs:
 
       - name: Lint action workspace presentation and personal folder contract
         working-directory: .
-        run: node tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config tools/aione-release-checks/eslint.config.mjs apps/systems/aione/js/components/adaptive-workspace-toolbar.js apps/systems/aione/js/components/workbook-intake-dialog.js apps/systems/aione/js/components/universal-workspace.js apps/systems/aione/js/components/flow-component.js apps/systems/aione/js/components/object-presenter.js apps/systems/aione/backend/src/services/selection-drive-folder-bindings.js apps/systems/aione/backend/src/http/employee-device-gateway.js
+        run: node tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config tools/aione-release-checks/eslint.config.mjs apps/systems/aione/js/components/adaptive-workspace-toolbar.js apps/systems/aione/js/components/workbook-intake-dialog.js apps/systems/aione/js/components/universal-workspace.js apps/systems/aione/js/components/flow-component.js apps/systems/aione/js/components/object-presenter.js apps/systems/aione/backend/src/services/selection-drive-folder-bindings.js apps/systems/aione/backend/src/http/employee-device-gateway.js apps/systems/aione/js/components/member-assignment-dialog.js apps/systems/aione/js/components/business-workspace-header.js apps/systems/aione/js/components/object-action-controls.js apps/systems/aione/js/components/universal-workspace.js apps/systems/aione/js/config/selection-business-progress.js apps/systems/aione/js/components/object-interactions.js apps/systems/aione/backend/src/routes/object-interactions.js
 
       - name: Verify security-patched XLSX compatibility and high-severity dependency gate
         run: npm run check:dependency-security
@@ -278,6 +278,10 @@ jobs:
             exit 4
           }
           echo "Read-only write rejection confirmed."
+
+      - name: Protect selection workspace and shared presentation contracts
+        working-directory: .
+        run: node --test apps/systems/aione/tests/test-selection-protection.mjs
 
       - name: Run controlled DB preflight
         shell: bash

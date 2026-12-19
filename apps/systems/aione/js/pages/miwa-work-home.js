@@ -727,7 +727,7 @@ export async function initMiwaWorkHome(){
     container?.addEventListener("click",e=>{
       const like=e.target.closest("[data-work-like]");if(like){toggleLike(like.dataset.workLike);return;}
       const follow=e.target.closest("[data-work-follow]");if(follow){toggleFollow(follow.dataset.workFollow);return;}
-      const open=e.target.closest("[data-work-open]");if(open)loadDetail(open.dataset.workOpen).catch(workError);
+      const open=e.target.closest("[data-work-open]");if(open){const item=allItems.find(r=>r.id===open.dataset.workOpen);if(item?.metadata?.businessDriven&&/^#\/product-home\?view=entry&id=[\w%-]+$/.test(item.metadata.url||''))location.hash=item.metadata.url;else loadDetail(open.dataset.workOpen).catch(workError);}
     });
   }
 
@@ -812,6 +812,9 @@ export async function initMiwaWorkHome(){
   refs.dialog?.addEventListener("close",()=>{activeDetail=null;publishWorkContext(null);});
   refs.dialog?.addEventListener("click",e=>{if(e.target===refs.dialog)closeDetail();});
 
+  const businessSync=new AbortController();
+  window.addEventListener('aione:business-work-snapshot-changed',()=>{if(host.isConnected&&!activeDetail)refresh().catch(workError);},{signal:businessSync.signal});
+  window.addEventListener('hashchange',()=>businessSync.abort(),{once:true,signal:businessSync.signal});
   await refresh();
   return true;
 }

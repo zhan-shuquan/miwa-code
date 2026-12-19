@@ -1,5 +1,35 @@
 /* AIONE Component Registry｜唯一UI登记；元数据不代表上线验收。 */
 export const COMPONENT_REGISTRY=Object.freeze({
+  "memberAssignment": {
+    "id":"member-assignment-dialog", "category":"shared",
+    "responsibility":"业务对象快速选择负责人及可选要求",
+    "source":"apps/systems/aione/js/components/member-assignment-dialog.js",
+    "contract":"接收anchor、已授权people、records、personId、onAssign；304px锚定选择器；最近成员仅个人偏好；业务事务和权限由调用服务负责",
+    "dependencies":[],
+    "usage":["apps/systems/aione/js/pages/selection-pool.js"],
+    "reuse":"REUSE", "implementationStatus":"SOURCE_PRESENT",
+    "acceptance":"独立隔离Preview验证单条和批量选择，其他业务尚未接入；不引入新任务引擎。"
+  },
+  "objectInteractions": {
+    "id":"object-interactions","category":"shared",
+    "responsibility":"统一点赞、关注、收藏、评论、回复、提醒、分享与复制链接",
+    "source":"apps/systems/aione/js/components/object-interactions.js",
+    "contract":"业务适配器提供api、已授权object、personId与href；unifiedMenu复用同一对象更多菜单分组收纳分享/复制，直接互动不重复展示；复用object_reactions，公共object_messages持久化会话，通知复用原入口，不增加任务或权限",
+    "dependencies":["apps/systems/aione/preview/workspace-v11/dialog.js"],
+    "usage":["apps/systems/aione/js/pages/selection-pool.js"],
+    "reuse":"REUSE","implementationStatus":"SOURCE_PRESENT",
+    "acceptance":"独立PostgreSQL及双身份浏览器验证；仅选品接入，生产迁移尚未执行。"
+  },
+  "selectionFieldInput": {
+    "id":"selection-field-input", "category":"business",
+    "responsibility":"选品字段契约对应的原有输入控件",
+    "source":"apps/systems/aione/js/components/selection-field-input.js",
+    "contract":"复用原单条录入fieldInput，由字段定义和当前值生成输入；不保存业务数据",
+    "dependencies":[],
+    "usage":["apps/systems/aione/js/pages/selection-workspace.js","apps/systems/aione/js/pages/selection-pool.js"],
+    "reuse":"REUSE", "implementationStatus":"SOURCE_PRESENT",
+    "acceptance":"原渲染函数提取复用，单条工作台与批量编辑共用。"
+  },
   "pageHeader": {
     "id": "page-header",
     "requiredBy": [
@@ -47,7 +77,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "流程展示",
     "source": "apps/systems/aione/js/components/flow-component.js",
-    "contract": "步骤和计数由调用方提供，不执行状态迁移；route按actor分组，圆形数字、辅助说明、连接箭头及结果节点；不表示实时进度",
+    "contract": "renderFlow展示声明节点；renderBusinessProgress复用同一渲染支持children、展开记忆回调、阶段筛选及sequence/parallel/conditional/dependencies元数据，不执行状态迁移；route说明整体路线而非单对象实时进度",
     "dependencies": ["apps/systems/aione/js/config/semantic-icons.js"],
     "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
@@ -189,7 +219,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "usage": ["apps/systems/aione/js/components/object-presenter.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
-    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。 卡片与列表共用objectActionHtml；禁用反馈无可执行动作，不拥有认领服务。"
+    "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。 卡片与列表共用objectActionHtml；groups为可选分组菜单Contract，未使用groups的原消费者输出保持不变；禁用反馈无可执行动作，不拥有认领服务。"
   },
   "productInfoForm": {
     "id": "product-info-form",

@@ -644,6 +644,25 @@ router.delete("/work-home/:id/like", requireWriteActor, async (req, res, next) =
   } catch (error) { next(error); }
 });
 
+router.get("/work-home/notices", async (req, res, next) => {
+  try {
+    const {personId} = getRequestContext(req);
+    if (!personId) return res.status(401).json({error:"authenticated_actor_required"});
+    const {rows} = await pool.query(`SELECT e.id,e.action,e.created_at,e.detail,p.selection_no,
+      p.owner_person_id,p.archived_at,p.id AS selection_id
+      FROM selection_workspace_events e JOIN product_opportunities p ON p.id=e.selection_id
+      WHERE e.action IN ('pool-assign','pool-return','pool-abandon','pool-archive','archive','restore')
+      AND (e.detail->>'owner'=$1 OR e.detail->>'previousOwner'=$1)
+      ORDER BY e.created_at DESC,e.id DESC LIMIT 100`, [personId]);
+    res.set('Cache-Control','no-store').json({personId,items:rows.map(r=>({
+      id:'selection-assignment:'+r.id,createdAt:r.created_at,level:'normal',requiresAck:false,
+      title:r.action==='pool-assign' && r.detail.owner===personId ? '收到选品任务：'+r.selection_no : '选品责任已变更：'+r.selection_no,
+      summary:r.owner_person_id===personId ? '请进入选品工作台处理，业务结果自动关联工作记录。' : '已转交或取消，历史工作贡献保留。',
+      source:'选品与录入',url:r.owner_person_id===personId && !r.archived_at ? '#/product-home?view=entry&id='+encodeURIComponent(r.selection_id) : null,
+    }))});
+  } catch(error) {next(error);}
+});
+
 router.get("/work-home/:id/execution", async (req, res, next) => {
   try {
     const context = getRequestContext(req);
@@ -673,8 +692,8 @@ router.get("/work-home/:id/execution", async (req, res, next) => {
         canRead: access.canRead,
         canStart: access.canExecute && row.status === "pending",
         canAddEvidence: access.canExecute && ["pending","in_progress","blocked","waiting"].includes(row.status),
-        canSubmitCompletion: access.canExecute && ["in_progress","blocked"].includes(row.status),
-        canApproveCompletion: access.canReview && row.status === "waiting",
+        canSubmitCompletion: !row.metadata?.businessDriven && access.canExecute && ["in_progress","blocked"].includes(row.status),
+        canApproveCompletion: !row.metadata?.businessDriven && access.canReview && row.status === "waiting",
         canAIReview: ["waiting","completed"].includes(row.status) || Boolean(row.result_summary)
       }
     });
@@ -742,6 +761,7 @@ router.post("/work-home/:id/complete", requireWriteActor, async (req, res, next)
     const output = await withTransaction(async (client) => {
       const { row, access } = await loadAccessibleWork(client, req.params.id, context);
       if (!row) return { notFound:true };
+      if (row.metadata?.businessDriven) throw Object.assign(new Error("该任务由业务验收结果自动完成，请进入关联业务处理"), {status:409});
       if (!access.canExecute) return { forbidden:true };
       if (!["in_progress","blocked"].includes(row.status)) return { conflict:true, status:row.status };
       const nextStatus = access.ownerIsCreator || !row.created_by_person_id ? "completed" : "waiting";
@@ -780,6 +800,7 @@ router.post("/work-home/:id/approve", requireWriteActor, async (req, res, next) 
     const output = await withTransaction(async (client) => {
       const { row, access } = await loadAccessibleWork(client, req.params.id, context);
       if (!row) return { notFound:true };
+      if (row.metadata?.businessDriven) throw Object.assign(new Error("该任务由业务验收结果自动完成，请进入关联业务处理"), {status:409});
       if (!access.canReview) return { forbidden:true };
       if (row.status !== "waiting") return { conflict:true, status:row.status };
       const evidenceId = makeId("evi");

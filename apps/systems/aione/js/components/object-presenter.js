@@ -60,6 +60,14 @@ function renderRichCard(item, options = {}) {
   </article>`;
 }
 
+// Inherited compact product layout: identity, square image, title, facts, actions.
+// The presenter owns markup; domains supply existing fields and authorized actions.
+function productCardHtml(item,options={}) {
+  const href=options.href?.(item)||'',title=options.title?.(item)||item.title||'';
+  const link=(content,cls='')=>href?`<a class="${cls}" href="${esc(href)}">${content}</a>`:`<span class="${cls}" title="认领后进入完整选品工作台">${content}</span>`;
+  return `<article class="miwa-object-card sw-card sp-card" data-object-id="${esc(item.id)}"><header class="sp-card-top">${link(esc(options.number?.(item)||item.id))}${href?`<a href="${esc(href)}" aria-label="进入选品工作台">↗</a>`:""}</header>${link(visualHtml(item,options,title),"sp-image")}<h3>${link(esc(title))}</h3><div class="sp-facts">${(options.metaFields||[]).filter(f=>!f.visible||f.visible(item)).map(f=>`<span>${esc(f.label)} ${htmlOf(f,item)}</span>`).join('')}</div><footer class="sw-toolbar">${(options.actions||[]).map(a=>actionHtml(a,item)).join('')}</footer></article>`;
+}
+
 function standardCardHtml(item, options = {}) {
   const fields = Array.isArray(options.fields) ? options.fields : [];
   const actions = Array.isArray(options.actions) ? options.actions : [];
@@ -78,7 +86,7 @@ function standardCardHtml(item, options = {}) {
 export function renderObjectCards(host, items = [], options = {}) {
   if (!host) return;
   const groups = Array.isArray(options.groups) && options.groups.length ? options.groups : null;
-  const renderCard = (item) => options.variant === "rich-media" ? renderRichCard(item, options) : standardCardHtml(item, options);
+  const renderCard = (item) => options.variant === "product" ? productCardHtml(item, options) : options.variant === "rich-media" ? renderRichCard(item, options) : standardCardHtml(item, options);
   if (groups) {
     host.innerHTML = groups.map((group) => `<div class="miwa-object-group-heading"><strong>${esc(group.label || "未分组")}</strong><span>${Number(group.items?.length || 0)}</span></div>${(group.items || []).map(renderCard).join("")}`).join("");
     if(host.querySelectorAll)renderSemanticIcons(host);return;

@@ -20,7 +20,7 @@ async function api(path, method = "GET", body) {
 }
 return {api,request};
 }
-export async function mountPersistentSelection(root, id, scope = "all", options = {}) {
+export async function mountPersistentSelection(root, id, scope = "mine", options = {}) {
   let runtime;
   try {runtime=formal?await loadSelectionRuntime(p=>aioneApi(p,{}, {baseUrl:''})):null;}
   catch(error){root.textContent=error.message;return;}
@@ -31,10 +31,10 @@ export async function mountPersistentSelection(root, id, scope = "all", options 
     try{
       const mode=runtime.isolated?await api('/mode'):{isolatedFinalization:runtime.allowFinalization};
       if(runtime.isolated&&mode.isolatedFinalization)root.querySelector('.pw-notice span').textContent='使用本人账号；资料、编号和ERP建档仅在独立验收环境验证，不写生产ERP。';
-      if(!id&&scope==='pool'){
+      if(!id&&!options.create){
         root.classList.remove('pw-mature');
         await initSelectionPool(host,{
-          initialScope:'pending',
+          initialScope:scope==='pool'?'pending':scope,allowFinalization:mode.isolatedFinalization===true,
           api:(p,m,b)=>api('/pool'+p,m,b),
           workspaceApi:(path,options={})=>api(String(path).replace(/^\/api\/v1\/selection-workspace/,''),options.method||'GET',options.body?JSON.parse(options.body):undefined),
           imageUrl:async(path)=>{const r=await request(path);if(!r.ok)throw Error('图片读取失败');return URL.createObjectURL(await r.blob());},
