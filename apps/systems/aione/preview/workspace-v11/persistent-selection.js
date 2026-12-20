@@ -1,7 +1,8 @@
 import { openMaterialImport } from "./material-import.js";
 import { aioneApi } from "../../js/services/aione-api-client.js";
 import { initSelectionWorkspace } from "../../js/pages/selection-workspace.js";
-import { initSelectionPool } from "../../js/pages/selection-pool.js";
+import { readSelectionResource } from "../../js/services/selection-load.js";
+import { initSelectionPool, renderSelectionLoading } from "../../js/pages/selection-pool.js";
 import { mountPersistentMature } from "./mature-bridge.js";
 import {loadSelectionRuntime} from '../../js/services/selection-runtime.js';
 const formal=location.hostname!=='miwa-office.taild44d46.ts.net';
@@ -11,9 +12,9 @@ const request = (path, options = {}) =>
     String(path).replace(/^.*\/api\/v1\/selection-workspace/, base),
     {...options,headers:{...options.headers,...(formal?{'x-aione-request':'1'}:{})}},
   );
-async function api(path, method = "GET", body) {
+async function api(path, method = "GET", body, requestOptions = {}) {
   return aioneApi(base + path, {
-    method,
+    ...requestOptions,method,
     headers: { "content-type": "application/json", ...(formal?{"x-aione-request":"1"}:{}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   },{baseUrl:'',selectionPrefix:base});
@@ -22,8 +23,14 @@ return {api,request};
 }
 export async function mountPersistentSelection(root, id, scope = "mine", options = {}) {
   let runtime;
-  try {runtime=formal?await loadSelectionRuntime(p=>aioneApi(p,{}, {baseUrl:''})):null;}
-  catch(error){root.textContent=error.message;return;}
+  const collection=!id&&!options.create;
+  if(collection){root.innerHTML='<div data-selection-loading></div>';renderSelectionLoading(root.firstElementChild);}
+  try {runtime=formal?await loadSelectionRuntime(p=>readSelectionResource(signal=>aioneApi(p,{signal}, {baseUrl:''}))):null;}
+  catch(error){
+    const status=collection?root.querySelector('[role=status]'):root;
+    status.textContent=error.message+' ';
+    const retry=document.createElement('button');retry.textContent='重试';retry.onclick=()=>{retry.disabled=true;void mountPersistentSelection(root,id,scope,options);};status.append(retry);return;
+  }
   const {api,request}=transport(runtime?.apiBase||'/__intake/selection-api');
   if(formal){
     root.innerHTML=(runtime.isolated?'<div class="pw-notice"><strong>选品录入 · 候选验收</strong><span>使用本人账号；资料仅保存在独立测试库。正式确认和ERP建档未开放。</span></div>':'')+'<div data-selection-host></div>';
@@ -35,9 +42,9 @@ export async function mountPersistentSelection(root, id, scope = "mine", options
         root.classList.remove('pw-mature');
         await initSelectionPool(host,{
           initialScope:scope==='pool'?'pending':scope,allowFinalization:mode.isolatedFinalization===true,
-          api:(p,m,b)=>api('/pool'+p,m,b),
-          workspaceApi:(path,options={})=>api(String(path).replace(/^\/api\/v1\/selection-workspace/,''),options.method||'GET',options.body?JSON.parse(options.body):undefined),
-          imageUrl:async(path)=>{const r=await request(path);if(!r.ok)throw Error('图片读取失败');return URL.createObjectURL(await r.blob());},
+          api:(p,m,b,o)=>api('/pool'+p,m,b,o),
+          workspaceApi:(path,options={})=>api(String(path).replace(/^\/api\/v1\/selection-workspace/,''),options.method||'GET',options.body?JSON.parse(options.body):undefined,{signal:options.signal}),
+          imageUrl:async(path,options={})=>{const r=await request(path,options);if(!r.ok)throw Error('图片读取失败');return URL.createObjectURL(await r.blob());},
           download:async(path,options={})=>{const r=await request(path);if(!r.ok)throw Error('导出失败');const url=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=url;a.download=options.fileName||'selection-pool.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
         });
         return;
@@ -66,10 +73,10 @@ export async function mountPersistentSelection(root, id, scope = "mine", options
       await initSelectionPool(host, {
         initialScope: "pending",
         importMaterials: (id,onApplied) => openMaterialImport(api,id,undefined,{onApplied}),
-        api: (p, m, b) => api("/pool" + p, m, b),
-        workspaceApi: (path, options = {}) => api(String(path).replace(/^\/api\/v1\/selection-workspace/, ''), options.method || 'GET', options.body ? JSON.parse(options.body) : undefined),
-        imageUrl: async (path) => {
-          const r = await request(path);
+        api: (p, m, b, o) => api("/pool" + p, m, b, o),
+        workspaceApi: (path, options = {}) => api(String(path).replace(/^\/api\/v1\/selection-workspace/, ''), options.method || 'GET', options.body ? JSON.parse(options.body) : undefined,{signal:options.signal}),
+        imageUrl: async (path, options = {}) => {
+          const r = await request(path, options);
           if (!r.ok) throw Error("图片读取失败");
           return URL.createObjectURL(await r.blob());
         },
