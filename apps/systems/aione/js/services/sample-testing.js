@@ -18,7 +18,11 @@ export function samplePainRows(m,s){const live=m.painPoints||[];return [...live.
 export function lowestQuote(s){return (s.quotes||[]).filter(q=>Number(q.quantity)>0&&q.price!=null&&q.price!==''&&Number(q.price)>=0).sort((a,b)=>a.price-b.price)[0]||null;}
 export function sampleReference(d,s){return {originalWeight:d.custom_单个净重g??null,measuredWeight:s.weight??null,weightDifference:s.weight!=null&&d.custom_单个净重g!=null?Number(s.weight)-Number(d.custom_单个净重g):null,originalMaterial:d.custom_主要材质1||'',originalPackaging:d.custom_中国包装方式||'',skuCount:d.skus?.length||0};}
 // Preserve the existing correlation key; use the same readable label in form and report.
-export function sampleSkuOptions(data){return (data.skus||[]).map(k=>({id:String(k.supplierSkuId||k.code||k.id),label:k.name||k.supplierSkuName||k.spec||k.code||k.id}));}
+export function sampleSkuOptions(data,erpSkus=[]){
+ const rows=(data.skus||[]).filter(k=>k.selected!==false&&(k.supplierSkuId||k.code||k.id)).map(k=>({id:String(k.supplierSkuId||k.code||k.id),label:k.name||k.supplierSkuName||k.spec||k.originalName||Object.values(k.attributeValues||{}).filter(Boolean).join(' / ')||k.code||k.id}));
+ for(const k of erpSkus){const id=String(k.custom_miwa_supplier_sku_id||k.name||'');if(id&&!rows.some(r=>r.id===id))rows.push({id,label:k.specNameZh||k.specNameJa||k.name||id});}
+ return rows;
+}
 export function sampleSkuLabel(data,id){if(!id)return '';const matches=sampleSkuOptions(data).filter(k=>k.id===String(id));return matches.length===1?matches[0].label:String(id);}
 
 // A SKU quote is a reference; never replace a recorded transaction price.

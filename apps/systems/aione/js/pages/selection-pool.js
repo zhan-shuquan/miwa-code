@@ -1,3 +1,5 @@
+import {pinBusinessWorkspaceHeader} from '../components/business-workspace-header.js';
+import {selectionCardProjection} from '../services/selection-card-projection.js';
 import {readSelectionResource, createSelectionThumbnails} from '../services/selection-load.js';
 import {mountObjectInteractions} from '../components/object-interactions.js';
 import {selectionBusinessPhases, selectionPhaseFor} from '../config/selection-business-progress.js';
@@ -42,6 +44,7 @@ export async function initSelectionPool(host,options={}) {
   host.classList.add('sw','sp');
   renderSelectionLoading(host);
   const heading=host.querySelector('header'),helpers=host.querySelector('.miwa-page-heading__help'),tabs=host.querySelector('nav'),status=host.querySelector('[role=status]');
+  pinBusinessWorkspaceHeader(host,{nodes:[heading,host.querySelector('[data-business-progress]'),tabs,status],signal});
   const helpActions=[];
   for(const [kind,label,icon] of [['guide','操作指南','knowledge'],['videos','视频教程','playCircle'],['benefits','积分与收益','wallet']]){
     const button=document.createElement('button');button.textContent=label;helpers.append(button);helpActions.push({button,icon});
@@ -66,7 +69,9 @@ export async function initSelectionPool(host,options={}) {
   heading.querySelector('[data-intake]').disabled=false;
   heading.querySelector('[data-intake]').hidden=!g.collect;
   heading.querySelector('[data-intake]').onclick=()=>openWorkbookIntake({modal,onApplied:load});
-  const visible=r=>scope==='mine'?r.owner===me&&!r.archivedAt:scope==='pending'?!r.owner&&r.claimState==='pending'&&!r.archivedAt:true;
+  let workspace;
+  const archiveMatches=r=>workspace?.getState().filters.archive==='archived'?!!r.archivedAt:!r.archivedAt;
+  const visible=r=>archiveMatches(r)&&(scope==='mine'?r.owner===me:scope==='pending'?!r.owner&&r.claimState==='pending':true);
   const mutable=r=>!r.archivedAt&&!['submitted','submitting'].includes(r.status);
   const canClaim=r=>mutable(r)&&!r.owner&&r.claimState==='pending';
   const mine=r=>r.owner===me;
@@ -80,7 +85,7 @@ export async function initSelectionPool(host,options={}) {
     {label:'原始选品人',value:r=>r.selectorName||r.selector},{label:'负责人',value:r=>r.ownerName||r.owner||'待认领'},
     {label:'任务来源',value:taskSource,visible:r=>!!taskSource(r)},{label:'业务阶段',value:r=>r.stage.label},{label:'下一步',value:r=>r.stage.nextAction},
     {label:'采购参考价',value:r=>r.referencePrice??'未登记'},{label:'选品时间',value:r=>date(r.createdAt)}];
-  const actions=[{key:'open',label:'进入选品',href:route,visible:r=>mine(r)||g.manage},{key:'claim',label:'认领',visible:canClaim},
+  const actions=[{key:'claim',label:'认领',visible:canClaim},
     {key:'assign',label:'分配',icon:'talent',visible:canAssign},{groups:[{key:'business',label:'业务操作',items:[{key:'return',label:'取消认领／转回待认领',visible:canReturn},
     {key:'archive',label:'归档',visible:canEdit},
     {key:'restore',label:'恢复',visible:r=>(g.manage||mine(r))&&!!r.archivedAt}]}]}];
@@ -133,7 +138,7 @@ export async function initSelectionPool(host,options={}) {
     const view=localStorage.getItem('selection.pool.'+me+'.mode');
     localStorage.setItem(key,JSON.stringify({cardColumns:[2,3,4,6,8].includes(columns)?columns:6,view:view==='list'?'list':'card'}));
   }}catch{/* Optional preferences */}
-  const workspace=createObjectWorkspace(host.querySelector('[data-selection-objects]'),{
+  workspace=createObjectWorkspace(host.querySelector('[data-selection-objects]'),{
     defaultSort:'newest',pageId,title:'',description:'',toolbarMode:'adaptive',views:['card','list'],cardColumns:[2,3,4,6,8],defaultCardColumns:6,pagination:true,pageSize:24,
     allowImport:!!g.collect,allowExport:true,onImportRequest:()=>importTemplate(),onExportRequest:()=>exportRecords(),
     moreActions:[...(g.configureGrants?[{key:'grants',label:'负责人授权',onClick:()=>openSelectionPermissions({host,api,load,esc,guarded:fn=>async()=>{try{return await fn();}catch(e){status.textContent=e.message;}}}).catch(e=>status.textContent=e.message)}]:[]),...(g.collect?[{label:'导入原有录入模板',onClick:()=>importTemplate()}]:[]),{label:'显示列设置',onClick:()=>configureColumns().catch(e=>status.textContent=e.message)},{label:'导出完整录入资料 Excel',onClick:()=>exportDetails('xlsx')},{label:'导出完整录入资料 CSV',onClick:()=>exportDetails('csv')}],
@@ -141,13 +146,15 @@ export async function initSelectionPool(host,options={}) {
     filters:[{key:'phase',label:'业务流程',type:'hidden'},{key:'platform',label:'来源平台',options:[]},{key:'category',label:'分类',options:[]},{key:'owner',label:'负责人',options:[]},{key:'selector',label:'原始选品人',options:[]},{key:'from',label:'开始日期（JST）',type:'date'},{key:'to',label:'结束日期（JST）',type:'date'},{key:'minMargin',label:'最低利润率',type:'number'},{key:'stage',label:'业务阶段',options:[]},{key:'archive',label:'归档',options:[{value:'active',label:'未归档'},{value:'archived',label:'已归档'}],value:'active'}],
     filterItem:(r,s)=>visible(r)&&(!s.filters.platform||r.source?.platform===s.filters.platform)&&(!s.filters.category||r.data?.item_group===s.filters.category)&&(!s.filters.owner||r.owner===s.filters.owner)&&(!s.filters.selector||r.selector===s.filters.selector)&&(!s.filters.from||r.businessDate>=s.filters.from)&&(!s.filters.to||r.businessDate<=s.filters.to)&&(s.filters.minMargin===''||(r.margin!=null&&r.margin>=Number(s.filters.minMargin)))&&(!s.filters.phase||selectionPhaseFor(r)===s.filters.phase)&&(!s.filters.stage||r.stage.code===s.filters.stage)&&(!s.filters.archive||(s.filters.archive==='archived'?!!r.archivedAt:!r.archivedAt)),
     sortOptions:[...['itemCode','cost','suggestion','profit','margin'].map(field=>({value:field,label:({itemCode:'货号',cost:'采购价',suggestion:'建议售价',profit:'利润',margin:'利润率'})[field],field,type:field==='itemCode'?'text':'number',direction:'desc'})),{value:'newest',label:'最近添加',field:'createdAt',type:'date',direction:'desc'},{value:'number',label:'选品编号',field:'selectionNo'},{value:'title',label:'商品名称',field:'title'},{value:'price',label:'采购参考价',field:'referencePrice',type:'number'}],
-    card:{variant:'product',href:r=>mine(r)||g.manage?route(r):'',number:r=>r.selectionNo,density:'compact',naturalHeight:true,adaptiveFields:true,hideMissingImage:true,image:r=>r.imageUrl,title:r=>r.title,type:()=>'',state:r=>r.stage.label,metaFields:[{label:"来源",value:r=>r.source?.platform||"手动"},...fields.filter(f=>f.key!=="selectionNo"&&f.key!=="item_code")],actions},
+    card:{variant:'product',href:r=>mine(r)||g.manage?route(r):'',number:r=>r.selectionNo,business:r=>selectionCardProjection(r,{route:mine(r)||g.manage?route(r):'',assign:canAssign(r)?{key:'assign',label:'分配',icon:'talent'}:null,date}),density:'compact',naturalHeight:true,adaptiveFields:true,hideMissingImage:true,image:r=>r.imageUrl,title:r=>r.title,type:()=>'',state:r=>r.stage.label,metaFields:[{label:"来源",value:r=>r.source?.platform||"手动"},...fields.filter(f=>f.key!=="selectionNo"&&f.key!=="item_code")],actions:actions.filter(a=>a.key!=='assign')},
     list:{fields:listFields,actions},
-    mountActions:({item,host})=>{thumbnails.mount(item,host.closest('[data-object-id]'));return mountObjectInteractions(host,{modal,object:item,personId:me,href:route(item),unifiedMenu:true,api:(path,method='GET',body)=>api('/records/'+encodeURIComponent(item.id)+'/interactions'+path,method,body)});},
+    mountActions:({item,host})=>{thumbnails.mount(item,host.closest('[data-object-id]'));return mountObjectInteractions(host,{modal,object:item,personId:me,href:route(item),unifiedMenu:true,directCommunication:true,api:(path,method='GET',body)=>api('/records/'+encodeURIComponent(item.id)+'/interactions'+path,method,body)});},
     batch:{alwaysVisible:true,canSelect:r=>canClaim(r)||canAssign(r)||canReturn(r)||mine(r)||g.manage,canConfirm:g.assign?canAssign:canClaim,label:g.assign?'分配':'认领',onConfirm:records=>g.assign?assign(records):act('claim',records),
       secondaryActions:[{key:'copy',label:'复制',canConfirm:r=>mine(r)||g.manage,onConfirm:rs=>batchAction('copy',rs)},...(detailBoot.identity.admin?[{key:'delete',label:'删除',canConfirm:canEdit,onConfirm:rs=>batchAction('delete',rs)}]:[]),{key:'claim',label:'认领',canConfirm:canClaim,onConfirm:rs=>act('claim',rs)},{key:'return',label:'转回待认领',canConfirm:canReturn,onConfirm:rs=>act('return',rs)},{key:'edit',label:'批量编辑',canConfirm:canEdit,onConfirm:editBatch},{key:'archive',label:'归档',canConfirm:canEdit,onConfirm:rs=>batchAction('archive',rs)},{key:'restore',label:'恢复',canConfirm:r=>(g.manage||mine(r))&&!!r.archivedAt,onConfirm:rs=>batchAction('restore',rs)},...(options.allowFinalization?[{key:'submit',label:'提交ERP',canConfirm:r=>canEdit(r)&&r.status==='confirmed',onConfirm:rs=>batchAction('submit',rs)}]:[])]},
-    onVisibleItems:items=>{filteredRows=items;drawTabs();drawStages();},
+    onVisibleItems:items=>{filteredRows=items;host.querySelector('[data-selection-archive]')?.setAttribute('aria-pressed',String(workspace?.getState().filters.archive==='archived'));drawTabs();drawStages();},
   });
+  const archiveButton=document.createElement('button');archiveButton.type='button';archiveButton.dataset.selectionArchive='';archiveButton.textContent='归档';archiveButton.setAttribute('aria-pressed',String(workspace.getState().filters.archive==='archived'));helpers.prepend(archiveButton);
+  archiveButton.onclick=()=>{const active=workspace.getState().filters.archive!=='archived';archiveButton.setAttribute('aria-pressed',String(active));workspace.setFilter(active?'archived':'active','archive');};
   function drawStages(){
     const nodes=stages(phase=>dataLoaded?rows.filter(r=>visible(r)&&selectionPhaseFor(r)===phase.key).length:'…');
     renderBusinessProgress(host.querySelector('[data-business-progress]'),nodes,{activeKey:'0',activeChild:workspace.getState().filters.phase,variant:'chevron',onSelect:key=>workspace.setFilter(workspace.getState().filters.phase===key?'':key,'phase')});
@@ -157,7 +164,7 @@ export async function initSelectionPool(host,options={}) {
     tabs.replaceChildren();
     for(const [key,label] of [['mine','我的选品'],['pending','待认领'],['all','全部选品']]){
       const button=document.createElement('button');button.dataset.selectionScope=key;button.classList.toggle('is-active',scope===key);
-      const count=rows.filter(r=>key==='all'||(key==='mine'?r.owner===me&&!r.archivedAt:!r.owner&&r.claimState==='pending'&&!r.archivedAt)).length;
+      const count=rows.filter(r=>archiveMatches(r)&&(key==='all'||(key==='mine'?r.owner===me:!r.owner&&r.claimState==='pending'))).length;
       button.textContent=label+' · '+(dataLoaded?count:'…');button.setAttribute('aria-pressed',String(scope===key));
       button.onclick=()=>{scope=key;workspace.batch?.reset();workspace.setItems(rows);};tabs.append(button);
     }

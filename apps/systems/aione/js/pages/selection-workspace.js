@@ -1,4 +1,5 @@
 import {fieldInput} from '../components/selection-field-input.js';
+import {mountSelectionRejection} from '../components/selection-rejection-action.js';
 import { createAssessmentWorkspace } from '../components/selection-assessment-workspace.js';
 import { arrangeProductInfo } from "../components/product-info-layout.js";
 import { materialSuggestion, materialIsManual } from '../services/selection-material.js';
@@ -585,6 +586,7 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
       tabs: `<button data-workspace-tab="entry" aria-pressed="true">${icon("product")}商品信息</button><button data-workspace-tab="specifications" aria-pressed="false">${icon("product")}SKU</button><button data-workspace-tab="profit" aria-pressed="false">${icon("profit")}利润分析</button><button data-workspace-tab="market" aria-pressed="false">${icon("search")}市场调研</button><button data-workspace-tab="sample" aria-pressed="false">${icon("product")}样品测试</button>`,
     });
     content.innerHTML = header + `<section class="sw-card" data-sample-panel hidden>样品测试 · 关联当前选品记录，具体规则待确认。</section>${formMarkup(boot.layout, data, "top")}<div class="sw-split" style="--sw-left:${boot.layout.ratio}%"><div>${formMarkup(boot.layout, data)}</div><aside class="sw-profit sw-card"><details class="sw-context-help"><summary>计算依据</summary><div data-calculation-context class="sw-context"></div></details><div data-reconciliation role="status"></div><div data-profit></div>${formMarkup(boot.layout, data, "aside")}</aside></div><details class="sw-card sw-workspace-history"><summary>修改记录 / ERP处理状态</summary><div data-history>${record?.erpResult?.stage === "item_created" ? `<p>ERP已建档：${esc(record.erpResult.itemCode)} · SKU数量：${esc(record.erpResult.skuCount)}</p><p>${(record.erpResult.skus || []).map(s=>esc(s.name)).join("、")}</p>` : ""}${(record?.events || []).map((e) => `<p>${esc(e.created_at)} · ${esc(e.actor_id)} · ${esc(e.action)}</p>`).join("") || "尚无修改记录"}${(record?.jobs || []).map((j) => `<p>ERP任务：${esc(j.status)} ${esc(j.result?.message || "")} ${j.status === "failed" ? `<button data-retry="${j.id}">重试</button>` : ""}</p>`).join("")}</div></details>`;
+    mountSelectionRejection(content,{getRecord:()=>record,api,on,guarded,navigate});
     arrangeProductInfo(content, icon);
     const profitWorkspace = arrangeProfitWorkspace(content);
     const specificationsPanel = document.createElement("section");
@@ -1584,6 +1586,9 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
     }
     assessmentWorkspace=createAssessmentWorkspace({root:content,boot,getRecord:()=>record,getData:()=>data,getPricing:()=>pricing,ensureDraft,api,imageUrl,signal,report,icon,renderIcons:renderSemanticIcons,
       onSaved:(saved,rationale)=>{record={...record,...saved};data.selectionRationale=rationale;updateHeader();assessmentWorkspace.show(content.querySelector('[data-workspace-tab][aria-pressed="true"]')?.dataset.workspaceTab||'entry');}});
+    // Authorized tab deep link; keep the original five panels and access checks.
+    const requestedTab=new URLSearchParams(location.hash.split('?')[1]||'').get('tab');
+    if(['entry','specifications','profit','market','sample'].includes(requestedTab))switchWorkspace(requestedTab);
     assessmentWorkspace.show(content.querySelector('[data-workspace-tab][aria-pressed="true"]')?.dataset.workspaceTab || 'entry');
     drawProfit();
     options.onReady?.({content,getRecord:()=>record,getData:()=>data,save,switchTab:switchWorkspace,hasUnsavedAssessment:()=>!!assessmentWorkspace?.dirty,dispose:()=>controller.abort()});

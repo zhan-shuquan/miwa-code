@@ -36,7 +36,7 @@ export async function openObjectInteractions({modal,api,object,personId,href,onC
 }
 
 // Card and list share direct actions; no extra per-row read requests.
-export function mountObjectInteractions(host,{modal,api,object,personId,href,unifiedMenu=false}) {
+export function mountObjectInteractions(host,{modal,api,object,personId,href,unifiedMenu=false,directCommunication=false}) {
  const bar=document.createElement('div');bar.className='miwa-object-interaction-bar';bar.setAttribute('aria-label','商品互动');host.append(bar);
  if(unifiedMenu)host.classList.add('miwa-object-unified-actions');
  const menu=unifiedMenu?host.querySelector('.miwa-object-actions-menu--grouped'):null;
@@ -52,7 +52,7 @@ export function mountObjectInteractions(host,{modal,api,object,personId,href,uni
  const changed=next=>{reactions=next;object.interactions=next;draw();};
  const open=()=>openObjectInteractions({modal,api,object,personId,href,onChanged:changed});
  function draw(){bar.replaceChildren();if(menuGroup){menuGroup.replaceChildren();const label=document.createElement('small');label.textContent='沟通与链接';menuGroup.append(label);}
-  for(const [kind,label,icon] of [['like','点赞','like'],['follow','关注','notification'],['favorite','收藏','brand'],['comment','评论与回复','comment'],['share','分享／转发','shared'],['copy','复制链接','link']]){
+  for(const [kind,label,icon] of [['like','点赞','like'],['follow','关注','notification'],['favorite','收藏',directCommunication?'bookmark':'brand'],['comment','评论与回复','comment'],['share','分享／转发','shared'],...(directCommunication?[['mention','@成员','at']]:[]),['copy','复制链接','link']]){
    const button=document.createElement('button');button.type='button';button.className='miwa-object-icon-action';button.dataset.interaction=kind;button.title=label;button.setAttribute('aria-label',label);
    const glyph=document.createElement('span');glyph.dataset.icon=icon;button.append(glyph);
    if(['like','follow','favorite'].includes(kind)){
@@ -60,7 +60,7 @@ export function mountObjectInteractions(host,{modal,api,object,personId,href,uni
     button.disabled=busy;button.onclick=async()=>{if(busy)return;busy=true;draw();try{await api('/reactions/'+kind,'PUT',{active:!active});const next=reactions.filter(r=>!(r.person_id===personId&&r.reaction_type===kind));if(!active)next.push({person_id:personId,reaction_type:kind});changed(next);}catch(e){status.textContent=e.message;}finally{busy=false;draw();}};
    }else if(kind==='copy')button.onclick=async()=>{try{await navigator.clipboard.writeText(new URL(href,location.href).href);status.textContent='已复制';}catch{status.textContent='复制未获浏览器许可，请打开商品后从地址栏复制。';}};
    else button.onclick=open;
-   if(menuGroup&&['share','copy'].includes(kind)){button.append(document.createTextNode(label));menuGroup.append(button);}else bar.append(button);
-  }bar.append(status);renderSemanticIcons(host);
+   if(menuGroup&&(kind==='copy'||(!directCommunication&&kind==='share'))){button.append(document.createTextNode(label));menuGroup.append(button);}else bar.append(button);
+  }if(directCommunication&&menu)bar.append(menu);bar.append(status);renderSemanticIcons(host);
  }draw();
 }

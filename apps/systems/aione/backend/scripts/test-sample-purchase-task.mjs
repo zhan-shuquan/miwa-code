@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {samplePurchaseDemand,protectPurchasedSample,syncSamplePurchaseTask} from '../src/services/sample-purchase-task.js';
+import {sampleSkuOptions} from '../../js/services/sample-testing.js';
+const record={id:'isolated-sample',selection_no:'TEST001',owner_person_id:'86000',selection_workspace:{data:{item_name:'隔离样品',sourceUrl:'https://detail.1688.com/offer/123.html'},assessments:{sample:{required:true,buyer:'86001',quantity:2,unitPrice:3,skuId:'supplier-1'}}}};
+assert.equal(samplePurchaseDemand(record).state,'incomplete');
+assert.equal(samplePurchaseDemand(record,{eligibleBuyer:true}).state,'ready');
+const missing=structuredClone(record);missing.selection_workspace.assessments.sample.buyer='';assert.equal(samplePurchaseDemand(missing,{eligibleBuyer:true}).buyer,null);
+assert(samplePurchaseDemand(missing,{eligibleBuyer:true}).missing.includes('采购负责人'));
+let stored=null,writes=0;
+const c={async query(sql,args){if(sql.startsWith('SELECT * FROM work_items'))return {rows:stored?[stored]:[]};if(sql.startsWith('INSERT INTO work_items')){writes++;stored={id:args[0],status:args[2],owner_person_id:args[3],metadata:JSON.parse(args[6]),completed_at:null};}return {rows:[],rowCount:1};}};
+await syncSamplePurchaseTask(c,missing,'86000',{eligibleBuyer:true});assert.equal(writes,0);
+await syncSamplePurchaseTask(c,record,'86000',{eligibleBuyer:true});await syncSamplePurchaseTask(c,record,'86000',{eligibleBuyer:true});assert.equal(writes,1);assert.equal(stored.owner_person_id,'86001');assert.match(stored.metadata.url,/tab=sample/);
+const bought=structuredClone(record);bought.selection_workspace.assessments.sample.purchaseDate='2026-12-20';await syncSamplePurchaseTask(c,bought,'86001',{eligibleBuyer:true});assert.equal(stored.status,'completed');
+const changed={...bought.selection_workspace.assessments.sample,unitPrice:99};assert.throws(()=>protectPurchasedSample(bought.selection_workspace.assessments.sample,changed),/已有采购事实/);
+bought.selection_workspace.assessments.sample.required=false;await syncSamplePurchaseTask(c,bought,'86001',{eligibleBuyer:true});assert.equal(stored.status,'completed');
+assert.deepEqual(sampleSkuOptions({skus:[{code:'a',selected:false},{code:'b',attributeValues:{颜色:'白色'}}]},[{name:'ERP-1',specNameZh:'黑色'}]),[{id:'b',label:'白色'},{id:'ERP-1',label:'黑色'}]);
+console.log('PASS demand completeness, no actor fallback, single task identity, duplicate-save idempotency, purchase-history protection and shared SKU keys (unit contract; not database acceptance)');

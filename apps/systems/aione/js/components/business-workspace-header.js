@@ -23,3 +23,14 @@ export function syncWorkspaceRepresentativeImage(root, source) {
   const button=document.createElement('button');button.type='button';button.className='sw-workspace-representative';button.title='放大商品代表图片';button.setAttribute('aria-label','放大商品代表图片');
   const image=source.querySelector('img').cloneNode(true);button.append(image);button.onclick=()=>source.click();slot.append(button);
 }
+
+// Opt-in collection header: measured content height, no page-specific pixel offsets.
+export function pinBusinessWorkspaceHeader(host,{nodes,signal}={}){
+ const header=document.createElement('div');header.className='miwa-business-pinned-header';
+ host.prepend(header);for(const node of nodes||[])if(node)header.append(node);
+ host.classList.add('miwa-business-pinned-workspace');
+ const measure=()=>host.style.setProperty('--business-header-height',header.getBoundingClientRect().height+'px');
+ const observer=new ResizeObserver(measure);observer.observe(header);measure();
+ signal?.addEventListener('abort',()=>observer.disconnect(),{once:true});
+ return header;
+}

@@ -14,6 +14,10 @@ export async function selectionAssignmentFixture({connectorToken,richPreview=fal
   for(const name of ['0200_selection_workspace','0201_selection_pool','0202_employee_master_cache','0203_selection_upload_transport','0204_selection_provenance','0205_selection_product_files'])
     await scoped.query(await readFile(new URL('../../../../../data-code/migrations/'+name+'.sql',import.meta.url),'utf8'));
   await scoped.query('DROP TABLE object_reactions');
+  const eventsMigration=await readFile(new URL('../../../../../data-code/migrations/0030_events_knowledge_ai.sql',import.meta.url),'utf8');
+  await scoped.query(eventsMigration.match(/CREATE TABLE IF NOT EXISTS public\.business_events[\s\S]*?\n\);/)[0]);
+  // Existing discovery linkage contract (0210 + 0215), scoped to this disposable fixture.
+  await scoped.query('CREATE TABLE discovery_selection_links(record_id TEXT PRIMARY KEY REFERENCES discovery_records(id),selection_id TEXT NOT NULL REFERENCES product_opportunities(id),purchase_key TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now())');
   for(const name of ['0060_object_reactions','0216_object_messages'])await scoped.query(await readFile(new URL('../../../../../data-code/migrations/'+name+'.sql',import.meta.url),'utf8'));
   const people=['86000' ,'86001','86002','86006'].map(id=>({memberId:id,name:'合成员工'+id,employeeId:'SYNTHETIC-'+id,status:id==='86006'?'Left':'Active',prefix:'test'+id}));
   const snapshot={fields:[{id:'item_name',label:'商品简称',type:'Data'},{id:'item_group',label:'商品分类',type:'Link'}],categories:[],brands:[],settings:{logistics:[],fees:[],exchanges:[],platforms:[]},rules:{sha256:'synthetic'},version:'synthetic',selectionChannels:[],capturedAt:new Date().toISOString(),receivedAt:new Date().toISOString(),catalog:[]};
@@ -38,8 +42,16 @@ export async function selectionAssignmentFixture({connectorToken,richPreview=fal
     }
     for(const [n,owner,state] of [[7,'86000','claimed'],[8,'86001','assigned'],[9,'86000','claimed']]){
       const data={item_name:'【合成验收】已有责任商品 '+n,sourceUrl:'https://detail.1688.com/offer/999000000'+n+'.html',custom_单个采购价:18.5};
+      if(n===8){data.skus=[{id:'synthetic-white',supplierSkuId:'synthetic-white',name:'白色',selected:true,cost:18.5},{id:'synthetic-blue',supplierSkuId:'synthetic-blue',name:'深蓝色',selected:true,cost:20}];data.custom_实际售价=1980;}
+      if(n===9)data.item_code='SYNTHETIC-009';
       const ws={status:n===9?'confirmed':'draft',data,pool:{origin:'public',state,referencePrice:18.5,source:{platform:'1688',url:data.sourceUrl},...(state==='assigned'?{assignedBy:'86000',assignedAt:new Date().toISOString()}:{claimedBy:owner,claimedAt:new Date().toISOString()})}};
+      // Explicit synthetic responsibility, not a runtime default or employee permission change.
+      if(n===8)ws.assessments={sample:{required:false,buyer:'86001'}};
       await scoped.query(`INSERT INTO product_opportunities(id,title,selection_no,selection_workspace,created_by_person_id,owner_person_id) VALUES($1,$2,$3,$4,'86000',$5)`,['assignment-test-'+n,data.item_name,'test26121800'+n,ws,owner]);
+      if(n===8){
+        await scoped.query('INSERT INTO discovery_records(id,body) VALUES($1,$2)',['synthetic-discovery-8',JSON.stringify({discoverer:'86000',createdAt:new Date().toISOString(),finderId:'86002',sourcedAt:new Date().toISOString(),sources:[{channel:'乐天排行榜',url:'https://example.invalid/synthetic-discovery'}],purchaseSource:{platform:'1688',url:data.sourceUrl}})]);
+        await scoped.query('INSERT INTO discovery_selection_links(record_id,selection_id,purchase_key) VALUES($1,$2,$3)',['synthetic-discovery-8','assignment-test-8','1688:9990000008']);
+      }
       await scoped.query(`INSERT INTO selection_workspace_assets(id,selection_id,filename,content_type,bytes,sha256) SELECT $1,$2,filename,content_type,bytes,sha256 FROM selection_workspace_assets WHERE selection_id='assignment-test-1' LIMIT 1`,[randomUUID(),'assignment-test-'+n]);
       const record=(await scoped.query('SELECT * FROM product_opportunities WHERE id=$1',['assignment-test-'+n])).rows[0];const {syncResearchTask}=await import('../src/services/selection-pool-service.js');await syncResearchTask(scoped,record,'86000');
     }
