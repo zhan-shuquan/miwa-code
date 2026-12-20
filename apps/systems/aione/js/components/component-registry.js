@@ -77,7 +77,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "流程展示",
     "source": "apps/systems/aione/js/components/flow-component.js",
-    "contract": "renderFlow展示声明节点；renderBusinessProgress复用同一渲染支持children、展开记忆回调、阶段筛选及sequence/parallel/conditional/dependencies元数据，不执行状态迁移；route说明整体路线而非单对象实时进度",
+    "contract": "renderFlow展示声明节点；variant=chevron为连续箭头标准变体，主子层等宽对齐、以颜色高度区分且始终显示，保留高亮/数量/筛选；默认变体及route保持原样；renderBusinessProgress复用同一渲染支持children、展开记忆回调、阶段筛选及sequence/parallel/conditional/dependencies元数据，不执行状态迁移；route说明整体路线而非单对象实时进度",
     "dependencies": ["apps/systems/aione/js/config/semantic-icons.js"],
     "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",

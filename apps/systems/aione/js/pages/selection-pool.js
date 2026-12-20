@@ -121,11 +121,10 @@ export async function initSelectionPool(host,options={}) {
       secondaryActions:[{key:'copy',label:'复制',canConfirm:r=>mine(r)||g.manage,onConfirm:rs=>batchAction('copy',rs)},...(detailBoot.identity.admin?[{key:'delete',label:'删除',canConfirm:canEdit,onConfirm:rs=>batchAction('delete',rs)}]:[]),{key:'claim',label:'认领',canConfirm:canClaim,onConfirm:rs=>act('claim',rs)},{key:'return',label:'转回待认领',canConfirm:canReturn,onConfirm:rs=>act('return',rs)},{key:'edit',label:'批量编辑',canConfirm:canEdit,onConfirm:editBatch},{key:'archive',label:'归档',canConfirm:canEdit,onConfirm:rs=>batchAction('archive',rs)},{key:'restore',label:'恢复',canConfirm:r=>(g.manage||mine(r))&&!!r.archivedAt,onConfirm:rs=>batchAction('restore',rs)},...(options.allowFinalization?[{key:'submit',label:'提交ERP',canConfirm:r=>canEdit(r)&&r.status==='confirmed',onConfirm:rs=>batchAction('submit',rs)}]:[])]},
     onVisibleItems:items=>{filteredRows=items;drawTabs();drawStages();},
   });
-  let flowExpanded=true;try{flowExpanded=localStorage.getItem(pageId+':flow')!=='closed';}catch{/* optional */}
   function drawStages(){
     const children=selectionBusinessPhases.map(phase=>({...phase,count:rows.filter(r=>visible(r)&&selectionPhaseFor(r)===phase.key).length}));
     const nodes=['选品与录入','图片制作','视频制作','商品上架','商品运营'].map((label,i)=>({key:String(i),label,...(i===0?{children,childrenLabel:'选品业务 · 调研按需进行，样品测试由采购岗位负责'}:{})}));
-    renderBusinessProgress(host.querySelector('[data-business-progress]'),nodes,{activeKey:'0',activeChild:workspace.getState().filters.phase,expanded:flowExpanded,onExpandedChange:expanded=>{flowExpanded=expanded;try{localStorage.setItem(pageId+':flow',expanded?'open':'closed');}catch{/* optional */}},onSelect:key=>workspace.setFilter(workspace.getState().filters.phase===key?'':key,'phase')});
+    renderBusinessProgress(host.querySelector('[data-business-progress]'),nodes,{activeKey:'0',activeChild:workspace.getState().filters.phase,variant:'chevron',onSelect:key=>workspace.setFilter(workspace.getState().filters.phase===key?'':key,'phase')});
   }
 
   function drawTabs(){
