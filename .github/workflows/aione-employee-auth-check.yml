@@ -60,7 +60,6 @@ jobs:
           node --experimental-vm-modules scripts/test-selection-bridge-boundary.mjs
       - name: Shared work statistics and isolated read-only aggregation
         run: |
-          node --input-type=module -e "import pg from 'pg';const c=new pg.Client({connectionString:'postgres://aione_test:isolated-local-test-only@127.0.0.1:15432/postgres'});await c.connect();await c.query('CREATE DATABASE aione_selection_candidate');await c.end();"
           node --test scripts/test-work-statistics.mjs
           node scripts/test-work-statistics-postgres.mjs
           node scripts/test-selection-assignment.mjs
