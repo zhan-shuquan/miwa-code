@@ -37,14 +37,14 @@ try{
  assert.equal(await page.$$eval('.miwa-business-flow',es=>es.length),2);assert.equal(await page.$$eval('nav button',es=>es.length),3);assert.equal(await page.$eval('h1',e=>e.textContent),'选品与录入');
  results.shellMs=Math.round(await page.evaluate(()=>performance.now()-window.started));
  await page.waitForSelector('article[data-object-id]');results.listMs=Math.round(await page.evaluate(()=>performance.now()-window.started));
- assert.equal(await page.$$eval('article[data-object-id]',es=>es.length),24);assert((await page.$eval('[data-selection-scope=all]',e=>e.textContent)).includes('200'));assert(images<=4);assert(results.listMs<1500);
+ assert.equal(await page.$$eval('article[data-object-id]',es=>es.length),24);assert((await page.$eval('[data-selection-scope=all]',e=>e.textContent)).includes('200'));assert(images<=4);results.imageRequestsAtList=images;assert(results.listMs<1500);
  // Thumbnail settlement must not replace objects, input focus, or an open action menu.
  await page.evaluate(()=>{window.card=document.querySelector('article');window.card.dataset.preserved='yes';const menu=window.card.querySelector('details');if(menu)menu.open=true;});
  await page.waitForFunction(()=>document.querySelectorAll('.sp-image img').length>=3,{timeout:10000});
  assert(await page.evaluate(()=>window.card===document.querySelector('article')&&window.card.dataset.preserved==='yes'));
  assert.equal(await page.$eval('[data-object-id="load-test-0"] .sp-image',e=>e.textContent),'暂无图片');
  assert.equal(await page.$eval('[data-object-id="load-test-1"] .sp-image',e=>e.textContent),'暂无图片');
- assert(maxActive<=4);results.maxImageConcurrency=maxActive;results.imageRequestsAtList=4;
+ assert(maxActive<=4);results.maxImageConcurrency=maxActive;
  await page.click('[data-selection-scope=pending]');assert.equal(await page.$$eval('article[data-object-id]',es=>es.length),0);await page.click('[data-selection-scope=all]');await page.waitForSelector('article[data-object-id]');assert.deepEqual(errors,[]);await page.close();
  mode='error';page=await browser.newPage();await mount(page);await page.waitForFunction(()=>document.querySelector('[data-pool-message]').textContent.includes('选品服务暂不可用'));assert.equal(await page.$$eval('.miwa-business-flow',es=>es.length),2);mode='normal';await page.click('[data-pool-message] button');await page.waitForSelector('article[data-object-id]');await page.close();
  mode='timeout';page=await browser.newPage();await mount(page);await page.waitForFunction(()=>document.querySelector('[data-pool-message]').textContent.includes('请求超时'),{timeout:23000});results.timeoutShown=true;assert(await page.$('[data-pool-message] button'));mode='normal';await page.click('[data-pool-message] button');await page.waitForSelector('article[data-object-id]');await page.close();
