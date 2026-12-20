@@ -1,3 +1,4 @@
+import {readSelectionResource, createSelectionThumbnails} from '../services/selection-load.js';
 import {mountObjectInteractions} from '../components/object-interactions.js';
 import {selectionBusinessPhases, selectionPhaseFor} from '../config/selection-business-progress.js';
 import {renderBusinessProgress} from '../components/flow-component.js';
@@ -18,17 +19,28 @@ import {selectionHelp} from '../data/selection-help.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const route=r=>'#/product-home?view=entry&id='+encodeURIComponent(r.id);
 const date=v=>v?new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo'}):'—';
+const stages=(count)=>['选品与录入','图片制作','视频制作','商品上架','商品运营'].map((label,i)=>({key:String(i),label,...(i===0?{children:selectionBusinessPhases.map(p=>({...p,count:count(p)})),childrenLabel:'选品业务 · 调研按需进行，样品测试由采购岗位负责'}:{})}));
+export function renderSelectionLoading(host){
+  host.classList.add('sw','sp');
+  host.innerHTML='<header class="pw-heading miwa-page-help-heading" data-selection-heading><div class="miwa-page-heading__primary"><h1>选品与录入</h1><button class="miwa-object-primary sw-primary" data-intake>1688批量导入</button><a href="#/product-home?view=entry&new=1">手动新增</a></div><div class="miwa-page-heading__help"></div></header><div data-business-progress></div><nav class="miwa-workspace-tabs miwa-workspace-tabs--underline" aria-label="选品工作视图"></nav><p data-pool-message role="status" aria-live="polite"></p><div data-selection-objects></div>';
+  renderBusinessProgress(host.querySelector('[data-business-progress]'),stages(()=> '…'),{activeKey:'0',variant:'chevron'});
+  const tabs=host.querySelector('nav');
+  for(const label of ['我的选品','待认领','全部选品']){const b=document.createElement('button');b.textContent=label+' · …';b.disabled=true;tabs.append(b);}
+  host.querySelector('[data-intake]').disabled=true;
+  host.querySelector('[role=status]').textContent='正在读取选品资料…';
+}
+
 // One collection of existing selection objects. The entry workspace and save services are unchanged.
 export async function initSelectionPool(host,options={}) {
   const base='/api/v1/selection-workspace/pool';
-  const api=options.api||((path,method='GET',body)=>aioneApi(base+path,{method,...(body?{body:JSON.stringify(body)}:{})}));
+  const api=options.api||((path,method='GET',body,request={})=>aioneApi(base+path,{...request,method,...(body?{body:JSON.stringify(body)}:{})}));
   const workspaceApi=options.workspaceApi||aioneApi;
-  const boot=await api('/bootstrap'),me=boot.identity.memberId,g=boot.permissions;
-  let detailBoot,columns,filteredRows=[],rows=[],scope=options.initialScope==='pool'?'pending':options.initialScope||'mine',busy=false,disposed=false;
-  const abort=new AbortController(),signal=abort.signal,imageUrls=new Map();
-  window.addEventListener('hashchange',()=>{disposed=true;abort.abort();for(const url of imageUrls.values())URL.revokeObjectURL(url);},{once:true,signal});
+  let detailBoot,columns,filteredRows=[],rows=[],scope=options.initialScope==='pool'?'pending':options.initialScope||'mine',busy=false,disposed=false,dataLoaded=false;
+  const abort=new AbortController(),signal=abort.signal;
+  const read=fn=>readSelectionResource(fn,{signal});
+  window.addEventListener('hashchange',()=>{disposed=true;abort.abort();},{once:true,signal});
   host.classList.add('sw','sp');
-  host.innerHTML='<header class="pw-heading miwa-page-help-heading" data-selection-heading><div class="miwa-page-heading__primary"><h1>选品与录入</h1><button class="miwa-object-primary sw-primary" data-intake>1688批量导入</button><a href="#/product-home?view=entry&new=1">手动新增</a></div><div class="miwa-page-heading__help"></div></header><div data-business-progress></div><nav class="miwa-workspace-tabs miwa-workspace-tabs--underline" aria-label="选品工作视图"></nav><p data-pool-message role="status" aria-live="polite"></p><div data-selection-objects></div>';
+  renderSelectionLoading(host);
   const heading=host.querySelector('header'),helpers=host.querySelector('.miwa-page-heading__help'),tabs=host.querySelector('nav'),status=host.querySelector('[role=status]');
   const helpActions=[];
   for(const [kind,label,icon] of [['guide','操作指南','knowledge'],['videos','视频教程','playCircle'],['benefits','积分与收益','wallet']]){
@@ -36,6 +48,22 @@ export async function initSelectionPool(host,options={}) {
     button.onclick=()=>{if(kind==='benefits'){const d=modal(label);renderContributionBenefits(d.querySelector('[data-dialog-body]'));}else openPageHelp({modal,content:selectionHelp,kind});};
   }
   enhancePageHeader(heading,{helpActions});
+  heading.querySelector('[data-intake]').disabled=true;
+  status.textContent='正在读取选品资料…';
+  function retryError(error,retry){
+    if(disposed)return;
+    status.textContent='选品读取失败：'+error.message+' ';
+    const button=document.createElement('button');button.textContent='重试';button.onclick=()=>{button.disabled=true;void retry();};status.append(button);
+  }
+  let boot;
+  try{[boot,detailBoot]=await Promise.all([
+    read(signal=>api('/bootstrap','GET',undefined,{signal})),
+    read(signal=>workspaceApi('/api/v1/selection-workspace/bootstrap',{signal}))
+  ]);}catch(error){retryError(error,()=>{abort.abort();return initSelectionPool(host,options);});return;}
+  if(disposed)return;
+  const me=boot.identity.memberId,g=boot.permissions;
+  const thumbnails=createSelectionThumbnails({host,base,load:options.imageUrl,signal});
+  heading.querySelector('[data-intake]').disabled=false;
   heading.querySelector('[data-intake]').hidden=!g.collect;
   heading.querySelector('[data-intake]').onclick=()=>openWorkbookIntake({modal,onApplied:load});
   const visible=r=>scope==='mine'?r.owner===me&&!r.archivedAt:scope==='pending'?!r.owner&&r.claimState==='pending'&&!r.archivedAt:true;
@@ -68,9 +96,8 @@ export async function initSelectionPool(host,options={}) {
     {key:'suggestion',label:'建议售价',value:r=>price(r,'custom_目标毛利率达标售价')}, {key:'status',label:'选品状态',value:r=>r.status}, {key:'erpStatus',label:'ERP处理状态',value:r=>r.stage.label},
     {key:'totalCost',label:'预计销售总成本',value:r=>r.totalCost}, {key:'operationRate',label:'运营费率',value:r=>r.operationRate}];
   fields.forEach((f,i)=>f.key=['selectionNo','item_code','selector','owner','taskSource','stage','nextAction','referencePrice','createdAt'][i]);
-  const columnFields=[{key:'image',label:'商品图片',value:()=>'',renderHtml:r=>r.imageUrl?`<img src="${esc(r.imageUrl)}" alt="商品主图" width="56" height="56">`:'—'},{key:'item_name',label:'商品',value:r=>r.title},...fields,...extraFields];
+  const columnFields=[{key:'image',label:'商品图片',value:()=>'',renderHtml:()=>'<span data-selection-image>—</span>'},{key:'item_name',label:'商品',value:r=>r.title},...fields,...extraFields];
   columns=columnFields.filter(f=>!extraFields.includes(f)).map(f=>f.key);
-  detailBoot=await workspaceApi('/api/v1/selection-workspace/bootstrap');
   if(detailBoot.preferences?.columns?.length)columns=detailBoot.preferences.columns;
   const listFields=columnFields.filter(f=>columns.includes(f.key));
   const getDetailBoot=async()=>detailBoot||=(await workspaceApi('/api/v1/selection-workspace/bootstrap'));
@@ -116,14 +143,13 @@ export async function initSelectionPool(host,options={}) {
     sortOptions:[...['itemCode','cost','suggestion','profit','margin'].map(field=>({value:field,label:({itemCode:'货号',cost:'采购价',suggestion:'建议售价',profit:'利润',margin:'利润率'})[field],field,type:field==='itemCode'?'text':'number',direction:'desc'})),{value:'newest',label:'最近添加',field:'createdAt',type:'date',direction:'desc'},{value:'number',label:'选品编号',field:'selectionNo'},{value:'title',label:'商品名称',field:'title'},{value:'price',label:'采购参考价',field:'referencePrice',type:'number'}],
     card:{variant:'product',href:r=>mine(r)||g.manage?route(r):'',number:r=>r.selectionNo,density:'compact',naturalHeight:true,adaptiveFields:true,hideMissingImage:true,image:r=>r.imageUrl,title:r=>r.title,type:()=>'',state:r=>r.stage.label,metaFields:[{label:"来源",value:r=>r.source?.platform||"手动"},...fields.filter(f=>f.key!=="selectionNo"&&f.key!=="item_code")],actions},
     list:{fields:listFields,actions},
-    mountActions:({item,host})=>mountObjectInteractions(host,{modal,object:item,personId:me,href:route(item),unifiedMenu:true,api:(path,method='GET',body)=>api('/records/'+encodeURIComponent(item.id)+'/interactions'+path,method,body)}),
+    mountActions:({item,host})=>{thumbnails.mount(item,host.closest('[data-object-id]'));return mountObjectInteractions(host,{modal,object:item,personId:me,href:route(item),unifiedMenu:true,api:(path,method='GET',body)=>api('/records/'+encodeURIComponent(item.id)+'/interactions'+path,method,body)});},
     batch:{alwaysVisible:true,canSelect:r=>canClaim(r)||canAssign(r)||canReturn(r)||mine(r)||g.manage,canConfirm:g.assign?canAssign:canClaim,label:g.assign?'分配':'认领',onConfirm:records=>g.assign?assign(records):act('claim',records),
       secondaryActions:[{key:'copy',label:'复制',canConfirm:r=>mine(r)||g.manage,onConfirm:rs=>batchAction('copy',rs)},...(detailBoot.identity.admin?[{key:'delete',label:'删除',canConfirm:canEdit,onConfirm:rs=>batchAction('delete',rs)}]:[]),{key:'claim',label:'认领',canConfirm:canClaim,onConfirm:rs=>act('claim',rs)},{key:'return',label:'转回待认领',canConfirm:canReturn,onConfirm:rs=>act('return',rs)},{key:'edit',label:'批量编辑',canConfirm:canEdit,onConfirm:editBatch},{key:'archive',label:'归档',canConfirm:canEdit,onConfirm:rs=>batchAction('archive',rs)},{key:'restore',label:'恢复',canConfirm:r=>(g.manage||mine(r))&&!!r.archivedAt,onConfirm:rs=>batchAction('restore',rs)},...(options.allowFinalization?[{key:'submit',label:'提交ERP',canConfirm:r=>canEdit(r)&&r.status==='confirmed',onConfirm:rs=>batchAction('submit',rs)}]:[])]},
     onVisibleItems:items=>{filteredRows=items;drawTabs();drawStages();},
   });
   function drawStages(){
-    const children=selectionBusinessPhases.map(phase=>({...phase,count:rows.filter(r=>visible(r)&&selectionPhaseFor(r)===phase.key).length}));
-    const nodes=['选品与录入','图片制作','视频制作','商品上架','商品运营'].map((label,i)=>({key:String(i),label,...(i===0?{children,childrenLabel:'选品业务 · 调研按需进行，样品测试由采购岗位负责'}:{})}));
+    const nodes=stages(phase=>dataLoaded?rows.filter(r=>visible(r)&&selectionPhaseFor(r)===phase.key).length:'…');
     renderBusinessProgress(host.querySelector('[data-business-progress]'),nodes,{activeKey:'0',activeChild:workspace.getState().filters.phase,variant:'chevron',onSelect:key=>workspace.setFilter(workspace.getState().filters.phase===key?'':key,'phase')});
   }
 
@@ -132,20 +158,19 @@ export async function initSelectionPool(host,options={}) {
     for(const [key,label] of [['mine','我的选品'],['pending','待认领'],['all','全部选品']]){
       const button=document.createElement('button');button.dataset.selectionScope=key;button.classList.toggle('is-active',scope===key);
       const count=rows.filter(r=>key==='all'||(key==='mine'?r.owner===me&&!r.archivedAt:!r.owner&&r.claimState==='pending'&&!r.archivedAt)).length;
-      button.textContent=label+' · '+count;button.setAttribute('aria-pressed',String(scope===key));
+      button.textContent=label+' · '+(dataLoaded?count:'…');button.setAttribute('aria-pressed',String(scope===key));
       button.onclick=()=>{scope=key;workspace.batch?.reset();workspace.setItems(rows);};tabs.append(button);
     }
   }
   async function load(){
-    workspace.showLoading();const collected=[];let total=0;
-    do{const page=await api('/records?scope=all&limit=100&offset='+collected.length);total=page.total;collected.push(...page.items);if(!page.items.length&&collected.length<total)throw Error('列表读取不完整，请重试');}while(collected.length<total);
+    workspace.showLoading();status.textContent='正在读取选品资料…';const collected=[];let total=0;
+    do{const page=await read(signal=>api('/records?scope=all&limit=100&offset='+collected.length,'GET',undefined,{signal}));total=page.total;collected.push(...page.items);if(!page.items.length&&collected.length<total)throw Error('列表读取不完整，请重试');}while(collected.length<total);
     if(disposed)return;
-    rows=collected;
+    rows=collected;dataLoaded=true;
     for(const r of rows){r.businessDate=new Date(r.createdAt).toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});r.cost=Number(r.data?.custom_单个采购价)||null;r.suggestion=price(r,'custom_目标毛利率达标售价');r.profit=price(r,'custom_运营后毛利润');r.margin=price(r,'custom_运营后毛利率');r.operationRate=['custom_aione_coupon','custom_aione_points','custom_aione_ads','custom_aione_other'].reduce((n,k)=>n+Number(r.data?.[k]||0),0);const costs=['custom_到日本仓成本','custom_日本配送日本','custom_平台交易成本','custom_销售运营成本'].map(k=>price(r,k));r.totalCost=costs.every(n=>n!=null)?costs.reduce((a,b)=>Number(a)+Number(b),0):null;}
     for(const [key,value,label] of [['platform',r=>r.source?.platform,r=>r.source?.platform],['category',r=>r.data?.item_group,r=>r.data?.item_group],['owner',r=>r.owner,r=>r.ownerName||r.owner],['selector',r=>r.selector,r=>r.selectorName||r.selector]])workspace.setFilterOptions(key,[...new Map(rows.filter(r=>value(r)).map(r=>[value(r),{value:value(r),label:label(r)}])).values()],workspace.getState().filters[key]);
-    for(const r of rows){const asset=r.assets?.[0];if(asset&&options.imageUrl){const key=r.id+':'+asset.id;try{if(!imageUrls.has(key))imageUrls.set(key,await options.imageUrl(base+'/records/'+encodeURIComponent(r.id)+'/assets/'+asset.id+'?size=thumbnail'));r.imageUrl=imageUrls.get(key);}catch{r.imageUrl=null;}}}
     workspace.setFilterOptions('stage',[...new Map(rows.map(r=>[r.stage.code,{value:r.stage.code,label:r.stage.label}])).values()],workspace.getState().filters.stage);
-    workspace.setItems(rows);drawTabs();
+    workspace.setItems(rows);drawTabs();status.textContent='';
   }
   async function act(action,records,extra={}){
     if(busy)return false;busy=true;status.textContent='正在保存…';
@@ -181,5 +206,7 @@ export async function initSelectionPool(host,options={}) {
     const action=button.dataset.objectAction;
     try{if(action==='open')location.hash=route(row);else if(action==='assign')await assign([row],button);else if(['restore','archive'].includes(action))await batchAction(action,[row]);else await act(action,[row]);}catch(e){status.textContent=e.message;}
   },{signal});
-  try{await load();}catch(e){workspace.showError('选品读取失败',e.message);}
+  drawTabs();drawStages();
+  async function reload(){try{await load();}catch(e){if(!disposed){workspace.showError('选品读取失败',e.message);retryError(e,reload);}}}
+  await reload();
 }

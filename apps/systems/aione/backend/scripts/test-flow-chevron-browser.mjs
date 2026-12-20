@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer-core';
 const browser=await puppeteer.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--no-sandbox']});
 try{
  const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:8782/__preview/as/86000');await page.waitForSelector('.miwa-business-progress--chevron');
+ await page.goto('http://127.0.0.1:8782/__preview/as/86000');await page.waitForSelector('[data-selection-scope=all]');await page.waitForSelector('article[data-object-id]');
  await page.click('[data-selection-scope=all]');
  for(const width of [1440,1100,900]){
  await page.setViewport({width,height:1000});
