@@ -38,6 +38,10 @@ export function objectActionHtml(action, item) {
     const label = typeof action.label === "function" ? action.label(item) : action.label;
     return `<span class="miwa-object-action-disabled" aria-disabled="true">${action.icon ? `<span data-icon="${esc(action.icon)}" aria-hidden="true"></span>` : ""}${esc(label)}</span>`;
   }
+  if (action.groups) {
+    const groups=action.groups.map(group=>{const items=group.items.map(child=>objectActionHtml(child,item)).join('');return items?`<section data-action-group="${esc(group.key)}" aria-label="${esc(group.label)}"><small>${esc(group.label)}</small>${items}</section>`:'';}).join('');
+    return `<details class="miwa-object-actions-menu miwa-object-actions-menu--grouped"><summary title="更多操作" aria-label="更多操作">⋯</summary><div class="miwa-object-grouped-menu">${groups}</div></details>`;
+  }
   if (action.items) {
     const items = action.items.map(child => objectActionHtml(child, item)).join("");
     return items ? `<details class="miwa-object-actions-menu"><summary aria-label="更多操作">⋯</summary>${items}</details>` : "";

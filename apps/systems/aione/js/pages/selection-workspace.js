@@ -1,10 +1,11 @@
+import {fieldInput} from '../components/selection-field-input.js';
 import { createAssessmentWorkspace } from '../components/selection-assessment-workspace.js';
 import { arrangeProductInfo } from "../components/product-info-layout.js";
 import { materialSuggestion, materialIsManual } from '../services/selection-material.js';
 import { OPERATING_FIELDS, operatingValues } from '../services/selection-operating-fields.js';
 import { costValue, createTrialScenario } from '../services/selection-profit-scenario.js';
 import { arrangeProfitWorkspace, renderProfitScenario } from '../components/selection-profit-workspace.js';
-import { businessWorkspaceHeader, selectionHeaderStatus } from "../components/business-workspace-header.js";
+import { businessWorkspaceHeader, selectionHeaderStatus, syncWorkspaceRepresentativeImage } from "../components/business-workspace-header.js";
 import { mountSpecifications } from '../components/selection-specifications.js';
 import { mergeSavedDraft, serializeDraftSaves, rebaseDraft } from '../services/selection-draft-save.js';
 import { bindFileIntake } from "../components/file-intake.js";
@@ -180,41 +181,6 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
       r.onerror = reject;
       r.readAsDataURL(file);
     });
-  function fieldInput(f, value, attribute = "data-field", layoutField = {}) {
-    const id = esc(f.id),
-      val = value ?? "";
-    if (f.readOnly)
-      return `<input ${attribute}="${id}" value="${esc(val)}" readonly aria-readonly="true" placeholder="${f.id === "custom_库存类型" ? "待判定" : f.id === "item_code" ? "待生成" : "待ERP回传"}" title="系统自动关联 · 只读">`;
-    if (f.display === "radio")
-      return (
-        '<span class="sw-radio">' +
-        f.options
-          .map(
-            (v) =>
-              `<label><input type="radio" name="${id}" ${attribute}="${id}" value="${esc(v)}" ${v === val ? "checked" : ""}>${esc(v)}</label>`,
-          )
-          .join("") +
-        "</span>"
-      );
-    if (f.type === "textarea")
-      return (
-        "<textarea " +
-        attribute +
-        '="' +
-        id +
-        '" rows="' +
-        (layoutField.rows || 3) +
-        '" placeholder="' +
-        esc(f.placeholder || "") +
-        '" data-auto-grow>' +
-        esc(val) +
-        "</textarea>"
-      );
-    if (f.type === "select")
-      return `<select ${attribute}="${id}"><option value="">请选择</option>${val && !f.options.includes(val) ? `<option value="${esc(val)}" selected disabled>${esc(val)}（历史值，已停用）</option>` : ''}${f.options.map((v) => `<option ${v === val ? "selected" : ""} value="${esc(v)}">${esc(f.optionLabels?.[v] || v)}</option>`).join("")}</select>`;
-    const choices = f.type === "text" && f.options?.length;
-    return `<input ${attribute}="${id}" type="${f.type === "number" ? "number" : f.type === "url" ? "url" : "text"}" ${f.type === "number" ? 'min="0" step="any"' : ""} ${choices ? 'list="sw-options-' + id + '"' : ""} value="${esc(val)}">${choices ? '<datalist id="sw-options-' + id + '">' + f.options.map((v) => '<option value="' + esc(v) + '"></option>').join("") + "</datalist>" : ""}`;
-  }
   async function layoutEditor() {
     if (!boot.identity.admin) throw Error("布局设置需要管理员权限");
     let layout = structuredClone(boot.layout),
@@ -607,6 +573,8 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
       sequence = 0;
     let auxiliaryUploading = Promise.resolve();
     const header = businessWorkspaceHeader({
+      // PR269 representative-image extension (shared header only).
+      representativeImage: true,
       title: "选品录入",
       identity: '<span data-selection-number></span><span data-save-state></span><span data-selector></span><span data-owner></span>',
       status: '<span>正式商品货号：<strong data-formal-code></strong></span><span>选品结论：<span data-conclusion-status></span></span><span data-intake-status></span>',
@@ -1359,6 +1327,7 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
     }));
     async function images() {
       const emptyBox = content.querySelector("[data-images]");
+      syncWorkspaceRepresentativeImage(content, null);
       if (!record) {
         if (emptyBox)
           emptyBox.innerHTML =
@@ -1387,6 +1356,7 @@ export async function initSelectionWorkspace(host, forcedView, options = {}) {
           dialog.showModal();
         });
       }
+      syncWorkspaceRepresentativeImage(content, box.querySelector(".sw-image-open"));
     }
     on(content.querySelector('[data-remove-product]'), 'click', guarded(async () => {
       if (!record?.assets?.length) return;

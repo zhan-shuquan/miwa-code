@@ -183,18 +183,18 @@ export async function syncResearchTask(c, r, actor) {
     await c.query("SELECT to_regclass('public.work_items') AS table_name")
   ).rows[0].table_name;
   if (!available)
-    return { available: false, url: "#/product-home?view=pool&scope=mine" };
+    throw Object.assign(new Error("工作任务服务不可用，负责人变更未保存"), {status:503});
   const id = "selection-research:" + r.id,
     p = r.selection_workspace.pool || {};
   const stage = selectionStage(r);
-  const status =
-    r.archived_at || ["abandoned", "archived"].includes(p.state)
+  let status =
+    !r.owner_person_id || r.archived_at || ["abandoned", "archived"].includes(p.state)
       ? "cancelled"
       : stage.code === "erp_success"
         ? "completed"
         : stage.code === "erp_processing" ? "waiting" : "pending";
   const title =
-    stage.nextAction + "－" +
+    "商品选品－" +
     r.selection_no +
     "－" +
     (r.selection_workspace.data.item_name ||
@@ -206,7 +206,17 @@ export async function syncResearchTask(c, r, actor) {
     stage: stage.code,
     nextAction: stage.nextAction,
     assignmentStatus: r.owner_person_id ? 'assigned' : 'unassigned',
+    businessDriven: true,
+    visibility: 'restricted',
+    responsibilityStartedAt: p.state==='assigned'?p.assignedAt:p.claimedAt,
+    completionRule: 'erp_item_created',
+    acceptance: '完成选品评估及确认，并取得ERP建档成功结果；阶段推进不等于整项完成',
   };
+  // Participants preserve former responsibility for existing work records/statistics.
+  const previous=(await c.query('SELECT owner_person_id,status FROM work_items WHERE id=$1',[id])).rows[0];
+  if(status==='pending' && previous?.owner_person_id===r.owner_person_id && previous.status==='in_progress') status='in_progress';
+    if(previous?.owner_person_id && previous.owner_person_id!==r.owner_person_id)
+    await c.query("UPDATE work_item_participants SET left_at=COALESCE(left_at,now()) WHERE work_item_id=$1 AND person_id=$2 AND participant_role='assignee'",[id,previous.owner_person_id]);
   await c.query(
     `INSERT INTO work_items(id,title,work_type,status,owner_person_id,responsible_person_id,assigned_by_person_id,created_by_person_id,related_object_type,related_object_id,metadata,completed_at)
     VALUES($1,$2,'selection_research',$3,$4,$4,$8,$5,'product_opportunity',$6,$7,CASE WHEN $3='completed' THEN now() END)
@@ -224,6 +234,11 @@ export async function syncResearchTask(c, r, actor) {
       p.state === 'claimed' ? p.claimedBy : p.state === 'assigned' ? p.assignedBy : null,
     ],
   );
+  if(p.taskOptions)await c.query(`UPDATE work_items SET priority=COALESCE($2,priority),description=COALESCE($3,description),due_at=COALESCE($4::timestamptz,due_at) WHERE id=$1`,[id,p.taskOptions.priority||null,p.taskOptions.note??null,p.taskOptions.dueAt||null]);
+  if(r.owner_person_id)await c.query(`INSERT INTO work_item_participants(id,work_item_id,person_id,participant_role,metadata)
+    VALUES($1,$2,$3,'assignee','{"source":"selection-business"}')
+    ON CONFLICT(work_item_id,person_id,participant_role) DO UPDATE SET left_at=NULL`,
+    ['selection-assignee:'+r.id+':'+r.owner_person_id,id,r.owner_person_id]);
   if (stage.code === 'erp_success') {
     // Work-home handoff only: no design job, model call or publishing command.
     await c.query(`INSERT INTO work_items

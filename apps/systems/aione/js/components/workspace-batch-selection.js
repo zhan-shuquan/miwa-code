@@ -1,5 +1,5 @@
 // Optional platform-wide selection mode; business eligibility and commands are supplied by callers.
-export function createWorkspaceBatchSelection(toolbar,{canSelect=()=>true,canConfirm=canSelect,label='确认',onConfirm,secondaryActions=[],onChange=()=>{}}={}){
+export function createWorkspaceBatchSelection(toolbar,{alwaysVisible=false,canSelect=()=>true,canConfirm=canSelect,label='确认',onConfirm,secondaryActions=[],onChange=()=>{}}={}){
   let active=false,busy=false,items=[];
   const selected=new Set(),host=document.createElement('div');
   host.className='miwa-workspace-batch';host.dataset.workspaceBatch='';
@@ -38,11 +38,11 @@ export function createWorkspaceBatchSelection(toolbar,{canSelect=()=>true,canCon
     reset(){selected.clear();sync();},
     setItems(next){items=next;sync();},
     mount(item,container){
-      if(!active||!canSelect(item)||!container)return;
+      if((!active&&!alwaysVisible)||!canSelect(item)||!container)return;
       const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.batchItem=String(item.id);checkbox.checked=selected.has(String(item.id));checkbox.disabled=busy;
       checkbox.setAttribute('aria-label','选择 '+(item.title||item.id));
       const object=container.closest('[data-object-id]');object?.classList.toggle('is-selected',checkbox.checked);
-      checkbox.onchange=()=>{if(busy){checkbox.checked=selected.has(String(item.id));return;}checkbox.checked?selected.add(String(item.id)):selected.delete(String(item.id));object?.classList.toggle('is-selected',checkbox.checked);sync();};container.prepend(checkbox);
+      checkbox.onchange=()=>{if(busy){checkbox.checked=selected.has(String(item.id));return;}active=true;checkbox.checked?selected.add(String(item.id)):selected.delete(String(item.id));object?.classList.toggle('is-selected',checkbox.checked);sync();};container.prepend(checkbox);
     },
   });
 }

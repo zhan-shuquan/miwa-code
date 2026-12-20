@@ -5,7 +5,7 @@ const STORAGE_KEY = "miwa-aione:v1.2:notifications";
 const LEGACY_STORAGE_KEYS = ["miwa-aione:v1.1:notifications"];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
-function read() {
+function readLocal() {
   try {
     let raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
@@ -26,8 +26,29 @@ function read() {
   }
 }
 
+let businessNotices=[],businessPerson='';
+const activePerson=()=>String(window.AIONEPreviewIdentity?.subjectId||'');
+function read(){
+  const person=activePerson();
+  let receipts={};try{receipts=JSON.parse(localStorage.getItem('miwa-aione:notice-receipts:'+person)||'{}');}catch{/* optional */}
+  return [...(person===businessPerson?businessNotices.map(n=>({...n,...receipts[n.id]})):[]),...readLocal()];
+}
+export function setBusinessNotifications(personId,items){
+  if(String(personId)!==activePerson())return;
+  const changed=businessPerson!==String(personId)||JSON.stringify(businessNotices.map(n=>n.id))!==JSON.stringify(items.map(n=>n.id));
+  businessPerson=String(personId);businessNotices=items.map(n=>({...n,label:'业务通知',business:true}));
+  publish(read());
+  if(changed)window.dispatchEvent(new CustomEvent("aione:business-notices-changed"));
+}
+function publish(items) {
+  const unread=items.filter(n=>!n.readAt).length;
+  window.dispatchEvent(new CustomEvent('aione:notifications-updated',{detail:{items:clone(items),unread}}));
+  window.MIWAHeader?.setNotificationCount?.(unread);
+  return items;
+}
+
 function write(items) {
-  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (_) {}
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items.filter(n=>!n.business))); } catch (_) {}
   const unread = items.filter((item) => !item.readAt).length;
   window.dispatchEvent(new CustomEvent("aione:notifications-updated", { detail: { items: clone(items), unread } }));
   window.MIWAHeader?.setNotificationCount?.(unread);
@@ -65,6 +86,13 @@ export function createNotification(input = {}) {
 }
 
 export function markNotificationRead(id, acknowledge = false) {
+  if(read().some(n=>n.id===id&&n.business)){
+    const key='miwa-aione:notice-receipts:'+activePerson();let receipts={};
+    try{receipts=JSON.parse(localStorage.getItem(key)||'{}');}catch{/* optional */}
+    receipts[id]={readAt:new Date().toISOString()};
+    try{localStorage.setItem(key,JSON.stringify(receipts));}catch{/* optional */}
+    publish(read());return read().find(n=>n.id===id);
+  }
   const items = read().map((item) => item.id === id ? {
     ...item,
     readAt: item.readAt || new Date().toISOString(),

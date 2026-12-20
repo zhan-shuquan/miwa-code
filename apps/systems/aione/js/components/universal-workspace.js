@@ -37,6 +37,7 @@ function normalizeGroupOptions(options = []) {
 function normalizeFilters(options = {}) {
   if (Array.isArray(options.filters) && options.filters.length) {
     return options.filters.map((filter, index) => ({
+      type: ['date','number','hidden'].includes(filter.type)?filter.type:'select',
       key: String(filter.key || `filter${index + 1}`),
       label: filter.label || filter.allLabel || "筛选",
       allLabel: filter.allLabel || `全部${filter.label || ""}` || "全部",
@@ -101,7 +102,7 @@ export function createUniversalWorkspace(parent, options = {}) {
     <div class="miwa-object-toolbar miwa-universal-workspace__toolbar" aria-label="统一对象工具栏">
       <label class="miwa-object-search"><span aria-hidden="true">⌕</span><input type="search" data-workspace-search placeholder="${esc(options.searchPlaceholder || "搜索")}" aria-label="搜索"></label>
       <div class="miwa-workspace-filter-group" data-workspace-filter-group>
-        ${filterDefs.map((filter) => `<select data-workspace-filter-key="${esc(filter.key)}" aria-label="${esc(filter.label)}" ${filter.disabled?'disabled':''}>${filter.allowAll!==false?`<option value="">${esc(filter.allLabel)}</option>`:''}${filter.options.map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join("")}</select>`).join("")}
+        ${filterDefs.map((filter) => filter.type!=='select' ? `<input type="${filter.type}" data-workspace-filter-key="${esc(filter.key)}" aria-label="${esc(filter.label)}" value="${esc(filter.value)}">` : `<select data-workspace-filter-key="${esc(filter.key)}" aria-label="${esc(filter.label)}" ${filter.disabled?'disabled':''}>${filter.allowAll!==false?`<option value="">${esc(filter.allLabel)}</option>`:''}${filter.options.map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join("")}</select>`).join("")}
       </div>
       ${groupOptions.length ? `<select data-workspace-group aria-label="分组"><option value="">不分组</option>${groupOptions.map((item) => `<option value="${esc(item.value)}">按${esc(item.label)}分组</option>`).join("")}</select>` : ""}
       <select data-workspace-sort aria-label="排序">${sortOptions.map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join("")}</select>
@@ -155,6 +156,7 @@ export function createUniversalWorkspace(parent, options = {}) {
     section.querySelector("[data-workspace-import]").hidden = true;
     // Filter labels remain visible inside the disclosure, not just accessible names.
     filters.querySelectorAll("[data-workspace-filter-key]").forEach((node) => {
+      if(node.type === "hidden")return;
       const label = document.createElement("label");
       label.textContent = node.getAttribute("aria-label");
       node.before(label);
@@ -250,7 +252,7 @@ export function createUniversalWorkspace(parent, options = {}) {
     let key = "filter", items = keyOrItems, value = itemsOrValue;
     if (typeof keyOrItems === "string") { key = keyOrItems; items = itemsOrValue; value = maybeValue; }
     const node = filterNodes.get(key) || (key === "filter" ? nodes.filter : null);
-    if (!node) return;
+    if (!node || node.tagName!=='SELECT') return;
     const def = filterDefs.find((filter) => filter.key === key) || filterDefs[0];
     const rows = normalizeOptions(items);
     node.innerHTML = `${def?.allowAll!==false?`<option value="">${esc(def?.allLabel || "全部")}</option>`:''}${rows.map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join("")}`;
@@ -363,11 +365,12 @@ export function createObjectWorkspace(parent, options={}) {
   workspace.adaptive?.attachBatch();
   function render(){
     const state=workspace.getState();
-    const visible=workspace.sortItems(items.filter(item=>(!options.filterItem || options.filterItem(item,state)) && String(options.searchText?.(item)||JSON.stringify(item)).toLowerCase().includes(state.query.toLowerCase())));
-    options.onVisibleItems?.(visible);
+    const filtered=workspace.sortItems(items.filter(item=>(!options.filterItem || options.filterItem(item,state)) && String(options.searchText?.(item)||JSON.stringify(item)).toLowerCase().includes(state.query.toLowerCase())));
+    const visible=options.pagination ? workspace.paginateItems(filtered).rows : filtered;
+    options.onVisibleItems?.(filtered);
     batch?.setItems(visible);
     workspace.section.querySelectorAll('[data-workspace-view-host]').forEach(host=>{if(host.dataset.workspaceViewHost!==state.view)host.querySelectorAll('[data-batch-item]').forEach(el=>el.remove());});
-    workspace.setCount(visible.length);
+    workspace.setCount(filtered.length);
     if(!visible.length){workspace.section.querySelectorAll("[data-workspace-view-host=card],tbody").forEach(el=>el.replaceChildren());workspace.showEmpty(state.query?"没有符合条件的结果":"当前范围暂无记录");return;}
     workspace.hideEmpty();
     const container=workspace.getViewHost(state.view);

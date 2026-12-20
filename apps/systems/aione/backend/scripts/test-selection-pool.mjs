@@ -117,6 +117,7 @@ check(claimed.selectionNo === first.items[0].selectionNo);
 await api("manager", "/pool/action", {
   action: "assign",
   ids: [id],
+  versions:{[id]:claimed.version},confirmReassignment:true,
   owner: loser === "employeeA" ? "86991" : "86992",
 });
 await api(winner, "/records/" + encodeURIComponent(id), null, 404);

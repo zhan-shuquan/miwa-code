@@ -101,9 +101,10 @@ export function createEmployeeMaster({pool,config,putConfig,allowTestIdentities=
     const grants=(await config('pool-grants'))?.[employee.memberId] || {};
     if (!['research','collect','assign','manage'].some(key=>grants[key]===true)) fail('尚未获得选品业务权限，请管理员授权',403);
   }
-  async function eligible({includeUnassigned=false}={}) {
-    if (allowTestIdentities) return (await pool.query('SELECT id,display_name FROM people ORDER BY display_name')).rows;
-    const snapshot=await config('erp-employees'), grants=await config('pool-grants') || {};
+  async function eligible({includeUnassigned=false,client}={}) {
+    const readConfig=client?async key=>(await client.query('SELECT value FROM selection_workspace_config WHERE key=$1',[key])).rows[0]?.value:config;
+    if (allowTestIdentities) return (await (client||pool).query('SELECT id,display_name FROM people ORDER BY display_name')).rows;
+    const snapshot=await readConfig('erp-employees'), grants=await readConfig('pool-grants') || {};
     return (snapshot?.employees || []).filter(e=>e.status==='Active' && (includeUnassigned || ['research','collect','manage'].some(k=>grants[e.memberId]?.[k])))
       .map(e=>({id:e.memberId,display_name:e.name,employeeId:e.employeeId}));
   }

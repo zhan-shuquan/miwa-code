@@ -5,6 +5,8 @@
 ======================================== */
 
 const ICON_PATHS = Object.freeze({
+  like: '<path d="M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"></path>',
+  comment: '<path d="M4 4h16v13H9l-5 4V4Z"></path><path d="M7 8h10M7 12h7"></path>',
   filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"></path>',
   wallet: '<rect x="3" y="5" width="18" height="15" rx="2"></rect><path d="M3 8h18M17 12h4v5h-4z"></path>',
   trash: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"></path>',

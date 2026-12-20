@@ -430,3 +430,54 @@
 
 .miwa-object-action-disabled{display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary,#707873);font-size:12px;cursor:default}
 .miwa-object-action-disabled svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7}
+
+/* Shared anchored member picker; commands remain owned by business services. */
+.miwa-member-popover{position:fixed;margin:0;width:304px;max-width:calc(100vw - 16px);max-height:420px;overflow:auto;padding:var(--space-3,12px);border:1px solid var(--border-default,#dde3df);border-radius:var(--radius-md,8px);background:var(--surface-primary,#fff);color:var(--text-primary);}
+.miwa-member-popover::backdrop{background:transparent}
+.miwa-member-popover header{display:flex;align-items:center;justify-content:space-between}
+.miwa-member-popover input,.miwa-member-popover textarea,.miwa-member-popover select{box-sizing:border-box;max-width:100%;width:100%}
+.miwa-member-popover [data-members]{display:grid;gap:var(--space-1,4px);margin-top:var(--space-2,8px)}
+.miwa-member-popover [data-members] button{display:flex;align-items:center;gap:var(--space-2,8px);text-align:left;min-height:38px}
+.miwa-member-avatar{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--surface-secondary,#f3f5f3)}
+.miwa-flow-children{margin-block:var(--space-2,8px)}
+.miwa-flow-children summary{cursor:pointer;color:var(--text-secondary);font-size:12px}
+
+.miwa-object-interactions{display:flex;flex-wrap:wrap;gap:var(--space-2,8px)}
+.miwa-object-conversation{max-height:35vh;overflow:auto;margin-block:var(--space-3,12px)}
+.miwa-object-conversation article{padding-block:var(--space-2,8px);border-bottom:1px solid var(--border-default,#dde3df)}
+.miwa-object-conversation p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.miwa-object-interaction-bar{display:flex;flex-wrap:wrap;gap:var(--space-1,4px);width:100%;padding-top:var(--space-2,8px);border-top:1px solid var(--border-default,#dde3df)}
+.miwa-object-interaction-bar button[aria-pressed="true"]{color:var(--miwa-green);background:var(--miwa-green-light)}
+.miwa-object-interaction-bar [role="status"]{font-size:12px;overflow-wrap:anywhere}
+
+/* Grouped object actions are opt-in; legacy action consumers retain their markup. */
+.miwa-object-actions-menu--grouped{flex:0 0 auto}
+.miwa-object-actions-menu--grouped>summary{cursor:pointer;list-style:none;padding:4px 8px}
+.miwa-object-actions-menu--grouped .miwa-object-grouped-menu{position:fixed;z-index:1000;width:224px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;background:var(--surface-primary,white);border:1px solid var(--border-default,#dde3df);border-radius:var(--radius-sm,6px);padding:var(--space-2,8px);box-shadow:var(--shadow-md,0 4px 16px #0002)}
+.miwa-object-grouped-menu section{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.miwa-object-grouped-menu section+section{border-top:1px solid var(--border-default,#dde3df);margin-top:8px;padding-top:8px}
+.miwa-object-grouped-menu small{color:var(--text-secondary);padding:4px}
+.miwa-object-grouped-menu button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.miwa-object-interaction-bar{min-width:0;box-sizing:border-box}
+.miwa-object-interaction-bar>button{flex:0 0 auto;max-width:100%;gap:4px}
+.miwa-object-interaction-bar>[role=status]{flex-basis:100%;min-width:0}
+.miwa-object-actions-menu--grouped:not([open])>.miwa-object-grouped-menu{display:none}
+
+.miwa-object-unified-actions>button,.miwa-object-unified-actions .miwa-object-interaction-bar>button{max-width:100%;padding:4px;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+
+/* Shared Flow: opt-in continuous chevron, business semantics remain caller-owned. */
+.miwa-business-progress--chevron{margin-block:var(--space-3,12px);padding:0;width:100%;min-width:0}
+.miwa-page-help-heading:has(+ .miwa-business-progress--chevron){margin-bottom:0;padding-inline:0}
+.miwa-business-progress--chevron .miwa-flow-children{margin:var(--space-2,8px) 0 0;padding:0}
+.miwa-business-flow.miwa-business-flow--chevron{display:flex;gap:2px;padding:0;width:100%;overflow:visible}
+.miwa-business-flow--chevron .miwa-business-flow__step{--flow-tip:12px;flex:1 1 0;min-width:0;min-height:44px;box-sizing:border-box;margin:0;padding:8px 18px 8px 22px;justify-content:center;background:var(--miwa-green-light);color:var(--miwa-green-deep);clip-path:polygon(0 0,calc(100% - var(--flow-tip)) 0,100% 50%,calc(100% - var(--flow-tip)) 100%,0 100%,var(--flow-tip) 50%);font-size:12px;line-height:1.4;box-shadow:none}
+.miwa-business-flow--chevron .miwa-business-flow__step:first-child{padding-left:10px;clip-path:polygon(0 0,calc(100% - var(--flow-tip)) 0,100% 50%,calc(100% - var(--flow-tip)) 100%,0 100%)}
+.miwa-business-flow--chevron .miwa-business-flow__step::after{display:none}
+.miwa-business-flow--chevron .miwa-business-flow__step.is-active{background:var(--miwa-green);color:var(--white)}
+.miwa-business-flow--chevron .miwa-business-flow__step :is(small,i,em){color:inherit}
+.miwa-business-flow--chevron .miwa-business-flow__step>span{min-width:0;overflow-wrap:anywhere}
+.miwa-business-flow--chevron .miwa-business-flow__step b{flex:none;margin-left:2px;font-size:11px}
+.miwa-business-flow--chevron.miwa-business-flow--sublevel .miwa-business-flow__step{min-height:34px;padding-block:5px;background:var(--bg-secondary,var(--border-soft));color:var(--text-secondary)}
+.miwa-business-flow--chevron.miwa-business-flow--sublevel .miwa-business-flow__step.is-active{background:var(--miwa-green-light);color:var(--miwa-green-deep)}
+.miwa-business-flow--chevron button:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--miwa-green)}
