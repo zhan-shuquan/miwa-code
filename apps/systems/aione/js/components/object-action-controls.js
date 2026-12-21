@@ -36,7 +36,7 @@ export function objectActionHtml(action, item) {
   if (action.visible && !action.visible(item)) return "";
   if (action.disabled) {
     const label = typeof action.label === "function" ? action.label(item) : action.label;
-    return `<span class="miwa-object-action-disabled" aria-disabled="true">${action.icon ? `<span data-icon="${esc(action.icon)}" aria-hidden="true"></span>` : ""}${esc(label)}</span>`;
+    return `<span class="miwa-object-action-disabled" aria-disabled="true" title="${esc(label)}" aria-label="${esc(label)}">${action.icon ? `<span data-icon="${esc(action.icon)}" aria-hidden="true"></span>` : ""}${action.iconOnly?"":esc(label)}</span>`;
   }
   if (action.groups) {
     const groups=action.groups.map(group=>{const items=group.items.map(child=>objectActionHtml(child,item)).join('');return items?`<section data-action-group="${esc(group.key)}" aria-label="${esc(group.label)}"><small>${esc(group.label)}</small>${items}</section>`:'';}).join('');

@@ -10,6 +10,20 @@ const checks=[];
 try{
  const current=validateSnapshot(f.raw);assert.equal(current.products.length,80);assert.equal(current.products[1].stock.quantity,0);assert.equal(current.products[0].stock,null);
  assert.equal(current.products[3].channels.length,3);assert.equal(current.products[3].salePriceJpy,null);assert.equal(current.products[1].salePriceJpy.min,1010);
+
+ if(process.env.ERP_PRODUCT_COST_SNAPSHOT){
+  assert.equal(current.products[1].estimatedProfit.status,'estimated');
+  assert(Number.isFinite(current.products[1].estimatedProfit.min));
+  assert.equal(current.products[3].estimatedProfit.status,'pending');
+  assert.equal(current.products[5].estimatedProfit.status,'partial');
+  for(const mismatch of ['storeId','salePriceJpy','parameterVersion']){
+   const wrongCost=structuredClone(f.raw);for(const e of wrongCost.products[1].channels[0].profitEvidence)e[mismatch]='mismatch';
+   assert.equal(validateSnapshot(wrongCost).products[1].estimatedProfit.status,'pending');
+  }
+  const wrongPurchase=structuredClone(f.raw);wrongPurchase.products[1].skus.forEach(s=>s.purchasePriceCny=99);
+  assert.equal(validateSnapshot(wrongPurchase).products[1].estimatedProfit.status,'pending');
+  checks.push('existing ERP calculator: complete/partial/pending and store/price/parameter/purchase mismatch');
+ }
  const uncertain=structuredClone(f.raw);uncertain.products[1].channels[0].saleState='unknown';assert.equal(validateSnapshot(uncertain).products[1].salePriceJpy,null);
  const dup=structuredClone(f.raw);dup.products[1].channels.push({...dup.products[1].channels[0],id:'duplicate'});assert.throws(()=>validateSnapshot(dup),/冲突/);
  const wrong=structuredClone(f.raw);wrong.products[1].skus[0].parentItemCode='another';assert.throws(()=>validateSnapshot(wrong),/SKU身份/);
@@ -26,6 +40,28 @@ try{
  assert.equal((await req('/catalogue/products?sort=not-allowed')).status,400);
  const pages=[];for(let page=0;page<4;page++)pages.push(...(await req('/catalogue/products?page='+page)).body.items.map(p=>p.itemCode));assert.equal(new Set(pages).size,80);
  checks.push('80-product stable paging/search/filter','two identities and disabled employee','SKU identity and same-store dedup','zero/unknown and sale evidence','readonly methods');
+ const path='/catalogue/products/TEST-P002/interactions';
+ assert.equal((await req(path)).status,200);
+ for(const member of ['86000','86001'])for(const kind of ['like','follow','favorite']){
+  for(let n=0;n<2;n++)assert.equal((await req(path+'/reactions/'+kind,{member,method:'PUT',body:{active:true}})).status,200);
+ }
+ let reactions=(await req(path)).body.reactions;assert.equal(reactions.length,6);assert.equal(reactions.filter(r=>r.person_id==='86001').length,3);
+ assert.equal((await req('/catalogue/products/TEST-P002',{member:'86001'})).body.product.interactions.length,6);
+ assert.equal((await req(path+'/reactions/like',{member:'86000',method:'PUT',body:{active:false}})).status,200);
+ assert.equal((await req(path)).body.reactions.length,5);
+ const msg={kind:'comment',body:'隔离评论',requestId:crypto.randomUUID()};
+ assert.equal((await req(path+'/messages',{method:'POST',body:msg})).status,201);
+ assert.equal((await req(path+'/messages',{method:'POST',body:msg})).status,201);
+ const share={kind:'share',body:'隔离分享',recipients:['86001'],requestId:crypto.randomUUID()};
+ assert.equal((await req(path+'/messages',{method:'POST',body:share})).status,201);
+ assert.equal((await req(path,{member:'86001'})).body.messages.length,2);
+ assert.equal((await req(path+'/messages',{method:'POST',body:{...share,requestId:crypto.randomUUID(),recipients:['86006']}})).status,403);
+ assert.equal((await req('/catalogue/products/TEST-P001/interactions',{member:'86001'})).status,404);
+ f.directory.employees.find(e=>e.memberId==='86001').loginEnabled=false;
+ assert.equal((await req(path+'/reactions/like',{member:'86001',method:'PUT',body:{active:true}})).status,403);
+ f.directory.employees.find(e=>e.memberId==='86001').loginEnabled=true;
+ assert.equal((await req(path)).body.reactions.length,5);
+ checks.push('shared ERP-item reactions persistent/idempotent/two identities/cancel','shared comments/share recipient access and revocation');
  const p=current.products[1],a=p.assets[0],image='/catalogue/products/'+p.itemCode+'/images/'+a.id;
  assert.notEqual(cacheKey(p.itemCode,a,'thumbnail','86000'),cacheKey(p.itemCode,a,'thumbnail','86001'));
  assert.equal((await req(image,{member:'86001'})).status,202);await f.images();assert.equal((await req(image,{member:'86001'})).status,200);assert.equal((await req(image+'?part=0',{member:'86001'})).status,200);

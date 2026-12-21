@@ -1,3 +1,5 @@
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {selectionAssignmentFixture} from './selection-assignment-fixture.mjs';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -14,11 +16,19 @@ export async function erpProductFixture(){
  const capturedAt=new Date().toISOString();
  const products=Array.from({length:80},(_,i)=>{
    const code='TEST-P'+String(i+1).padStart(3,'0'),owner=i%2?'86001':'86000';
-   const channel=(n,platform='Rakuten')=>({id:code+'-'+platform+'-listing-'+n,platform,storeId:platform+'-shop-'+n,storeName:'隔离店铺 '+n,publication:n===1?'verified':'pending',verifiedAt:n===1?capturedAt:null,saleState:n===1?'active':'unknown',saleVerifiedAt:n===1?capturedAt:null,saleSource:n===1?'verified-platform-readback':null,externalId:'SYNTHETIC-'+code+'-'+n,url:null,prices:n===1?[{sku:code+'-A',amount:i===0?0:1000+i*10,currency:'JPY'},{sku:code+'-B',amount:1200+i*10,currency:'JPY'}]:[]});
+   const channel=(n,platform='Rakuten')=>({id:code+'-'+platform+'-listing-'+n,platform,storeId:platform+'-shop-'+n,storeName:'【隔离】'+(n===1?'幸せ屋':'PrimeLife'),publication:n===1?'verified':'pending',verifiedAt:n===1?capturedAt:null,saleState:n===1?'active':'unknown',saleVerifiedAt:n===1?capturedAt:null,saleSource:n===1?'verified-platform-readback':null,externalId:'SYNTHETIC-'+code+'-'+n,url:n===1&&platform==='Rakuten'?'https://item.rakuten.co.jp/isolated-preview/'+code.toLowerCase()+'/':null,prices:n===1?[{sku:code+'-0',amount:i===0?0:1000+i*10,currency:'JPY'},...(i%3?[{sku:code+'-1',amount:1200+i*10,currency:'JPY'}]:[])]:[]});
    return {itemId:code,itemCode:code,name:'【隔离合成】'+(i===3?'长名称便携式多功能家居整理收纳商品用于验证多列完整信息与换行':'正式商品样例 '+(i+1)),category:i%2?'合成家居':'合成小家电',brand:i%3?'合成品牌':null,unit:'Nos',createdAt:i===4?null:capturedAt,selectionId:null,ownerMemberId:i===4?null:owner,allowedMembers:['86000',...(owner==='86001'?['86001']:[])],status:null,taskStatuses:[],assets:i%4===0?[]:[{id:code+'-asset',taskId:'',filename:code+'.png',imageType:'gallery',reviewStatus:'隔离样例',sha256:hash,order:0,approved:false,current:true,revision:0}],
      skus:Array.from({length:i%3+1},(_,n)=>({itemCode:code+'-'+n,parentItemCode:code,name:'合成规格 '+n,attributes:[{name:'颜色',value:n?'蓝色':'白色'}],purchasePriceCny:3.75,stock:{quantity:0,unit:'Nos',source:'ERP Bin.actual_qty'}})),purchasePriceCny:i%3===0?null:3.75,
      stock:i%3===0?null:{quantity:i===1?0:120,unit:'Nos',source:'ERP Bin.actual_qty'},channels:i%4===0?[]:i%4===1?[channel(1)]:i%4===2?[channel(1),channel(2)]:[channel(1),channel(2),channel(1,'Amazon')]};
  });
+ // Optional private local parameter fixture; no prices/rules copied into production data.
+ if(process.env.ERP_PRODUCT_COST_SNAPSHOT){
+  const targets=products.flatMap(p=>p.channels.filter(c=>c.saleState==='active').flatMap(c=>c.prices.map(price=>({p,c,price}))));
+  const output=spawnSync(process.env.PYTHON||'python',[fileURLToPath(new URL('./erp-product-fixture-cost.py',import.meta.url))],{input:JSON.stringify({snapshot:process.env.ERP_PRODUCT_COST_SNAPSHOT,prices:targets.map(t=>t.price.amount)}),encoding:'utf8',maxBuffer:8*1024*1024});
+  if(output.status!==0)throw Error('Isolated existing cost runner failed: '+output.stderr);
+  const results=JSON.parse(output.stdout);
+  targets.forEach(({p,c,price},i)=>{if(p.itemCode==='TEST-P004'||(p.itemCode==='TEST-P006'&&i%2))return;const result=results[i];(c.profitEvidence||=[]).push({source:'erp-cost-runner',storeId:c.storeId,itemCode:price.sku,salePriceJpy:price.amount,saleVerifiedAt:c.saleVerifiedAt,calculatedAt:new Date().toISOString(),ruleVersion:result.ruleVersion,parameterVersion:result.parameterVersion,result});});
+ }
  let raw={schemaVersion:1,capturedAt,products};
  const directory={receivedAt:capturedAt,employees:['86000','86001','86006'].map(memberId=>({memberId,status:memberId==='86006'?'Left':'Active',loginEnabled:memberId!=='86006',businessPermissions:{collect:true,research:true,manage:memberId==='86000'}}))};
  async function refresh(){raw={...raw,capturedAt:new Date().toISOString()};directory.receivedAt=raw.capturedAt;await pool.query("UPDATE erp_product_read_state SET snapshot=$1,received_at=now(),heartbeat_at=now(),connection_state='online' WHERE id=true",[validateSnapshot(raw)]);}

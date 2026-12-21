@@ -1,3 +1,4 @@
+import {createObjectInteractions} from "./object-interactions.js";
 import { randomUUID } from "node:crypto";
 import {
   AUTH_MAX_AGE_MS,
@@ -179,9 +180,9 @@ export function createErpProductAccess({
   person,
   config,
 }) {
-  const state = async (req) => {
+  const state = async (req, client = pool) => {
     const s = (
-      await pool.query("SELECT * FROM erp_product_read_state WHERE id=true")
+      await client.query("SELECT * FROM erp_product_read_state WHERE id=true")
     ).rows[0];
     if (s?.snapshot) {
       s.snapshot = {
@@ -229,8 +230,15 @@ export function mountErpProductReader(
     person,
     config,
   });
+  const objectType='erp_item';
+  const loadInteraction=async(req,c,id)=>{const member=await identity(req);return authorize(await state(req,c),member,id);};
+  router.use('/catalogue/products/:id/interactions',createObjectInteractions({pool,tx,person,objectType,load:loadInteraction,
+    recipients:async(req,c=pool)=>{const p=await loadInteraction(req,c,req.params.id),directory=await config('erp-employees');
+      return directory.employees.filter(e=>e.status==='Active'&&e.loginEnabled!==false&&p.allowedMembers.includes(e.memberId)&&['manage','collect','research'].some(k=>e.businessPermissions?.[k]===true)&&(e.businessPermissions?.manage===true||p.ownerMemberId===e.memberId)).map(e=>({id:e.memberId,displayName:e.name||e.memberId}));}
+  }));
   const project = async (p, req) => {
     const result=publicProduct(p);
+    result.interactions=(await pool.query('SELECT reaction_type,person_id FROM public.object_reactions WHERE object_type=$1 AND object_id=$2 AND removed_at IS NULL',[objectType,p.itemCode])).rows;
     const linked=p.selectionId ? await selectionAccess(req,p.selectionId):null;
     if(!linked || linked.itemCode !== p.itemCode) { result.selectionId=null; result.selectionNumber=null; }
     else result.selectionNumber=linked.selectionNumber;

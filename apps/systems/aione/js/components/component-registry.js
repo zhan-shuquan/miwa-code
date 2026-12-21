@@ -14,11 +14,11 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "id":"object-interactions","category":"shared",
     "responsibility":"统一点赞、关注、收藏、评论、回复、提醒、分享与复制链接",
     "source":"apps/systems/aione/js/components/object-interactions.js",
-    "contract":"业务适配器提供api、已授权object、personId与href；unifiedMenu复用同一对象更多菜单分组收纳分享/复制，直接互动不重复展示；复用object_reactions，公共object_messages持久化会话，通知复用原入口，不增加任务或权限",
+    "contract":"业务适配器提供api、已授权object、personId与href；compactList将评论/分享/@收纳，directCommunication直接展示，均复用同一持久化API；unifiedMenu复用同一对象更多菜单分组收纳分享/复制，直接互动不重复展示；复用object_reactions，公共object_messages持久化会话，通知复用原入口，不增加任务或权限",
     "dependencies":["apps/systems/aione/preview/workspace-v11/dialog.js"],
     "usage":["apps/systems/aione/js/pages/selection-pool.js"],
     "reuse":"REUSE","implementationStatus":"SOURCE_PRESENT",
-    "acceptance":"独立PostgreSQL及双身份浏览器验证；仅选品接入，生产迁移尚未执行。"
+    "acceptance":"独立PostgreSQL及双身份浏览器验证；选品及ERP正式商品隔离接入；正式商品使用erp_item+ERP货号，不复用选品ID或扩大权限。"
   },
   "selectionFieldInput": {
     "id":"selection-field-input", "category":"business",
@@ -122,7 +122,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "同一对象卡片与列表呈现",
     "source": "apps/systems/aione/js/components/object-presenter.js",
-    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供；adaptiveFields按对象宽度排版；可选business配置提供身份、责任关系、模块深链、指标和时间，不推测完成条件；mountRelatedObject仅引用调用方已核对受权关联图片，不匹配或存储；正式商品可选readOnly/subtitle/channelsHtml/relatedHref/mediaAction，默认选品消费者不变",
+    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供；adaptiveFields按对象宽度排版；可选business配置提供身份、责任关系、模块深链、指标和时间，不推测完成条件；mountRelatedObject仅引用调用方已核对受权关联图片，不匹配或存储；正式商品可选readOnly/subtitle/channelsHtml/relatedHref/mediaAction/metricsColumns及module.action单行说明按钮，默认选品消费者不变",
     "dependencies": [
       "apps/systems/aione/js/config/semantic-icons.js"
     ],

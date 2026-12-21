@@ -1,3 +1,5 @@
+import {productSaleUrl,profitRange,costResultRate} from '../../../js/services/erp-product-facts.js';
+import {reconcileCosts} from './selection-cost-reconciliation.js';
 import { createHash } from "node:crypto";
 export const AUTH_MAX_AGE_MS = 180000; // Same freshness horizon as employee-master.profile.
 export const CHUNK_BYTES = 256 * 1024;
@@ -191,13 +193,15 @@ function productFacts(p) {
     return {id:c.id,platform:c.platform,storeId:c.storeId,storeName:optionalText(c.storeName),publication:c.publication,
       saleState:c.saleState,verifiedAt,saleVerifiedAt,saleSource:c.saleSource === "verified-platform-readback" ? c.saleSource:null,
       skuMappings:list(c.skuMappings || [],1000).map(m=>{if(!text(m.id,100)||!m.id||(!skuIds.has(m.itemCode)&&m.itemCode!==p.itemCode)||typeof m.verified!=='boolean')reject('平台SKU关联无效');const at=date(m.verifiedAt);if(m.verified&&!at)reject('平台SKU缺少核实时间');return {id:m.id,itemCode:m.itemCode,externalSku:optionalText(m.externalSku),sellerSku:optionalText(m.sellerSku),verified:m.verified,verifiedAt:at};}),
-      externalId:optionalText(c.externalId),url:c.publication === "verified" ? safeUrl(c.url):null,prices};
+      externalId:optionalText(c.externalId),url:c.publication === "verified" ? productSaleUrl(safeUrl(c.url),c.platform):null,prices,
+      estimatedProfit:channelProfit(c,prices,skus)};
   });
   return {itemId:optionalText(p.itemId,140),category:optionalText(p.category),brand:optionalText(p.brand),unit:optionalText(p.unit,80),
     material:optionalText(p.material,500),createdAt:date(p.createdAt),selectionNumber:optionalText(p.selectionNumber,100),
     skus,skuCount:skus.length,purchasePriceCny:amount(p.purchasePriceCny),stock:stock(p.stock),channels,
     // These facts are deliberately not inferred from files, arbitrary tasks or a successful sync.
     progress:{images:"unknown",listing:channels.length && channels.every(c=>c.publication === "verified") ? "verified" : "unknown",operations:"unknown"},
+    estimatedProfit:profitRange(channels.map(c=>c.estimatedProfit)),
     salePriceJpy:salePriceRange(channels)};
 }
 export function salePriceRange(channels) {
@@ -223,4 +227,18 @@ export function queryProducts(products, member, query = {}) {
   selected.sort((a,b)=>direction*(String(a[field]||"").localeCompare(String(b[field]||""),"en") || a.itemCode.localeCompare(b.itemCode,"en")));
   return {total:selected.length,page,pageSize,items:selected.slice(page*pageSize,(page+1)*pageSize),
     facets:{categories:[...new Set(visible.map(p=>p.category).filter(Boolean))].sort(),brands:[...new Set(visible.map(p=>p.brand).filter(Boolean))].sort()}};
+}
+
+// Only matching, traceable existing calculation results, never selection-wide estimates.
+function channelProfit(channel,prices,skus) {
+ const calculated=prices.map(price=>{
+  if(channel.saleState!=='active'||channel.saleSource!=='verified-platform-readback'||price.currency!=='JPY'||!(price.amount>0)||!skus.some(s=>s.itemCode===price.sku))return null;
+  const e=list(channel.profitEvidence||[],1000).find(e=>e.itemCode===price.sku&&e.salePriceJpy===price.amount);
+  if(!e||e.source!=='erp-cost-runner'||e.storeId!==channel.storeId||e.saleVerifiedAt!==channel.saleVerifiedAt||e.salePriceJpy!==price.amount||!e.ruleVersion||!e.parameterVersion||!Number.isFinite(Date.parse(e.calculatedAt))||Date.parse(e.calculatedAt)<Date.parse(channel.saleVerifiedAt)||Date.parse(e.calculatedAt)>Date.now()+30000)return null;
+  const result=e.result;
+  if(result?.ruleVersion!==e.ruleVersion||result?.parameterVersion!==e.parameterVersion||result?.results?.custom_实际售价!==price.amount||result?.results?.custom_单个采购价!==skus.find(s=>s.itemCode===price.sku)?.purchasePriceCny)return null;
+  const rate=costResultRate({...result,reconciliation:reconcileCosts(result)});
+  return rate==null?null:{min:rate,max:rate};
+ });
+ return profitRange(calculated,prices.length||1);
 }
