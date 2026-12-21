@@ -1,3 +1,4 @@
+import {businessModulesHtml} from '../components/object-presenter.js';
 import {pinBusinessWorkspaceHeader} from '../components/business-workspace-header.js';
 import {selectionCardProjection} from '../services/selection-card-projection.js';
 import {readSelectionResource, createSelectionThumbnails} from '../services/selection-load.js';
@@ -20,7 +21,7 @@ import {selectionHelp} from '../data/selection-help.js';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const route=r=>'#/product-home?view=entry&id='+encodeURIComponent(r.id);
-const date=v=>v?new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo'}):'—';
+const date=v=>v?new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 const stages=(count)=>['选品与录入','图片制作','视频制作','商品上架','商品运营'].map((label,i)=>({key:String(i),label,...(i===0?{children:selectionBusinessPhases.map(p=>({...p,count:count(p)})),childrenLabel:'选品业务 · 调研按需进行，样品测试由采购岗位负责'}:{})}));
 export function renderSelectionLoading(host){
   host.classList.add('sw','sp');
@@ -81,10 +82,19 @@ export async function initSelectionPool(host,options={}) {
   const source=r=>r.source?.url||r.data?.sourceUrl||'';
   const price=(r,key)=>r.pricing?.status==='estimated'&&Number(r.data?.custom_实际售价)>0?r.pricing.results?.[key]??null:null;
   const taskSource=r=>r.taskSource==='assigned'?'分配选品':r.taskSource==='autonomous'?'自主选品':'';
-  const fields=[{label:'选品编号',value:r=>r.selectionNo},{label:'商品货号',value:r=>r.itemCode||'—'},
-    {label:'原始选品人',value:r=>r.selectorName||r.selector},{label:'负责人',value:r=>r.ownerName||r.owner||'待认领'},
-    {label:'任务来源',value:taskSource,visible:r=>!!taskSource(r)},{label:'业务阶段',value:r=>r.stage.label},{label:'下一步',value:r=>r.stage.nextAction},
-    {label:'采购参考价',value:r=>r.referencePrice??'未登记'},{label:'选品时间',value:r=>date(r.createdAt)}];
+  const projection=r=>selectionCardProjection(r,{route:mine(r)||g.manage?route(r):'',date});
+  const relation=(r,index)=>{const f=projection(r).relations[index];return [f.channel,f.person|| (index===2?'待认领':'未记录')].filter(Boolean).join(' · ');};
+  const fields=[{key:'selectionNo',label:'选品编号',value:r=>r.selectionNo},
+    {key:'item_code',label:'正式货号',value:r=>projection(r).identifier},
+    {key:'discovery',label:'商品发现',value:r=>relation(r,0)},
+    {key:'sourcing',label:'找同款',value:r=>relation(r,1),link:r=>projection(r).relations[1].url},
+    {key:'owner',label:'资料录入',value:r=>r.owner||'待认领'},
+    {key:'modules',label:'录入进度',width:320,value:()=>'',renderHtml:r=>businessModulesHtml(projection(r),mine(r)||g.manage?route(r):'')},
+    {key:'cost',label:'采购价 CNY',value:r=>projection(r).metrics[0].value},
+    {key:'price',label:'实际售价 JPY',value:r=>projection(r).metrics[1].value},
+    {key:'margin',label:'预计利润率',value:r=>projection(r).metrics[2].value},
+    {key:'createdAt',label:'选品时间',width:145,value:r=>date(r.createdAt)},
+    {key:'taskSource',label:'任务来源',value:taskSource}];
   const actions=[{key:'claim',label:'认领',visible:canClaim},
     {key:'assign',label:'分配',icon:'talent',visible:canAssign},{groups:[{key:'business',label:'业务操作',items:[{key:'return',label:'取消认领／转回待认领',visible:canReturn},
     {key:'archive',label:'归档',visible:canEdit},
@@ -100,10 +110,9 @@ export async function initSelectionPool(host,options={}) {
     {key:'sourcePlatform',label:'来源',value:r=>r.source?.platform}, {key:'brand',label:'品牌',value:r=>r.data?.brand}, {key:'custom_库存类型',label:'库存类型',value:r=>r.data?.custom_库存类型},
     {key:'suggestion',label:'建议售价',value:r=>price(r,'custom_目标毛利率达标售价')}, {key:'status',label:'选品状态',value:r=>r.status}, {key:'erpStatus',label:'ERP处理状态',value:r=>r.stage.label},
     {key:'totalCost',label:'预计销售总成本',value:r=>r.totalCost}, {key:'operationRate',label:'运营费率',value:r=>r.operationRate}];
-  fields.forEach((f,i)=>f.key=['selectionNo','item_code','selector','owner','taskSource','stage','nextAction','referencePrice','createdAt'][i]);
-  const columnFields=[{key:'image',label:'商品图片',value:()=>'',renderHtml:()=>'<span data-selection-image>—</span>'},{key:'item_name',label:'商品',value:r=>r.title},...fields,...extraFields];
+  const columnFields=[{key:'image',label:'商品图片',value:()=>'',renderHtml:()=>'<span data-selection-image>—</span>'},{key:'item_name',label:'商品',value:r=>r.title},...fields,...extraFields.filter(f=>!fields.some(existing=>existing.key===f.key))];
   columns=columnFields.filter(f=>!extraFields.includes(f)).map(f=>f.key);
-  if(detailBoot.preferences?.columns?.length)columns=detailBoot.preferences.columns;
+  if(detailBoot.preferences?.columns?.length){const aliases={selector:'discovery',stage:'modules',nextAction:'modules',referencePrice:'cost'};columns=[...new Set(detailBoot.preferences.columns.map(k=>aliases[k]||k))];}
   const listFields=columnFields.filter(f=>columns.includes(f.key));
   const getDetailBoot=async()=>detailBoot||=(await workspaceApi('/api/v1/selection-workspace/bootstrap'));
   async function batchAction(action,records,patch){
@@ -146,14 +155,14 @@ export async function initSelectionPool(host,options={}) {
     filters:[{key:'phase',label:'业务流程',type:'hidden'},{key:'platform',label:'来源平台',options:[]},{key:'category',label:'分类',options:[]},{key:'owner',label:'负责人',options:[]},{key:'selector',label:'原始选品人',options:[]},{key:'from',label:'开始日期（JST）',type:'date'},{key:'to',label:'结束日期（JST）',type:'date'},{key:'minMargin',label:'最低利润率',type:'number'},{key:'stage',label:'业务阶段',options:[]},{key:'archive',label:'归档',options:[{value:'active',label:'未归档'},{value:'archived',label:'已归档'}],value:'active'}],
     filterItem:(r,s)=>visible(r)&&(!s.filters.platform||r.source?.platform===s.filters.platform)&&(!s.filters.category||r.data?.item_group===s.filters.category)&&(!s.filters.owner||r.owner===s.filters.owner)&&(!s.filters.selector||r.selector===s.filters.selector)&&(!s.filters.from||r.businessDate>=s.filters.from)&&(!s.filters.to||r.businessDate<=s.filters.to)&&(s.filters.minMargin===''||(r.margin!=null&&r.margin>=Number(s.filters.minMargin)))&&(!s.filters.phase||selectionPhaseFor(r)===s.filters.phase)&&(!s.filters.stage||r.stage.code===s.filters.stage)&&(!s.filters.archive||(s.filters.archive==='archived'?!!r.archivedAt:!r.archivedAt)),
     sortOptions:[...['itemCode','cost','suggestion','profit','margin'].map(field=>({value:field,label:({itemCode:'货号',cost:'采购价',suggestion:'建议售价',profit:'利润',margin:'利润率'})[field],field,type:field==='itemCode'?'text':'number',direction:'desc'})),{value:'newest',label:'最近添加',field:'createdAt',type:'date',direction:'desc'},{value:'number',label:'选品编号',field:'selectionNo'},{value:'title',label:'商品名称',field:'title'},{value:'price',label:'采购参考价',field:'referencePrice',type:'number'}],
-    card:{variant:'product',href:r=>mine(r)||g.manage?route(r):'',number:r=>r.selectionNo,business:r=>selectionCardProjection(r,{route:mine(r)||g.manage?route(r):'',assign:canAssign(r)?{key:'assign',label:'分配',icon:'talent'}:null,date}),density:'compact',naturalHeight:true,adaptiveFields:true,hideMissingImage:true,image:r=>r.imageUrl,title:r=>r.title,type:()=>'',state:r=>r.stage.label,metaFields:[{label:"来源",value:r=>r.source?.platform||"手动"},...fields.filter(f=>f.key!=="selectionNo"&&f.key!=="item_code")],actions:actions.filter(a=>a.key!=='assign')},
-    list:{fields:listFields,actions},
+    card:{variant:'product',href:r=>mine(r)||g.manage?route(r):'',number:r=>r.selectionNo,business:r=>selectionCardProjection(r,{route:mine(r)||g.manage?route(r):'',assign:canAssign(r)?{key:'assign',label:'分配',icon:'talent'}:null,claim:canClaim(r)?{key:'claim',label:'认领'}:null,date}),density:'compact',naturalHeight:true,adaptiveFields:true,hideMissingImage:true,image:r=>r.imageUrl,title:r=>r.title,type:()=>'',state:r=>r.stage.label,metaFields:[{label:"来源",value:r=>r.source?.platform||"手动"},...fields.filter(f=>f.key!=="selectionNo"&&f.key!=="item_code")],actions:actions.filter(a=>a.key!=='assign'&&a.key!=='claim')},
+    list:{fields:listFields,actions,density:'compact',actionWidth:310},
     mountActions:({item,host})=>{thumbnails.mount(item,host.closest('[data-object-id]'));return mountObjectInteractions(host,{modal,object:item,personId:me,href:route(item),unifiedMenu:true,directCommunication:true,api:(path,method='GET',body)=>api('/records/'+encodeURIComponent(item.id)+'/interactions'+path,method,body)});},
     batch:{alwaysVisible:true,canSelect:r=>canClaim(r)||canAssign(r)||canReturn(r)||mine(r)||g.manage,canConfirm:g.assign?canAssign:canClaim,label:g.assign?'分配':'认领',onConfirm:records=>g.assign?assign(records):act('claim',records),
-      secondaryActions:[{key:'copy',label:'复制',canConfirm:r=>mine(r)||g.manage,onConfirm:rs=>batchAction('copy',rs)},...(detailBoot.identity.admin?[{key:'delete',label:'删除',canConfirm:canEdit,onConfirm:rs=>batchAction('delete',rs)}]:[]),{key:'claim',label:'认领',canConfirm:canClaim,onConfirm:rs=>act('claim',rs)},{key:'return',label:'转回待认领',canConfirm:canReturn,onConfirm:rs=>act('return',rs)},{key:'edit',label:'批量编辑',canConfirm:canEdit,onConfirm:editBatch},{key:'archive',label:'归档',canConfirm:canEdit,onConfirm:rs=>batchAction('archive',rs)},{key:'restore',label:'恢复',canConfirm:r=>(g.manage||mine(r))&&!!r.archivedAt,onConfirm:rs=>batchAction('restore',rs)},...(options.allowFinalization?[{key:'submit',label:'提交ERP',canConfirm:r=>canEdit(r)&&r.status==='confirmed',onConfirm:rs=>batchAction('submit',rs)}]:[])]},
+      secondaryActions:[{key:'copy',label:'复制',canConfirm:r=>mine(r)||g.manage,onConfirm:rs=>batchAction('copy',rs)},...(detailBoot.identity.admin?[{key:'delete',label:'删除',canConfirm:canEdit,onConfirm:rs=>batchAction('delete',rs)}]:[]),...(g.assign?[{key:'claim',label:'认领',canConfirm:canClaim,onConfirm:rs=>act('claim',rs)}]:[]),{key:'return',label:'转回待认领',canConfirm:canReturn,onConfirm:rs=>act('return',rs)},{key:'edit',label:'批量编辑',canConfirm:canEdit,onConfirm:editBatch},{key:'archive',label:'归档',canConfirm:canEdit,onConfirm:rs=>batchAction('archive',rs)},{key:'restore',label:'恢复',canConfirm:r=>(g.manage||mine(r))&&!!r.archivedAt,onConfirm:rs=>batchAction('restore',rs)},...(options.allowFinalization?[{key:'submit',label:'提交ERP',canConfirm:r=>canEdit(r)&&r.status==='confirmed',onConfirm:rs=>batchAction('submit',rs)}]:[])]},
     onVisibleItems:items=>{filteredRows=items;host.querySelector('[data-selection-archive]')?.setAttribute('aria-pressed',String(workspace?.getState().filters.archive==='archived'));drawTabs();drawStages();},
   });
-  const archiveButton=document.createElement('button');archiveButton.type='button';archiveButton.dataset.selectionArchive='';archiveButton.textContent='归档';archiveButton.setAttribute('aria-pressed',String(workspace.getState().filters.archive==='archived'));helpers.prepend(archiveButton);
+  const archiveButton=document.createElement('button');archiveButton.type='button';archiveButton.dataset.selectionArchive='';archiveButton.textContent='已归档';archiveButton.setAttribute('aria-pressed',String(workspace.getState().filters.archive==='archived'));tabs.append(archiveButton);
   archiveButton.onclick=()=>{const active=workspace.getState().filters.archive!=='archived';archiveButton.setAttribute('aria-pressed',String(active));workspace.setFilter(active?'archived':'active','archive');};
   function drawStages(){
     const nodes=stages(phase=>dataLoaded?rows.filter(r=>visible(r)&&selectionPhaseFor(r)===phase.key).length:'…');
@@ -161,6 +170,7 @@ export async function initSelectionPool(host,options={}) {
   }
 
   function drawTabs(){
+    const archive=tabs.querySelector('[data-selection-archive]');
     tabs.replaceChildren();
     for(const [key,label] of [['mine','我的选品'],['pending','待认领'],['all','全部选品']]){
       const button=document.createElement('button');button.dataset.selectionScope=key;button.classList.toggle('is-active',scope===key);
@@ -168,13 +178,14 @@ export async function initSelectionPool(host,options={}) {
       button.textContent=label+' · '+(dataLoaded?count:'…');button.setAttribute('aria-pressed',String(scope===key));
       button.onclick=()=>{scope=key;workspace.batch?.reset();workspace.setItems(rows);};tabs.append(button);
     }
+    if(archive)tabs.append(archive);
   }
   async function load(){
     workspace.showLoading();status.textContent='正在读取选品资料…';const collected=[];let total=0;
     do{const page=await read(signal=>api('/records?scope=all&limit=100&offset='+collected.length,'GET',undefined,{signal}));total=page.total;collected.push(...page.items);if(!page.items.length&&collected.length<total)throw Error('列表读取不完整，请重试');}while(collected.length<total);
     if(disposed)return;
     rows=collected;dataLoaded=true;
-    for(const r of rows){r.businessDate=new Date(r.createdAt).toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});r.cost=Number(r.data?.custom_单个采购价)||null;r.suggestion=price(r,'custom_目标毛利率达标售价');r.profit=price(r,'custom_运营后毛利润');r.margin=price(r,'custom_运营后毛利率');r.operationRate=['custom_aione_coupon','custom_aione_points','custom_aione_ads','custom_aione_other'].reduce((n,k)=>n+Number(r.data?.[k]||0),0);const costs=['custom_到日本仓成本','custom_日本配送日本','custom_平台交易成本','custom_销售运营成本'].map(k=>price(r,k));r.totalCost=costs.every(n=>n!=null)?costs.reduce((a,b)=>Number(a)+Number(b),0):null;}
+    for(const r of rows){r.businessDate=new Date(r.createdAt).toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});r.cost=Number(r.data?.custom_单个采购价)||null;r.suggestion=price(r,'custom_目标毛利率达标售价');r.profit=price(r,'custom_运营后毛利润');r.margin=price(r,'custom_运营后毛利率');r.operationRate=['custom_aione_coupon','custom_aione_points','custom_aione_ads','custom_aione_other'].reduce((n,k)=>n+Number(r.data?.[k]||0),0);const costs=['custom_到日本仓成本','custom_日本配送日本','custom_平台交易成本','custom_销售运营成本'].map(k=>price(r,k));r.totalCost=costs.every(n=>n!=null)?costs.reduce((a,b)=>Number(a)+Number(b),0):null;}
     for(const [key,value,label] of [['platform',r=>r.source?.platform,r=>r.source?.platform],['category',r=>r.data?.item_group,r=>r.data?.item_group],['owner',r=>r.owner,r=>r.ownerName||r.owner],['selector',r=>r.selector,r=>r.selectorName||r.selector]])workspace.setFilterOptions(key,[...new Map(rows.filter(r=>value(r)).map(r=>[value(r),{value:value(r),label:label(r)}])).values()],workspace.getState().filters[key]);
     workspace.setFilterOptions('stage',[...new Map(rows.map(r=>[r.stage.code,{value:r.stage.code,label:r.stage.label}])).values()],workspace.getState().filters.stage);
     workspace.setItems(rows);drawTabs();status.textContent='';

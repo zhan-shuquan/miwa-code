@@ -10,7 +10,7 @@ export function createWorkspaceBatchSelection(toolbar,{alwaysVisible=false,canSe
   const confirm=document.createElement('button');confirm.type='button';confirm.textContent=label;confirm.className='miwa-object-primary';confirm.dataset.batchConfirm='';
   const cancel=document.createElement('button');cancel.type='button';cancel.textContent=toolbar.closest('.miwa-workspace-adaptive')?'退出批量':'取消';cancel.dataset.batchCancel='';
   const message=document.createElement('span');message.setAttribute('role','status');
-  const extra=secondaryActions.map(action=>{const b=document.createElement('button');b.textContent=action.label;b.dataset.batchAction=action.key;b.onclick=async()=>{if(busy)return;const records=eligible().filter(r=>selected.has(String(r.id))&&(action.canConfirm||canSelect)(r));if(!records.length)return;busy=true;sync();try{if(await action.onConfirm(records)!==false){active=false;selected.clear();}}catch(e){message.textContent=e.message;}finally{busy=false;change();}};return b;});
+  const extra=secondaryActions.map(action=>{const b=document.createElement('button');b.textContent=action.label;b.dataset.batchAction=action.key;b.onclick=async()=>{if(busy)return;const records=eligible().filter(r=>selected.has(String(r.id))&&(action.canConfirm||canSelect)(r));if(!records.length||records.length!==selected.size)return;busy=true;sync();try{if(await action.onConfirm(records)!==false){active=false;selected.clear();}}catch(e){message.textContent=e.message;}finally{busy=false;change();}};return b;});
   controls.append(allLabel,count,confirm,...extra,cancel,message);host.append(trigger,controls);toolbar.append(host);
   const eligible=()=>items.filter(canSelect);
   function sync(){
@@ -18,7 +18,7 @@ export function createWorkspaceBatchSelection(toolbar,{alwaysVisible=false,canSe
     trigger.hidden=active;trigger.disabled=!available.length;trigger.setAttribute('aria-expanded',String(active));controls.hidden=!active;
     toolbar.classList.toggle('is-selecting',active);count.textContent='已选 '+selected.size+' 条';
     all.checked=available.length>0&&available.every(r=>selected.has(String(r.id)));all.indeterminate=selected.size>0&&!all.checked;
-    all.disabled=busy||!available.length;cancel.disabled=busy;confirm.disabled=busy||!available.some(r=>selected.has(String(r.id))&&canConfirm(r));extra.forEach((b,i)=>b.disabled=busy||!available.some(r=>selected.has(String(r.id))&&(secondaryActions[i].canConfirm||canSelect)(r)));
+    all.disabled=busy||!available.length;cancel.disabled=busy;const chosen=available.filter(r=>selected.has(String(r.id)));confirm.disabled=busy||!chosen.length||!chosen.every(canConfirm);extra.forEach((b,i)=>{const eligible=secondaryActions[i].canConfirm||canSelect;b.disabled=busy||!chosen.length||!chosen.every(eligible);b.hidden=chosen.length>0&&!chosen.some(eligible);});
   }
   function change(){sync();onChange();}
   function close(){if(busy)return;active=false;selected.clear();message.textContent='';change();trigger.focus();}
@@ -26,7 +26,7 @@ export function createWorkspaceBatchSelection(toolbar,{alwaysVisible=false,canSe
   cancel.onclick=close;
   all.onchange=()=>{for(const item of eligible())all.checked?selected.add(String(item.id)):selected.delete(String(item.id));change();};
   confirm.onclick=async()=>{
-    if(busy||!selected.size)return;busy=true;sync();message.textContent='正在保存…';
+    if(busy||!selected.size||confirm.disabled)return;busy=true;sync();message.textContent='正在保存…';
     try{const ok=await onConfirm(eligible().filter(r=>selected.has(String(r.id))&&canConfirm(r)));if(ok!==false){active=false;selected.clear();message.textContent='';}else message.textContent='部分记录未完成，请查看提示。';}
     catch(e){message.textContent=e.message;}
     finally{busy=false;change();}

@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import express from 'express';
 import {BINDINGS} from '../src/services/selection-workspace-contract.js';
 import {createSelectionWorkspaceRouter} from '../src/routes/selection-workspace.js';
-export async function selectionAssignmentFixture({connectorToken,richPreview=false}={}){
+export async function selectionAssignmentFixture({connectorToken,richPreview=false,purchasePreset=false,collaboration=false}={}){
   const f=await workStatisticsFixture(),connect=f.pool.connect;
   const scoped={connect:async()=>{const c=await connect();await c.query('SET search_path TO '+f.schema);return c;},query:async(...args)=>{const c=await scoped.connect();try{return await c.query(...args);}finally{c.release();}}};
   await scoped.query(`CREATE TABLE people(id text PRIMARY KEY,display_name text);
@@ -27,14 +27,15 @@ export async function selectionAssignmentFixture({connectorToken,richPreview=fal
     snapshot.fields=Object.entries(BINDINGS).map(([id,[,type]])=>({id,label:labels[id]||id.replace(/^custom_/,'').replace(/^miwa_/,''),type:type==='number'?'Float':type==='textarea'?'Long Text':'Data',options:[]}));
     snapshot.categories=[{name:'合成验收分类',is_group:0}];snapshot.brands=['合成验收品牌'];snapshot.platforms=['Rakuten'];snapshot.uoms=['Nos'];
   }
-  for(const [key,value] of Object.entries({'erp':snapshot,'erp-employees':{employees:people,receivedAt:new Date().toISOString()},'pool-grants':{'86000':{research:true,collect:true,assign:true,manage:true},'86001':{research:true,collect:true},'86002':{research:true,collect:true},'86006':{}}}))
+  for(const [key,value] of Object.entries({'erp':snapshot,'erp-employees':{employees:people,receivedAt:new Date().toISOString()},'pool-grants':{'86000':{research:true,collect:true,assign:true,manage:true},'86001':{research:true,collect:true,...(collaboration?{assign:true}:{})},'86002':{research:true,collect:true},'86006':{}}}))
     await scoped.query('INSERT INTO selection_workspace_config(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[key,value]);
+  if(purchasePreset)await scoped.query("INSERT INTO selection_workspace_config(key,value) VALUES('sample-purchase-responsibility',$1)",[{enabled:true,buyerPersonId:'86001'}]);
   for(let i=1;i<=6;i++)await scoped.query(`INSERT INTO product_opportunities(id,title,selection_no,selection_workspace,created_by_person_id) VALUES($1,$2,$3,$4,'86000')`,['assignment-test-'+i,'隔离验收商品 '+i,'test26121800'+i,{status:'draft',data:{item_name:'隔离验收商品 '+i,sourceUrl:'https://detail.1688.com/offer/999000000'+i+'.html'},pool:{origin:'public',state:'pending'}}]);
   if(richPreview){
     await scoped.query("UPDATE product_opportunities SET archived_at=now() WHERE id='p1'");
     const {default:sharp}=await import('sharp'),{randomUUID,createHash}=await import('node:crypto');
     const names=['皮革护理膏','桌面收纳盒','便携封口机','硅胶隔热垫','伸缩清洁刷','旅行收纳袋'];
-    for(let i=1;i<=6;i++){
+  for(let i=1;i<=6;i++){
       const id='assignment-test-'+i,title='【合成验收】'+names[i-1],price=8+i*2.5;
       await scoped.query(`UPDATE product_opportunities SET title=$2,selection_workspace=jsonb_set(jsonb_set(selection_workspace,'{data,item_name}',to_jsonb($2::text)),'{pool}',selection_workspace->'pool'||$3::jsonb),created_at=now()-($4||' hours')::interval WHERE id=$1`,[id,title,JSON.stringify({referencePrice:price,source:{platform:'1688',url:'https://detail.1688.com/offer/999000000'+i+'.html'}}),String(i)]);
       const bytes=await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480"><rect width="480" height="480" fill="#f5f6f3"/><ellipse cx="240" cy="375" rx="140" ry="20" fill="#dce1da"/><rect x="105" y="125" width="270" height="235" rx="${i*5}" fill="${['#abc6b6','#d8c6ad','#b9c9d6'][i%3]}"/><rect x="95" y="108" width="290" height="42" rx="12" fill="#556e62"/><rect x="152" y="205" width="176" height="80" rx="8" fill="white"/><text x="240" y="255" text-anchor="middle" font-family="sans-serif" font-size="25" fill="#365245">SAMPLE ${i}</text><text x="240" y="437" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#657369">SYNTHETIC PREVIEW</text></svg>`)).png().toBuffer();

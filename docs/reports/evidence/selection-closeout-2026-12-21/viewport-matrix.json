@@ -1,0 +1,857 @@
+[
+  {
+    "size": {
+      "width": 1920,
+      "height": 1080
+    },
+    "cols": 2,
+    "actualWidth": 1920,
+    "cards": [
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 656
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 656
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 656
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 656
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 656
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 890
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 890
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 890
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 890
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 890
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1920,
+      "height": 1080
+    },
+    "cols": 3,
+    "actualWidth": 1920,
+    "cards": [
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 432.65625
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 432.671875
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 432.65625
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 432.65625
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 432.671875
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 890
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 890
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 890
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 890
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 890
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1920,
+      "height": 1080
+    },
+    "cols": 4,
+    "actualWidth": 1920,
+    "cards": [
+      {
+        "height": 496.3125,
+        "overflow": false,
+        "width": 321
+      },
+      {
+        "height": 496.3125,
+        "overflow": false,
+        "width": 321
+      },
+      {
+        "height": 496.3125,
+        "overflow": false,
+        "width": 321
+      },
+      {
+        "height": 496.3125,
+        "overflow": false,
+        "width": 321
+      },
+      {
+        "height": 496.3125,
+        "overflow": false,
+        "width": 321
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 863.3125
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 863.3125
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 863.3125
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 863.3125
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 863.3125
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1920,
+      "height": 1080
+    },
+    "cols": 6,
+    "actualWidth": 1920,
+    "cards": [
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 209.328125
+      },
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 209.328125
+      },
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 209.328125
+      },
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 209.34375
+      },
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 209.328125
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 818
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 818
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 818
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 818
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 818
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1920,
+      "height": 1080
+    },
+    "cols": 8,
+    "actualWidth": 1920,
+    "cards": [
+      {
+        "height": 570.6875,
+        "overflow": false,
+        "width": 153.5
+      },
+      {
+        "height": 570.6875,
+        "overflow": false,
+        "width": 153.5
+      },
+      {
+        "height": 570.6875,
+        "overflow": false,
+        "width": 153.5
+      },
+      {
+        "height": 570.6875,
+        "overflow": false,
+        "width": 153.5
+      },
+      {
+        "height": 570.6875,
+        "overflow": false,
+        "width": 153.5
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 891.1875
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 891.1875
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 891.1875
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 891.1875
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 891.1875
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1440,
+      "height": 900
+    },
+    "cols": 2,
+    "actualWidth": 1440,
+    "cards": [
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 510.5
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 510.5
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 510.5
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 510.5
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 510.5
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 888
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 888
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 888
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 888
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 888
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1440,
+      "height": 900
+    },
+    "cols": 3,
+    "actualWidth": 1440,
+    "cards": [
+      {
+        "height": 502.765625,
+        "overflow": false,
+        "width": 335.65625
+      },
+      {
+        "height": 502.765625,
+        "overflow": false,
+        "width": 335.671875
+      },
+      {
+        "height": 502.765625,
+        "overflow": false,
+        "width": 335.65625
+      },
+      {
+        "height": 502.765625,
+        "overflow": false,
+        "width": 335.65625
+      },
+      {
+        "height": 502.765625,
+        "overflow": false,
+        "width": 335.671875
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 867.765625
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 867.765625
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 867.765625
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 867.765625
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 867.765625
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1440,
+      "height": 900
+    },
+    "cols": 4,
+    "actualWidth": 1440,
+    "cards": [
+      {
+        "height": 479.296875,
+        "overflow": false,
+        "width": 248.25
+      },
+      {
+        "height": 479.296875,
+        "overflow": false,
+        "width": 248.25
+      },
+      {
+        "height": 479.296875,
+        "overflow": false,
+        "width": 248.25
+      },
+      {
+        "height": 479.296875,
+        "overflow": false,
+        "width": 248.25
+      },
+      {
+        "height": 479.296875,
+        "overflow": false,
+        "width": 248.25
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 829.296875
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 829.296875
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 829.296875
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 829.296875
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 829.296875
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1440,
+      "height": 900
+    },
+    "cols": 6,
+    "actualWidth": 1440,
+    "cards": [
+      {
+        "height": 541.6875,
+        "overflow": false,
+        "width": 160.828125
+      },
+      {
+        "height": 541.6875,
+        "overflow": false,
+        "width": 160.828125
+      },
+      {
+        "height": 541.6875,
+        "overflow": false,
+        "width": 160.828125
+      },
+      {
+        "height": 541.6875,
+        "overflow": false,
+        "width": 160.84375
+      },
+      {
+        "height": 541.6875,
+        "overflow": false,
+        "width": 160.828125
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 860.1875
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 860.1875
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 860.1875
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 860.1875
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 860.1875
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1440,
+      "height": 900
+    },
+    "cols": 8,
+    "actualWidth": 1440,
+    "cards": [
+      {
+        "height": 648.6875,
+        "overflow": false,
+        "width": 117.125
+      },
+      {
+        "height": 648.6875,
+        "overflow": false,
+        "width": 117.125
+      },
+      {
+        "height": 648.6875,
+        "overflow": false,
+        "width": 117.125
+      },
+      {
+        "height": 648.6875,
+        "overflow": false,
+        "width": 117.125
+      },
+      {
+        "height": 648.6875,
+        "overflow": false,
+        "width": 117.125
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 913.1875
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 913.1875
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 913.1875
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 913.1875
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 913.1875
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "cols": 2,
+    "actualWidth": 1280,
+    "cards": [
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 430.5
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 430.5
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 430.5
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 430.5
+      },
+      {
+        "height": 523,
+        "overflow": false,
+        "width": 430.5
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 888
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 888
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 888
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 888
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 888
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "cols": 3,
+    "actualWidth": 1280,
+    "cards": [
+      {
+        "height": 494.296875,
+        "overflow": false,
+        "width": 282.328125
+      },
+      {
+        "height": 494.296875,
+        "overflow": false,
+        "width": 282.328125
+      },
+      {
+        "height": 494.296875,
+        "overflow": false,
+        "width": 282.34375
+      },
+      {
+        "height": 479.296875,
+        "overflow": false,
+        "width": 282.328125
+      },
+      {
+        "height": 479.296875,
+        "overflow": false,
+        "width": 282.328125
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 844.296875
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 844.296875
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 844.296875
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 844.296875
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 844.296875
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "cols": 4,
+    "actualWidth": 1280,
+    "cards": [
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 208.25
+      },
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 208.25
+      },
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 208.25
+      },
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 208.25
+      },
+      {
+        "height": 497.5,
+        "overflow": false,
+        "width": 208.25
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 816
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 816
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 816
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 816
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 816
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "cols": 6,
+    "actualWidth": 1280,
+    "cards": [
+      {
+        "height": 619.6875,
+        "overflow": false,
+        "width": 134.15625
+      },
+      {
+        "height": 619.6875,
+        "overflow": false,
+        "width": 134.171875
+      },
+      {
+        "height": 619.6875,
+        "overflow": false,
+        "width": 134.171875
+      },
+      {
+        "height": 619.6875,
+        "overflow": false,
+        "width": 134.15625
+      },
+      {
+        "height": 619.6875,
+        "overflow": false,
+        "width": 134.171875
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 884.1875
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 884.1875
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 884.1875
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 884.1875
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 884.1875
+      }
+    ]
+  },
+  {
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "cols": 8,
+    "actualWidth": 1280,
+    "cards": [
+      {
+        "height": 745.1875,
+        "overflow": false,
+        "width": 97.125
+      },
+      {
+        "height": 745.1875,
+        "overflow": false,
+        "width": 97.125
+      },
+      {
+        "height": 745.1875,
+        "overflow": true,
+        "width": 97.125
+      },
+      {
+        "height": 745.1875,
+        "overflow": true,
+        "width": 97.125
+      },
+      {
+        "height": 745.1875,
+        "overflow": false,
+        "width": 97.125
+      }
+    ],
+    "modules": [
+      {
+        "label": "商品信息：待补充",
+        "y": 960.1875
+      },
+      {
+        "label": "SKU：待补充",
+        "y": 960.1875
+      },
+      {
+        "label": "利润分析：待计算",
+        "y": 960.1875
+      },
+      {
+        "label": "市场调研：待判断",
+        "y": 960.1875
+      },
+      {
+        "label": "样品测试：无需测样",
+        "y": 960.1875
+      }
+    ]
+  }
+]

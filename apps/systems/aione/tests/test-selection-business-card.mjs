@@ -3,7 +3,17 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {selectionCardProjection} from '../js/services/selection-card-projection.js';
 import {selectionBusinessFacts,selectionModuleValidation} from '../backend/src/services/selection-card-facts.js';
+import {businessModulesHtml} from '../js/components/object-presenter.js';
 const project=r=>selectionCardProjection(r,{route:'#/product-home?view=entry&id=x',date:v=>v||'',assign:null});
+test('card and list compact modules preserve exact state, safe text and original tab destinations',()=>{
+ const p=project({data:{item_name:'商品'},assessments:{market:{required:false},sample:{required:false}}});
+ const html=businessModulesHtml(p,'#/product-home?view=entry&id=x');
+ assert.equal((html.match(/<a /g)||[]).length,5);
+ for(const key of ['entry','specifications','profit','market','sample'])assert(html.includes('&amp;tab='+key));
+ assert.match(html,/aria-label="样品测试：无需测样"/);assert.match(html,/>−<\/span>样品测试/);
+ const escaped=businessModulesHtml({modules:[{key:'entry',label:'<script>',status:'待判断',detail:'"说明"'}]},'');
+ assert(!escaped.includes('<script>'));assert(escaped.includes('&lt;script&gt;'));assert(escaped.includes('&quot;说明&quot;'));
+});
 test('card preserves real contribution and never guesses from selector or current owner',()=>{
  const r={selector:'86000',owner:'86004',source:{platform:'1688',url:'https://detail.1688.com/offer/123.html'},createdAt:'2026-12-20'};
  let p=project(r);assert.equal(p.relations[0].person,undefined);assert.equal(p.relations[1].person,undefined);assert.equal(p.relations[2].person,'86004');

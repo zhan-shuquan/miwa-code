@@ -47,5 +47,22 @@ try{
  assert.equal((await f.pool.query('SELECT count(*) FROM work_items WHERE id=$1',[skuTask])).rows[0].count,'1');
  await call('86001','selection-workspace/batch','POST',{action:'archive',items:[{id:skuId,version:skuRecord.version}]});
  assert.equal((await f.pool.query('SELECT status FROM work_items WHERE id=$1',[skuTask])).rows[0].status,'blocked','archiving must preserve a purchase that has already started');
+ // New unsaved demand: explicit preset, not a manually chosen buyer or old completed fixture.
+ await f.pool.query("INSERT INTO selection_workspace_config(key,value) VALUES('sample-purchase-responsibility',$1)",[{enabled:true,buyerPersonId:'86001'}]);
+ const fresh='assignment-test-2',freshPath='selection-workspace/records/'+fresh;
+ await call('86000','selection-workspace/pool/action','POST',{action:'assign',ids:[fresh],owner:'86001',versions:{[fresh]:1}});
+ let freshRecord=await call('86001',freshPath),freshValue=assessmentValue(freshRecord);
+ Object.assign(freshValue.sample,{required:true,buyer:'',quantity:1,unitPrice:6});
+ freshRecord=await call('86001',freshPath+'/assessments','PUT',{version:freshRecord.version,value:freshValue});
+ assert.equal(freshRecord.assessments.sample.buyer,'86001','valid preconfigured buyer applied on saved new demand');
+ assert((await call('86001','work-home')).items.some(t=>t.id==='selection-sample-purchase:'+fresh&&t.status==='pending'));
+ await f.pool.query("UPDATE selection_workspace_config SET value=$1 WHERE key='sample-purchase-responsibility'",[{enabled:true,buyerPersonId:'86002'}]);
+ const denied='assignment-test-3',deniedPath='selection-workspace/records/'+denied;
+ await call('86000','selection-workspace/pool/action','POST',{action:'assign',ids:[denied],owner:'86001',versions:{[denied]:1}});
+ let deniedRecord=await call('86001',deniedPath),deniedValue=assessmentValue(deniedRecord);Object.assign(deniedValue.sample,{required:true,buyer:'',unitPrice:6});
+ deniedRecord=await call('86001',deniedPath+'/assessments','PUT',{version:deniedRecord.version,value:deniedValue});assert(!deniedRecord.assessments.sample.buyer,'preset cannot grant access to another employee');
+ await f.pool.query("UPDATE selection_workspace_config SET value=value||$1::jsonb WHERE key='pool-grants'",[JSON.stringify({"86001":{research:true,collect:true,assign:true}})]);
+ await call('86001','selection-workspace/pool/action','POST',{action:'assign',ids:['assignment-test-4'],owner:'86002',versions:{'assignment-test-4':1}});
+ assert((await call('86002','work-home')).items.some(t=>t.id==='selection-research:assignment-test-4'));
  console.log('PASS isolated PostgreSQL/HTTP: missing buyer produces no executable task, 86001 sees one sample task, 86002 cannot read it, repeat save remains unique, purchase facts complete it, registered price and selection task preserved.');
 }finally{server.closeAllConnections();await new Promise(r=>server.close(r));await f.close();}

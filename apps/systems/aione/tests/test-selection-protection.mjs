@@ -31,6 +31,7 @@ test('five original workspace modules and all existing workspace logic are prote
 });
 test('business phases group facts, not ten sequential status steps',()=>{
  assert.equal(selectionBusinessPhases.length,3);
+ assert.deepEqual(selectionBusinessPhases.map(p=>[p.key,p.label]),[['responsibility','认领／分配'],['preparation','资料录入与评估'],['decision','确认或淘汰']]);
  assert.equal(selectionPhaseFor({stage:{code:'source_found'}}),'preparation');
  assert.equal(selectionPhaseFor({stage:{code:'entering'}}),'preparation');
  assert.equal(selectionPhaseFor({stage:{code:'confirmed'}}),'decision');

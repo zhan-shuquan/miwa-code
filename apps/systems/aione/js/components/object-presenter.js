@@ -68,11 +68,16 @@ function productCardHtml(item,options={}) {
   const work=options.business?.(item);
   const business=work?`<div class="miwa-object-business">
     <div class="miwa-object-business__identity"><span>${esc(work.identifierLabel)}</span><strong>${esc(work.identifier)}</strong><span>${esc(work.origin||'')}</span></div>
-    <div class="miwa-object-business__relations">${(work.relations||[]).map(f=>`<div><span>${f.href?`<a href="${esc(f.href)}">${esc(f.label)} ↗</a>`:esc(f.label)}</span><span>${f.url&&/^https?:\/\//i.test(f.url)?`<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.channel||'未记录')} ↗</a>`:esc(f.channel||'')}</span><span title="${esc(f.detail||'')}">${esc(f.person||'未记录')}</span>${(f.actions||[]).map(a=>actionHtml(a,item)).join('')}</div>`).join('')}</div>
-    <div class="miwa-object-business__modules">${(work.modules||[]).map(m=>`<a class="is-${esc(m.tone||'neutral')}" ${href?`href="${esc(href+'&tab='+m.key)}"`:''} title="${esc(m.detail||m.status)}"><span data-icon="${esc(m.icon)}"></span><span>${esc(m.label)}</span><span>${esc(m.status)}</span></a>`).join('')}</div>
+    <div class="miwa-object-business__relations">${(work.relations||[]).map(f=>`<div><span>${f.href?`<a href="${esc(f.href)}">${esc(f.label)} ↗</a>`:esc(f.label)}</span><span>${f.url&&/^https?:\/\//i.test(f.url)?`<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.channel||'未记录')} ↗</a>`:esc(f.channel||'')}</span><span title="${esc(f.detail||'')}">${esc(f.person||'未记录')}</span><span class="miwa-object-business__relation-actions">${(f.actions||[]).map(a=>actionHtml(a,item)).join('')}</span></div>`).join('')}</div>
+    ${businessModulesHtml(work,href)}
     <div class="miwa-object-business__metrics">${(work.metrics||[]).map(m=>`<div><span>${esc(m.label)}</span><strong>${esc(m.value??'—')}</strong></div>`).join('')}</div>
     <div class="miwa-object-business__time">${esc(work.time||'')}</div></div>`:'';
   return `<article class="miwa-object-card sw-card sp-card${work?' miwa-object-card--business':''}" data-object-id="${esc(item.id)}"><header class="sp-card-top">${link(esc(options.number?.(item)||item.id))}${href?`<a href="${esc(href)}" aria-label="进入选品工作台">↗</a>`:""}</header>${link(visualHtml(item,options,title),"sp-image")}<h3 title="${esc(title)}">${link(esc(title))}</h3>${business||`<div class="sp-facts">${(options.metaFields||[]).filter(f=>!f.visible||f.visible(item)).map(f=>`<span>${esc(f.label)} ${htmlOf(f,item)}</span>`).join('')}</div>`}<footer class="sw-toolbar">${(options.actions||[]).map(a=>actionHtml(a,item)).join('')}</footer></article>`;
+}
+
+// Both object views consume the same domain projection and original tab links.
+export function businessModulesHtml(work,href='') {
+ return `<div class="miwa-object-business__modules">${(work.modules||[]).map(m=>`<a class="is-${esc(m.tone||'neutral')}" ${href?`href="${esc(href+'&tab='+m.key)}"`:''} aria-label="${esc(m.label+'：'+m.status)}" title="${esc(m.status+(m.detail?' · '+m.detail:''))}"><span aria-hidden="true">${m.status.startsWith('无需')?'−':({success:'✓',warning:'◐',danger:'!'})[m.tone]||'○'}</span>${esc(m.label)}</a>`).join('')}</div>`;
 }
 
 function standardCardHtml(item, options = {}) {

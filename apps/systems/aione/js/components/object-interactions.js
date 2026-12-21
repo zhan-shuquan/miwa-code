@@ -1,37 +1,41 @@
 import {renderSemanticIcons} from '../config/semantic-icons.js';
 // Shared object conversation surface. API adapter enforces object access on every operation.
-export async function openObjectInteractions({modal,api,object,personId,href,onChanged=()=>{}}) {
- const dialog=modal('商品互动 · '+object.selectionNo),host=dialog.querySelector('[data-dialog-body]');
- const status=document.createElement('p');status.setAttribute('role','status');
- const toolbar=document.createElement('div'),thread=document.createElement('div'),form=document.createElement('form');
- toolbar.className='miwa-object-interactions';thread.className='miwa-object-conversation';
- form.innerHTML='<label>评论或分享说明<textarea name="body" maxlength="4000" rows="3" placeholder="填写评论；@提醒请在下方选择成员"></textarea></label><label>@成员／分享给<select name="recipients" multiple aria-label="选择可访问此商品的成员"></select></label><p data-reply></p><button type="submit">发表评论</button><button type="button" data-share>分享／转发</button>';
- host.replaceChildren(toolbar,thread,form,status);let state,reply=null,busy=false,requestId=crypto.randomUUID();
- const name=id=>state.people.find(p=>p.id===id)?.displayName||state.people.find(p=>p.id===id)?.display_name||state.people.find(p=>p.id===id)?.name||id;
- const load=async()=>{state=await api('');onChanged(state.reactions);draw();};
- function draw(){
-  toolbar.replaceChildren();
-  for(const [kind,label] of [['like','点赞'],['follow','关注'],['favorite','收藏']]){
-   const b=document.createElement('button'),active=state.reactions.some(r=>r.person_id===personId&&r.reaction_type===kind);
-   b.type='button';b.textContent=(active?'已':'')+label+' · '+state.reactions.filter(r=>r.reaction_type===kind).length;b.setAttribute('aria-pressed',String(active));
-   b.onclick=async()=>{b.disabled=true;try{await api('/reactions/'+kind,'PUT',{active:!active});await load();}catch(e){status.textContent=e.message;b.disabled=false;}};toolbar.append(b);
-  }
-  const copy=document.createElement('button');copy.textContent='复制链接';copy.onclick=async()=>{try{await navigator.clipboard.writeText(new URL(href,location.href).href);status.textContent='链接已复制，访问仍需原有权限。';}catch{status.textContent='浏览器未允许复制，请从地址栏复制商品链接。';}};toolbar.append(copy);
-  const select=form.elements.recipients,selected=[...select.selectedOptions].map(o=>o.value);select.replaceChildren();
-  for(const p of state.people){const o=document.createElement('option');o.value=p.id;o.textContent=name(p.id)+' · '+p.id;o.selected=selected.includes(p.id);select.append(o);}
-  thread.replaceChildren();
-  for(const m of state.messages){const article=document.createElement('article'),heading=document.createElement('strong'),body=document.createElement('p');
-   article.dataset.messageId=m.id;heading.textContent=name(m.person_id)+' · '+new Date(m.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo'})+(m.kind==='share'?' · 分享':'');body.textContent=m.body;
-   article.append(heading);if(m.parent_id){const quoted=document.createElement('small');quoted.textContent='回复：'+(state.messages.find(p=>p.id===m.parent_id)?.body||'较早评论');article.append(quoted);}article.append(body);
-   if(m.kind==='comment'){const b=document.createElement('button');b.textContent='回复';b.onclick=()=>{reply=m.id;form.querySelector('[data-reply]').textContent='正在回复 '+name(m.person_id);const option=[...select.options].find(o=>o.value===m.person_id);if(option)option.selected=true;form.elements.body.focus();};article.append(b);}
-   thread.append(article);
-  }
- }
- async function send(kind){if(busy)return;busy=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='正在保存…';
-  try{await api('/messages','POST',{kind,body:form.elements.body.value,parentId:kind==='comment'?reply:null,recipients:[...form.elements.recipients.selectedOptions].map(o=>o.value),requestId});requestId=crypto.randomUUID();form.elements.body.value='';reply=null;form.querySelector('[data-reply]').textContent='';status.textContent='已保存。被提醒成员可在现有通知入口查看；不会创建任务或扩大权限。';await load();window.dispatchEvent(new CustomEvent('aione:work-items-changed'));}
-  catch(e){status.textContent=e.message;}finally{busy=false;form.querySelectorAll('button').forEach(b=>b.disabled=false);}}
- form.onsubmit=e=>{e.preventDefault();send('comment');};form.querySelector('[data-share]').onclick=()=>send('share');
- try{await load();}catch(e){status.textContent=e.message;form.querySelectorAll('button').forEach(b=>b.disabled=true);}
+export async function openObjectInteractions({api,object,personId,href,onChanged=()=>{},mode='comment',anchor}) {
+ const dialog=document.createElement('dialog');dialog.className='miwa-member-popover miwa-interaction-popover';dialog.dataset.interactionMode=mode;
+ const labels={comment:'评论与回复',share:'分享／转发',mention:'@成员'};
+ dialog.innerHTML='<header><strong></strong><button type="button" aria-label="关闭">×</button></header><div data-dialog-body></div>';
+ dialog.querySelector('strong').textContent=(labels[mode]||labels.comment)+' · '+object.selectionNo;
+ document.body.append(dialog);dialog.showModal();
+ const rect=anchor?.getBoundingClientRect();
+ dialog.style.left=Math.max(8,Math.min(rect?.left||8,window.innerWidth-328))+'px';
+ dialog.style.top=Math.max(8,Math.min(rect?.bottom||80,window.innerHeight-440))+'px';
+ const position=()=>{const height=dialog.getBoundingClientRect().height;if(!rect)return;const below=window.innerHeight-rect.bottom-8,above=rect.top-8;dialog.style.maxHeight=Math.max(120,Math.max(below,above)-6)+'px';dialog.style.top=(below>=height?rect.bottom+6:Math.max(8,rect.top-Math.min(height,above-6)-6))+'px';};
+ const close=()=>{if(!busy)dialog.close();};
+ dialog.querySelector('header button').onclick=close;
+ dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+ dialog.addEventListener('close',()=>{dialog.remove();anchor?.focus();},{once:true});
+ dialog.addEventListener('click',e=>{const b=dialog.getBoundingClientRect();if(e.target===dialog&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))close();});
+ const host=dialog.querySelector('[data-dialog-body]'),status=document.createElement('p'),thread=document.createElement('div'),form=document.createElement('form');
+ status.setAttribute('role','status');thread.className='miwa-object-conversation';
+ form.innerHTML='<label><span data-input-label></span><textarea name="body" maxlength="4000" rows="2"></textarea></label><div data-recipient-area><input type="search" placeholder="搜索姓名或员工编号" aria-label="搜索接收成员"><div data-recipients></div></div><p data-reply></p><button type="submit"></button>';
+ form.querySelector('[data-input-label]').textContent=mode==='comment'?'评论':'说明（可选）';form.querySelector('[type=submit]').textContent=mode==='comment'?'发表评论':mode==='mention'?'发送提醒':'分享给成员';
+ form.querySelector('[data-recipient-area]').hidden=mode==='comment';
+ if(mode==='comment')host.append(thread);host.append(form,status);
+ let state,reply=null,busy=false,requestId=crypto.randomUUID();const selected=new Set();
+ const name=id=>state.people.find(p=>p.id===id)?.displayName||state.people.find(p=>p.id===id)?.display_name||id;
+ function members(){const list=form.querySelector('[data-recipients]'),q=form.querySelector('[type=search]').value.trim().toLowerCase();list.replaceChildren();
+  for(const p of state.people.filter(p=>[name(p.id),p.id].join(' ').toLowerCase().includes(q))){const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=selected.has(p.id);box.onchange=()=>box.checked?selected.add(p.id):selected.delete(p.id);label.append(box,name(p.id)+' · '+p.id);list.append(label);}}
+ async function load(){state=await api('');onChanged(state.reactions);members();thread.replaceChildren();
+  if(mode!=='comment'){position();return;}
+  for(const m of state.messages){const article=document.createElement('article'),heading=document.createElement('strong'),body=document.createElement('p');heading.textContent=name(m.person_id)+' · '+new Date(m.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo'});body.textContent=m.body;article.append(heading,body);
+   if(m.parent_id){const quote=document.createElement('small');quote.textContent='回复：'+(state.messages.find(p=>p.id===m.parent_id)?.body||'较早评论');article.append(quote);}
+   if(m.kind==='comment'){const b=document.createElement('button');b.textContent='回复';b.onclick=()=>{reply=m.id;selected.add(m.person_id);form.querySelector('[data-reply]').textContent='回复 '+name(m.person_id);form.elements.body.focus();};article.append(b);}thread.append(article);}position();}
+ form.querySelector('[type=search]').oninput=()=>{if(state)members();};
+ form.onsubmit=async e=>{e.preventDefault();if(busy)return;if(mode!=='comment'&&!selected.size){status.textContent='请选择有访问权限的成员';return;}busy=true;form.querySelector('[type=submit]').disabled=true;
+  try{await api('/messages','POST',{kind:mode==='share'?'share':'comment',body:form.elements.body.value.trim()||(mode==='mention'?'请查看此商品。':''),parentId:mode==='comment'?reply:null,recipients:[...selected],requestId});requestId=crypto.randomUUID();form.elements.body.value='';reply=null;form.querySelector('[data-reply]').textContent='';status.textContent='已发送；不会创建任务或改变责任人。';await load();window.dispatchEvent(new CustomEvent('aione:work-items-changed'));}
+  catch(error){status.textContent=error.message;}finally{busy=false;form.querySelector('[type=submit]').disabled=false;}};
+ if(mode==='share'){const copy=document.createElement('button');copy.type='button';copy.textContent='复制对象链接';copy.onclick=async()=>{try{await navigator.clipboard.writeText(new URL(href,location.href).href);status.textContent='已复制，访问仍需原有权限。';}catch{status.textContent='复制失败，请重试。';}};host.append(copy);}
+ try{status.textContent='正在加载…';await load();status.textContent='';(mode==='comment'?form.elements.body:form.querySelector('[type=search]')).focus();}catch(error){status.textContent=error.message;form.querySelector('[type=submit]').disabled=true;}
  return dialog;
 }
 
@@ -50,7 +54,7 @@ export function mountObjectInteractions(host,{modal,api,object,personId,href,uni
  let reactions=object.interactions||[],busy=false;
  const status=document.createElement('span');status.setAttribute('role','status');
  const changed=next=>{reactions=next;object.interactions=next;draw();};
- const open=()=>openObjectInteractions({modal,api,object,personId,href,onChanged:changed});
+ const open=(mode,anchor)=>openObjectInteractions({modal,api,object,personId,href,onChanged:changed,mode,anchor});
  function draw(){bar.replaceChildren();if(menuGroup){menuGroup.replaceChildren();const label=document.createElement('small');label.textContent='沟通与链接';menuGroup.append(label);}
   for(const [kind,label,icon] of [['like','点赞','like'],['follow','关注','notification'],['favorite','收藏',directCommunication?'bookmark':'brand'],['comment','评论与回复','comment'],['share','分享／转发','shared'],...(directCommunication?[['mention','@成员','at']]:[]),['copy','复制链接','link']]){
    const button=document.createElement('button');button.type='button';button.className='miwa-object-icon-action';button.dataset.interaction=kind;button.title=label;button.setAttribute('aria-label',label);
@@ -59,7 +63,7 @@ export function mountObjectInteractions(host,{modal,api,object,personId,href,uni
     const active=reactions.some(r=>r.person_id===personId&&r.reaction_type===kind);button.setAttribute('aria-pressed',String(active));const count=reactions.filter(r=>r.reaction_type===kind).length;if(count)button.append(document.createTextNode(String(count)));
     button.disabled=busy;button.onclick=async()=>{if(busy)return;busy=true;draw();try{await api('/reactions/'+kind,'PUT',{active:!active});const next=reactions.filter(r=>!(r.person_id===personId&&r.reaction_type===kind));if(!active)next.push({person_id:personId,reaction_type:kind});changed(next);}catch(e){status.textContent=e.message;}finally{busy=false;draw();}};
    }else if(kind==='copy')button.onclick=async()=>{try{await navigator.clipboard.writeText(new URL(href,location.href).href);status.textContent='已复制';}catch{status.textContent='复制未获浏览器许可，请打开商品后从地址栏复制。';}};
-   else button.onclick=open;
+   else button.onclick=()=>open(kind,button);
    if(menuGroup&&(kind==='copy'||(!directCommunication&&kind==='share'))){button.append(document.createTextNode(label));menuGroup.append(button);}else bar.append(button);
   }if(directCommunication&&menu)bar.append(menu);bar.append(status);renderSemanticIcons(host);
  }draw();

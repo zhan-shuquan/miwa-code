@@ -1,6 +1,6 @@
 import {sampleLifecycle} from './sample-lifecycle.js';
 // Read-only view of existing facts; absent evidence never means completed work.
-export function selectionCardProjection(r,{route,assign,date}){
+export function selectionCardProjection(r,{route,assign,claim,date}){
  const d=r.data||{},a=r.assessments||{},p=r.pricing||{},facts=r.businessFacts||{};
  const module=(key,label,icon,status,tone='neutral',detail='')=>({key,label,icon,status,tone,detail});
  const info=r.moduleValidation?.information,sku=r.moduleValidation?.sku;
@@ -17,7 +17,7 @@ export function selectionCardProjection(r,{route,assign,date}){
  return {identifierLabel:'正式货号',identifier:r.itemCode|| (r.decision?.result==='rejected'?'未生成':'确认中'),origin,
   relations:[{label:'商品发现',channel:facts.discovery?.channel||'未记录',url:facts.discovery?.url,person:facts.discovery?.person,detail:facts.discovery?.at?date(facts.discovery.at):''},
    {label:'找同款',channel:facts.sourcing?.channel||r.source?.platform||'未记录',url:facts.sourcing?.url||d.sourceUrl||r.source?.url,person:facts.sourcing?.person,detail:facts.sourcing?.at?date(facts.sourcing.at):''},
-   {label:'资料录入',href:route,person:r.owner,detail:evidence('entry-complete'),actions:assign?[assign]:[]}],
+   {label:'资料录入',href:route,person:r.owner||'待认领',detail:evidence('entry-complete'),actions:[...(assign?[assign]:[]),...(claim?[claim]:[])]}],
   modules:[module('entry','商品信息','product',state(info,!!d.item_name),tone(state(info,!!d.item_name)),info?.map(i=>i.message).join('；')||r.moduleValidation?.verificationUnavailable||evidence('entry-complete')),
    module('specifications','SKU','sku',state(sku,!!d.skus?.length),tone(state(sku,!!d.skus?.length)),sku?.map(i=>i.message).join('；')),
    module('profit','利润分析','profit',profit,tone(profit)),module('market','市场调研','search',market,tone(market),evidence('market-completed')),module('sample','样品测试','sample',sample,tone(sample),evidence('sample-completed'))],

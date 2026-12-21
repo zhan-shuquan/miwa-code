@@ -48,11 +48,19 @@ export function mountSelectionAssessment(router,{run,tx,row,view,config,event,ac
     }
     // An unassigned purchase stays unassigned; saving is not an assignment.
    }
+   // Existing config storage; opt-in, never infer a buyer from the person saving.
+   // The preset is applied only after ordinary assignment validation, and only
+   // for an active buyer who already has access to this business object.
+   const grants=(await c.query("SELECT value FROM selection_workspace_config WHERE key='pool-grants'")).rows[0]?.value||{};
+   if(next.sample.required&&!next.sample.buyer&&!old.sample.buyer){
+    const preset=(await c.query("SELECT value FROM selection_workspace_config WHERE key='sample-purchase-responsibility'")).rows[0]?.value;
+    const buyer=preset?.enabled===true&&preset?.buyerPersonId;
+    if(buyer&&(await employees.eligible()).some(e=>e.id===buyer)&&(buyer===r.owner_person_id||grants[buyer]?.manage===true))next.sample.buyer=buyer;
+   }
    protectPurchasedSample(old.sample,next.sample);
    const employeeName=(await employees.eligible()).find(e=>e.id===person(req))?.display_name||'';
    applySampleAction(next.sample,old.sample,req.body.sampleAction,{id:person(req)||actor(req),name:employeeName});
    const cleanOld={market:old.market,sample:{...old.sample},rationale:old.rationale};delete cleanOld.sample.testedBy;delete cleanOld.sample.testedAt;
-   const grants=(await c.query("SELECT value FROM selection_workspace_config WHERE key='pool-grants'")).rows[0]?.value||{};
    const eligibleBuyer=!!next.sample.buyer&&(await employees.eligible()).some(e=>e.id===next.sample.buyer)&&(next.sample.buyer===r.owner_person_id||grants[next.sample.buyer]?.manage===true);
    if(typeof ws.assessments?.market?.required==='boolean'&&isDeepStrictEqual(cleanOld,next)){
     await syncSamplePurchaseTask(c,r,person(req),{eligibleBuyer});
