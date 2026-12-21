@@ -1,5 +1,4 @@
 import { productBusinessRoute } from '../config/selection-navigation.js';
-import { showProducts, showSkuList, openProductEditor } from './product-manual-entry.js';
 import { renderPageHeader } from '../components/page-header.js';
 
 // The unified App Shell owns navigation; business pages retain their existing services.
@@ -15,9 +14,8 @@ export async function initProductHomeCurrent() {
     root.innerHTML='<div class="pw-heading" data-page-primary-header><div><h1>商品发现</h1></div><button class="pw-primary" data-add>＋ 添加</button></div><div data-discovery-content></div>';
     await mountPersistentDiscovery(root,{scope:route.scope,modal});
   }else if(route.view==='products'){
-    if(route.create)openProductEditor(root);
-    else if(route.scope==='sku')await showSkuList(root);
-    else await showProducts(root);
+    const {initErpProductCatalog}=await import('./erp-product-catalog.js');
+    await initErpProductCatalog(root,{id:route.id});
   }else if(route.view==='unreleased'){
     renderPageHeader(root,{title:route.label,description:'此模块尚未完成正式发布验收。现有实现保留，正式操作暂未开放。'});
   }else{

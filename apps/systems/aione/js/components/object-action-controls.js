@@ -52,3 +52,19 @@ export function objectActionHtml(action, item) {
   if (href) return `<a href="${esc(href)}" ${action.external ? 'target="_blank" rel="noopener noreferrer"' : ""}>${esc(label || "打开")}</a>`;
   return `<button type="button" class="${action.primary ? "miwa-object-primary" : ""}" data-object-action="${esc(action.key || "action")}" data-object-id="${esc(item.id || "")}">${esc(label || "操作")}</button>`;
 }
+
+// Read-only object facts use the existing anchored dialog styling and native focus handling.
+export function openObjectReadPopover(anchor,title,render,{signal}={}) {
+  const dialog=document.createElement('dialog');dialog.className='miwa-member-popover';
+  const header=document.createElement('header'),label=document.createElement('strong'),close=document.createElement('button'),body=document.createElement('div');
+  label.textContent=title;close.textContent='×';close.setAttribute('aria-label','关闭');body.dataset.dialogBody='';
+  header.append(label,close);dialog.append(header,body);render(body);document.body.append(dialog);
+  const rect=anchor.getBoundingClientRect();dialog.showModal();
+  dialog.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-dialog.offsetWidth-8))+'px';
+  dialog.style.top=Math.max(8,Math.min(rect.bottom,window.innerHeight-dialog.offsetHeight-8))+'px';
+  close.onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{dialog.remove();anchor.focus();},{once:true});
+  dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();});
+  signal?.addEventListener('abort',()=>dialog.close(),{once:true});
+  return dialog;
+}

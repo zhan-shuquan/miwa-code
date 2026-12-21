@@ -1,3 +1,4 @@
+import {mountErpProductConnector,mountErpProductReader} from "./erp-product-read.js";
 import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
 import {selectionErpWritesEnabled, requireSelectionErpWrites, selectionErpPilot, requireSelectionErpRecord} from '../services/selection-erp-write-policy.js';
 import {ASSESSMENT_RULES} from '../../../js/services/selection-assessment.js';
@@ -145,6 +146,7 @@ export function createSelectionWorkspaceRouter(
       return res.status(401).json({ error: "connector_identity_required" });
     next();
   };
+  if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === "true") mountErpProductConnector(router,{pool,tx,integration});
   const row = async (req, id, c = pool, lock = false) => {
     const r = (
       await c.query(
@@ -350,6 +352,12 @@ export function createSelectionWorkspaceRouter(
   router.use(auth);
   router.get('/employees/me',run(async(req,res)=>res.json(await employees.profile(person(req)))));
   router.use(async(req,res,next)=>{try{await employees.requireActive(req);next();}catch(e){next(e);}});
+  if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === "true") mountErpProductReader(router,{pool,tx,person,config,
+    selectionAccess:async(req,id)=>{
+      const grants=await config("pool-grants");
+      const linked=(await pool.query("SELECT selection_no, selection_workspace FROM product_opportunities WHERE id=$1 AND selection_workspace IS NOT NULL AND ($2::boolean OR owner_person_id=$3)",[id,!!grants?.[person(req)]?.manage,person(req)])).rows[0];
+      return linked ? {selectionNumber:linked.selection_no,itemCode:linked.selection_workspace.erpResult?.itemCode || linked.selection_workspace.data?.item_code}:null;
+    }});
   mountUploadTransport(router, { pool, tx, actor });
   router.use(async (req, res, next) => {
     try {

@@ -43,7 +43,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "dependencies": [
       "apps/systems/aione/js/config/semantic-icons.js"
     ],
-    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/product-home-current.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
+    "usage": ["apps/systems/aione/js/pages/erp-product-catalog.js", "apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/product-home-current.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -105,14 +105,14 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "搜索筛选排序批量及视图容器",
     "source": "apps/systems/aione/js/components/universal-workspace.js",
-    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责；toolbarMode adaptive按Main实宽单行收纳同一控件",
+    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责；toolbarMode adaptive按Main实宽单行收纳同一控件；setRemoteCount接收受权服务分页总数，不在浏览器复制商品全集",
     "dependencies": [
       "apps/systems/aione/js/components/object-presenter.js",
       "apps/systems/aione/js/components/view-registry.js",
       "apps/systems/aione/js/components/workspace-batch-selection.js",
       "apps/systems/aione/js/components/adaptive-workspace-toolbar.js"
     ],
-    "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/selection-workbench.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
+    "usage": ["apps/systems/aione/js/pages/erp-product-catalog.js", "apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/selection-workbench.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"
@@ -122,11 +122,11 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "同一对象卡片与列表呈现",
     "source": "apps/systems/aione/js/components/object-presenter.js",
-    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供；adaptiveFields按对象宽度排版；可选business配置提供身份、责任关系、模块深链、指标和时间，不推测完成条件；mountRelatedObject仅引用调用方已核对受权关联图片，不匹配或存储",
+    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供；adaptiveFields按对象宽度排版；可选business配置提供身份、责任关系、模块深链、指标和时间，不推测完成条件；mountRelatedObject仅引用调用方已核对受权关联图片，不匹配或存储；正式商品可选readOnly/subtitle/channelsHtml/relatedHref/mediaAction，默认选品消费者不变",
     "dependencies": [
       "apps/systems/aione/js/config/semantic-icons.js"
     ],
-    "usage": ["apps/systems/aione/js/components/universal-workspace.js", "apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/selection-workbench.js"],
+    "usage": ["apps/systems/aione/js/pages/erp-product-catalog.js", "apps/systems/aione/js/components/universal-workspace.js", "apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/js/pages/content-page-template.js", "apps/systems/aione/js/pages/selection-workbench.js"],
     "reuse": "REUSE",
     "implementationStatus": "SOURCE_PRESENT",
     "acceptance": "源码与引用可定位；沿用已有导出及调用Contract。本批仅验证登记兼容性，不声称重新完成浏览器业务验收。"

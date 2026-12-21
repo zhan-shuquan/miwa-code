@@ -68,6 +68,7 @@ jobs:
           node scripts/test-selection-rejection.mjs
           node --test ../tests/test-selection-business-card.mjs ../tests/test-selection-protection.mjs
           node scripts/test-object-interactions.mjs
+          node scripts/test-erp-product-read.mjs
       - name: Upload isolated realtime browser evidence
         if: always()
         uses: actions/upload-artifact@v4
