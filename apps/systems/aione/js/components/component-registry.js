@@ -16,7 +16,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "source":"apps/systems/aione/js/components/object-interactions.js",
     "contract":"业务适配器提供api、已授权object、personId与href；compactList将评论/分享/@收纳，directCommunication直接展示，均复用同一持久化API；unifiedMenu复用同一对象更多菜单分组收纳分享/复制，直接互动不重复展示；复用object_reactions，公共object_messages持久化会话，通知复用原入口，不增加任务或权限",
     "dependencies":["apps/systems/aione/preview/workspace-v11/dialog.js"],
-    "usage":["apps/systems/aione/js/pages/selection-pool.js"],
+    "usage":["apps/systems/aione/js/pages/selection-pool.js","apps/systems/aione/js/pages/erp-product-catalog.js"],
     "reuse":"REUSE","implementationStatus":"SOURCE_PRESENT",
     "acceptance":"独立PostgreSQL及双身份浏览器验证；选品及ERP正式商品隔离接入；正式商品使用erp_item+ERP货号，不复用选品ID或扩大权限。"
   },
