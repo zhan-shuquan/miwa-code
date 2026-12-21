@@ -554,4 +554,4 @@
 /* Opt-in interactive strip; existing selection anchors remain unchanged. */
 .sp .miwa-object-business__modules--interactive { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;overflow:visible; }
 .sp .miwa-object-business__modules--interactive button { display:inline-flex;justify-content:center;gap:1px;min-width:0;padding:0;border:0;border-radius:0;background:transparent;font-size:clamp(10px,4.3cqw,11px);line-height:1.4; }
-.sp .miwa-object-business__modules--interactive button [data-icon],.sp .miwa-object-business__modules--interactive button svg { width:11px;height:11px;flex:none; }
+.sp .miwa-object-business__modules--interactive button [data-icon],.sp .miwa-object-business__modules--interactive button svg { width:clamp(8px,3cqw,11px);height:11px;flex:none; }
