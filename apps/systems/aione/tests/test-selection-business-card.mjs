@@ -4,7 +4,18 @@ import {readFileSync} from 'node:fs';
 import {selectionCardProjection} from '../js/services/selection-card-projection.js';
 import {selectionBusinessFacts,selectionModuleValidation} from '../backend/src/services/selection-card-facts.js';
 import {businessModulesHtml} from '../js/components/object-presenter.js';
+import {batchActionEligible} from '../js/components/workspace-batch-selection.js';
 const project=r=>selectionCardProjection(r,{route:'#/product-home?view=entry&id=x',date:v=>v||'',assign:null});
+test('strict selection batch eligibility is opt-in; existing discovery consumer remains compatible',()=>{
+ const mixed=[{owner:null},{owner:'86001'}],claim=r=>!r.owner;
+ assert.equal(batchActionEligible(mixed,claim),true);
+ assert.equal(batchActionEligible(mixed,claim,true),false);
+ assert.equal(batchActionEligible([{owner:null}],claim,true),true);
+ assert.equal(batchActionEligible([],claim),false);
+ assert.equal(batchActionEligible([],claim,true),false);
+ const page=readFileSync(new URL('../js/pages/selection-pool.js',import.meta.url),'utf8');
+ assert.match(page,/batch:\{alwaysVisible:true,requireAllEligible:true/);
+});
 test('card and list compact modules preserve exact state, safe text and original tab destinations',()=>{
  const p=project({data:{item_name:'商品'},assessments:{market:{required:false},sample:{required:false}}});
  const html=businessModulesHtml(p,'#/product-home?view=entry&id=x');

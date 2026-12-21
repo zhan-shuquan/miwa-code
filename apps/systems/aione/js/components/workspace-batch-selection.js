@@ -1,5 +1,6 @@
 // Optional platform-wide selection mode; business eligibility and commands are supplied by callers.
-export function createWorkspaceBatchSelection(toolbar,{alwaysVisible=false,canSelect=()=>true,canConfirm=canSelect,label='确认',onConfirm,secondaryActions=[],onChange=()=>{}}={}){
+export function batchActionEligible(records,predicate,requireAllEligible=false){return records.length>0&&(requireAllEligible?records.every(predicate):records.some(predicate));}
+export function createWorkspaceBatchSelection(toolbar,{alwaysVisible=false,requireAllEligible=false,canSelect=()=>true,canConfirm=canSelect,label='确认',onConfirm,secondaryActions=[],onChange=()=>{}}={}){
   let active=false,busy=false,items=[];
   const selected=new Set(),host=document.createElement('div');
   host.className='miwa-workspace-batch';host.dataset.workspaceBatch='';
@@ -10,7 +11,7 @@ export function createWorkspaceBatchSelection(toolbar,{alwaysVisible=false,canSe
   const confirm=document.createElement('button');confirm.type='button';confirm.textContent=label;confirm.className='miwa-object-primary';confirm.dataset.batchConfirm='';
   const cancel=document.createElement('button');cancel.type='button';cancel.textContent=toolbar.closest('.miwa-workspace-adaptive')?'退出批量':'取消';cancel.dataset.batchCancel='';
   const message=document.createElement('span');message.setAttribute('role','status');
-  const extra=secondaryActions.map(action=>{const b=document.createElement('button');b.textContent=action.label;b.dataset.batchAction=action.key;b.onclick=async()=>{if(busy)return;const records=eligible().filter(r=>selected.has(String(r.id))&&(action.canConfirm||canSelect)(r));if(!records.length||records.length!==selected.size)return;busy=true;sync();try{if(await action.onConfirm(records)!==false){active=false;selected.clear();}}catch(e){message.textContent=e.message;}finally{busy=false;change();}};return b;});
+  const extra=secondaryActions.map(action=>{const b=document.createElement('button');b.textContent=action.label;b.dataset.batchAction=action.key;b.onclick=async()=>{if(busy)return;const records=eligible().filter(r=>selected.has(String(r.id))&&(action.canConfirm||canSelect)(r));if(!records.length||(requireAllEligible&&records.length!==selected.size))return;busy=true;sync();try{if(await action.onConfirm(records)!==false){active=false;selected.clear();}}catch(e){message.textContent=e.message;}finally{busy=false;change();}};return b;});
   controls.append(allLabel,count,confirm,...extra,cancel,message);host.append(trigger,controls);toolbar.append(host);
   const eligible=()=>items.filter(canSelect);
   function sync(){
@@ -18,7 +19,7 @@ export function createWorkspaceBatchSelection(toolbar,{alwaysVisible=false,canSe
     trigger.hidden=active;trigger.disabled=!available.length;trigger.setAttribute('aria-expanded',String(active));controls.hidden=!active;
     toolbar.classList.toggle('is-selecting',active);count.textContent='已选 '+selected.size+' 条';
     all.checked=available.length>0&&available.every(r=>selected.has(String(r.id)));all.indeterminate=selected.size>0&&!all.checked;
-    all.disabled=busy||!available.length;cancel.disabled=busy;const chosen=available.filter(r=>selected.has(String(r.id)));confirm.disabled=busy||!chosen.length||!chosen.every(canConfirm);extra.forEach((b,i)=>{const eligible=secondaryActions[i].canConfirm||canSelect;b.disabled=busy||!chosen.length||!chosen.every(eligible);b.hidden=chosen.length>0&&!chosen.some(eligible);});
+    all.disabled=busy||!available.length;cancel.disabled=busy;const chosen=available.filter(r=>selected.has(String(r.id)));confirm.disabled=busy||!batchActionEligible(chosen,canConfirm,requireAllEligible);extra.forEach((b,i)=>{const eligible=secondaryActions[i].canConfirm||canSelect;b.disabled=busy||!batchActionEligible(chosen,eligible,requireAllEligible);b.hidden=requireAllEligible&&chosen.length>0&&!chosen.some(eligible);});
   }
   function change(){sync();onChange();}
   function close(){if(busy)return;active=false;selected.clear();message.textContent='';change();trigger.focus();}
