@@ -8,7 +8,7 @@ export function openMemberAssignment({anchor,people,records,personId,onAssign}) 
     dialog.style.left=Math.max(8,Math.min(rect?.left||8,window.innerWidth-328))+'px';
     dialog.style.top=Math.max(8,Math.min(rect?.bottom||80,window.innerHeight-440))+'px';
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.addEventListener('close',()=>{dialog.remove();anchor?.focus();},{once:true});
     body.innerHTML='<p data-context></p><input type="search" aria-label="搜索员工姓名或编号" placeholder="搜索员工姓名或编号，例如86001"><details><summary>补充要求（可选）</summary><label>特殊说明<textarea data-note></textarea></label><label>优先级<select data-priority><option value="">保留原设置</option><option value="normal">普通</option><option value="high">重要</option><option value="urgent">紧急</option><option value="low">低</option></select></label><label>截止时间（本地时间）<input data-due type="datetime-local"></label></details><div data-members></div><p role="status" aria-live="polite"></p>';
     body.querySelector('[data-context]').textContent=`为 ${records.length} 个业务对象选择负责人。选择后自动保存。`;
     const input=body.querySelector('input[type=search]'),list=body.querySelector('[data-members]'),status=body.querySelector('[role=status]');
@@ -21,7 +21,7 @@ export function openMemberAssignment({anchor,people,records,personId,onAssign}) 
       const q=input.value.trim().toLowerCase();
       const visible=people.filter(p=>[name(p),p.id,p.employeeId].join(' ').toLowerCase().includes(q)).sort((a,b)=>{const rank=p=>recent.includes(p.id)?recent.indexOf(p.id):1000;return rank(a)-rank(b);});
       for(const person of visible){
-        const button=document.createElement('button');button.type='button';const avatar=document.createElement('span');avatar.className='miwa-member-avatar';avatar.textContent=name(person).slice(0,1);button.append(avatar,document.createTextNode(name(person)+' · '+person.id+(recent.includes(person.id)?' · 最近使用':'')));button.disabled=busy;
+        const button=document.createElement('button');button.type='button';const avatar=document.createElement('span');avatar.className='miwa-member-avatar';avatar.textContent=name(person).slice(0,1);button.append(avatar,document.createTextNode(name(person)+' · '+person.id+(records.some(r=>r.owner===person.id)?' · 当前负责人':recent.includes(person.id)?' · 最近使用':'')));button.disabled=busy;
         button.onclick=async()=>{
           if(busy)return;
           const changed=records.filter(r=>r.owner&&r.owner!==person.id);

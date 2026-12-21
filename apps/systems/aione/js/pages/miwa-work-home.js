@@ -727,7 +727,7 @@ export async function initMiwaWorkHome(){
     container?.addEventListener("click",e=>{
       const like=e.target.closest("[data-work-like]");if(like){toggleLike(like.dataset.workLike);return;}
       const follow=e.target.closest("[data-work-follow]");if(follow){toggleFollow(follow.dataset.workFollow);return;}
-      const open=e.target.closest("[data-work-open]");if(open){const item=allItems.find(r=>r.id===open.dataset.workOpen);if(item?.metadata?.businessDriven&&/^#\/product-home\?view=entry&id=[\w%-]+$/.test(item.metadata.url||''))location.hash=item.metadata.url;else loadDetail(open.dataset.workOpen).catch(workError);}
+      const open=e.target.closest("[data-work-open]");if(open){const item=allItems.find(r=>r.id===open.dataset.workOpen);if(item?.metadata?.businessDriven&&/^#\/product-home\?view=entry&id=[\w%-]+(?:&tab=sample)?$/.test(item.metadata.url||''))location.hash=item.metadata.url;else loadDetail(open.dataset.workOpen).catch(workError);}
     });
   }
 

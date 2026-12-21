@@ -30,7 +30,7 @@ const labels = {
   'source-found':'找到同款货源', 'entry-complete':'完成商品资料录入',
   'confirm-selection':'确认选品', submit:'提交ERP', 'erp-result':'ERP建档结果',
 };
-export async function recordSelectionWork(c, record, action, { personId = null, detail = {}, occurrence } = {}) {
+export async function recordSelectionWork(c, record, action, { personId = null, detail = {}, occurrence, workItemId = null } = {}) {
   if (!labels[action]) return;
   if (action === 'confirm-selection' && record.selection_workspace?.status !== 'confirmed') return;
   const key = occurrence || (['pool-assign','pool-claim'].includes(action) ? String(record.record_version) : 'first');
@@ -43,10 +43,10 @@ export async function recordSelectionWork(c, record, action, { personId = null, 
     (id,person_id,related_object_type,related_object_id,evidence_type,action_code,result_code,summary,payload,work_item_id)
     VALUES($1,$2,'product_opportunity',$3,'business_operation',$4,$5,$6,
       $7::jsonb || jsonb_build_object('businessDate',(now() AT TIME ZONE 'Asia/Tokyo')::date,'completedAt',now()),
-      (SELECT id FROM work_items WHERE id='selection-research:'||$3))
+      (SELECT id FROM work_items WHERE id=COALESCE($8,'selection-research:'||$3)))
     ${conflict}`, [id, personId, record.id, action,
     detail.status || 'completed', labels[action], JSON.stringify({
       selectionNo:record.selection_no, itemCode:record.selection_workspace?.data?.item_code || null,
       actorKind:personId ? 'human' : 'system', timeZone:'Asia/Tokyo', result:detail,
-    })]);
+    }), workItemId]);
 }

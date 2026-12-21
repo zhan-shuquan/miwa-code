@@ -649,12 +649,17 @@ router.get("/work-home/notices", async (req, res, next) => {
     const {personId} = getRequestContext(req);
     if (!personId) return res.status(401).json({error:"authenticated_actor_required"});
     const {rows} = await pool.query(`SELECT e.id,e.action,e.created_at,e.detail,p.selection_no,
-      p.owner_person_id,p.archived_at,p.id AS selection_id
+      p.owner_person_id,p.archived_at,p.id AS selection_id,sw.owner_person_id AS sample_buyer,sw.status AS sample_status
       FROM selection_workspace_events e JOIN product_opportunities p ON p.id=e.selection_id
-      WHERE e.action IN ('pool-assign','pool-return','pool-abandon','pool-archive','archive','restore')
+      LEFT JOIN work_items sw ON sw.id='selection-sample-purchase:'||p.id
+      WHERE e.action IN ('pool-assign','pool-return','pool-abandon','pool-archive','archive','restore','sample-purchase-task')
       AND (e.detail->>'owner'=$1 OR e.detail->>'previousOwner'=$1)
       ORDER BY e.created_at DESC,e.id DESC LIMIT 100`, [personId]);
-    res.set('Cache-Control','no-store').json({personId,items:rows.map(r=>({
+    res.set('Cache-Control','no-store').json({personId,items:rows.map(r=>r.action==='sample-purchase-task'?{
+      id:'sample-purchase:'+r.id,createdAt:r.created_at,level:'normal',requiresAck:false,
+      title:'样品采购任务更新：'+r.selection_no,summary:'采购需求与原样品资料同步；原选品任务保持独立。',source:'样品采购',
+      url:r.sample_buyer===personId&&!r.archived_at&&!['cancelled','blocked'].includes(r.sample_status)?'#/product-home?view=entry&id='+encodeURIComponent(r.selection_id)+'&tab=sample':null,
+    }:({
       id:'selection-assignment:'+r.id,createdAt:r.created_at,level:'normal',requiresAck:false,
       title:r.action==='pool-assign' && r.detail.owner===personId ? '收到选品任务：'+r.selection_no : '选品责任已变更：'+r.selection_no,
       summary:r.owner_person_id===personId ? '请进入选品工作台处理，业务结果自动关联工作记录。' : '已转交或取消，历史工作贡献保留。',

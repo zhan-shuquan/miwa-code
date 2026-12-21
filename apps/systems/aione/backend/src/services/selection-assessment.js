@@ -1,3 +1,4 @@
+import {syncSamplePurchaseTask,protectPurchasedSample} from './sample-purchase-task.js';
 import {fingerprint} from './selection-intake-contract.js';
 import {validateMarketExtras} from './market-research-contract.js';
 import {validateSampleExtras} from './sample-testing-contract.js';
@@ -34,7 +35,7 @@ export function mountSelectionAssessment(router,{run,tx,row,view,config,event,ac
    if(r.archived_at){const e=Error('归档记录只读');e.statusCode=409;throw e;}
    if(r.record_version!==Number(req.body.version)){const e=Error('记录已被修改，请重新打开后保存');e.statusCode=409;throw e;}
    const snapshot=await config('erp'),rules=assessmentRules(snapshot),old=assessmentValue(ws,rules);
-   const next=validateAssessment(req.body.value,old,researchChannels(snapshot),rules,ws.researchAssetIds||[],{assetIds:ws.sampleAssetIds||[],data:ws.data,methods:snapshot.settings.logistics.filter(m=>m.enabled),packaging:snapshot.settings.fees.filter(f=>f.enabled&&f.category==='中国包装').map(f=>f.fee_key)});
+   const next=validateAssessment(req.body.value,old,researchChannels(snapshot),rules,ws.researchAssetIds||[],{assetIds:ws.sampleAssetIds||[],data:ws.data,erpSkus:ws.erpResult?.skus||[],methods:snapshot.settings.logistics.filter(m=>m.enabled),packaging:snapshot.settings.fees.filter(f=>f.enabled&&f.category==='中国包装').map(f=>f.fee_key)});
    for(const check of old.sample.customChecks.filter(c=>!next.sample.customChecks.some(n=>n.id===c.id))){
     const evidenceId='selection-work:'+fingerprint([r.id,'sample-tested',check.id].join(':'));
     if((await c.query('SELECT id FROM work_evidence WHERE id=$1',[evidenceId])).rowCount)invalid('该项目有历史测试成果，不能删除');
@@ -45,18 +46,33 @@ export function mountSelectionAssessment(router,{run,tx,row,view,config,event,ac
     if(chosen&&chosen!==old.sample[key]&&chosen!==person(req)){
      if(!canAssign(req)||(await employees.eligible()).every(e=>e.id!==chosen)){const e=Error('无权调整样品负责人或采购人员');e.statusCode=403;throw e;}
     }
-    if(!chosen)next.sample[key]=old.sample[key]||person(req)||actor(req);
+    // An unassigned purchase stays unassigned; saving is not an assignment.
    }
+   // Existing config storage; opt-in, never infer a buyer from the person saving.
+   // The preset is applied only after ordinary assignment validation, and only
+   // for an active buyer who already has access to this business object.
+   const grants=(await c.query("SELECT value FROM selection_workspace_config WHERE key='pool-grants'")).rows[0]?.value||{};
+   if(next.sample.required&&!next.sample.buyer&&!old.sample.buyer){
+    const preset=(await c.query("SELECT value FROM selection_workspace_config WHERE key='sample-purchase-responsibility'")).rows[0]?.value;
+    const buyer=preset?.enabled===true&&preset?.buyerPersonId;
+    if(buyer&&(await employees.eligible()).some(e=>e.id===buyer)&&(buyer===r.owner_person_id||grants[buyer]?.manage===true))next.sample.buyer=buyer;
+   }
+   protectPurchasedSample(old.sample,next.sample);
    const employeeName=(await employees.eligible()).find(e=>e.id===person(req))?.display_name||'';
    applySampleAction(next.sample,old.sample,req.body.sampleAction,{id:person(req)||actor(req),name:employeeName});
    const cleanOld={market:old.market,sample:{...old.sample},rationale:old.rationale};delete cleanOld.sample.testedBy;delete cleanOld.sample.testedAt;
-   if(typeof ws.assessments?.market?.required==='boolean'&&isDeepStrictEqual(cleanOld,next))return view(r);
+   const eligibleBuyer=!!next.sample.buyer&&(await employees.eligible()).some(e=>e.id===next.sample.buyer)&&(next.sample.buyer===r.owner_person_id||grants[next.sample.buyer]?.manage===true);
+   if(typeof ws.assessments?.market?.required==='boolean'&&isDeepStrictEqual(cleanOld,next)){
+    await syncSamplePurchaseTask(c,r,person(req),{eligibleBuyer});
+    return view(r);
+   }
    const now=new Date().toISOString(),changedTest=!isDeepStrictEqual({...old.sample,testedBy:undefined,testedAt:undefined},{...next.sample,testedBy:undefined,testedAt:undefined});
    const sample={...next.sample,...(old.sample.testedBy?{testedBy:old.sample.testedBy,testedAt:old.sample.testedAt}:{}),...(changedTest?{testedBy:actor(req),testedAt:now}:{})};
    const assessments={schemaVersion:1,market:next.market,sample,createdBy:ws.assessments?.createdBy||actor(req),createdAt:ws.assessments?.createdAt||now,updatedBy:actor(req),updatedAt:now};
    const updated=(await c.query('UPDATE product_opportunities SET selection_workspace=$2,record_version=record_version+1,updated_at=now() WHERE id=$1 RETURNING *',[r.id,JSON.stringify({...ws,assessments,data:next.rationale===String(ws.data.selectionRationale||'')?ws.data:{...ws.data,selectionRationale:next.rationale}})])).rows[0];
    await event(c,req,updated,'update-assessments',{market:!isDeepStrictEqual(old.market,next.market),sample:changedTest});
-   const work=async(action,occurrence,detail={})=>recordSelectionWork(c,updated,action,{personId:person(req),occurrence,detail});
+   await syncSamplePurchaseTask(c,updated,person(req),{eligibleBuyer});
+   const work=async(action,occurrence,detail={})=>recordSelectionWork(c,updated,action,{personId:person(req),occurrence,detail,workItemId:action==='sample-purchased'?'selection-sample-purchase:'+r.id:null});
    for(const competitor of next.market.competitors)if(!old.market.competitors.some(v=>v.id===competitor.id))await work('competitor-added',competitor.id,{competitorId:competitor.id});
    if(next.market.recommendation!=='待调研'&&old.market.recommendation==='待调研')await work('market-completed','first',{conclusion:next.market.recommendation});
    for(const sampleAction of next.sample.lifecycle.events.filter(e=>!old.sample.lifecycle.events.some(previous=>previous.id===e.id))){const action={'purchase-confirmed':'sample-purchased','receipt-confirmed':'sample-received','inspection-confirmed':'sample-inspected','test-confirmed':'sample-completed','retest-confirmed':'sample-rechecked','return-requested':'sample-return-requested','return-shipped':'sample-return-shipped','refund-received':'sample-refund-received','disposition-completed':'sample-disposition-completed'}[sampleAction.type];if(!action||sampleAction.correctionOf||sampleAction.automatic&&old.sample.lifecycle.events.some(e=>e.type===sampleAction.type)||!sampleAction.date&&['purchase-confirmed','receipt-confirmed'].includes(sampleAction.type))continue;await work(action,['return-shipped','refund-received'].includes(sampleAction.type)?sampleAction.cycle:['purchase-confirmed','receipt-confirmed','inspection-confirmed'].includes(sampleAction.type)?'first':sampleAction.id,{sampleAction});}

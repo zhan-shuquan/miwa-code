@@ -1,5 +1,5 @@
 import {sameTestName,sampleCheckUsed} from '../../../js/services/sample-test-links.js';
-import {SAMPLE_RULES,sampleDefaults} from '../../../js/services/sample-testing.js';
+import {SAMPLE_RULES,sampleDefaults,sampleSkuOptions} from '../../../js/services/sample-testing.js';
 import {SAMPLE_GOALS,SAMPLE_DISPOSITIONS} from '../../../js/services/sample-lifecycle.js';
 const fail=message=>{const e=Error(message);e.statusCode=400;throw e;};
 const text=(v,max=4000)=>String(v??'').slice(0,max);
@@ -9,7 +9,7 @@ const id=v=>{if(!/^[-\w\u4e00-\u9fff]{1,100}$/.test(v||''))fail('样品项目标
 const array=(v,n=100)=>{if(!Array.isArray(v)||v.length>n)fail('样品项目数量超限');return v;};
 const choice=(v,options)=>options.includes(v)?v:fail('样品选项无效');
 const unique=items=>{if(new Set(items.map(x=>x.id)).size!==items.length)fail('样品项目标识重复');return items;};
-export function validateSampleExtras(input,{rules,assetIds=[],previous={},market={},data={},methods=[],packaging=[]}={}){
+export function validateSampleExtras(input,{rules,assetIds=[],previous={},market={},data={},erpSkus=[],methods=[],packaging=[]}={}){
  const s=sampleDefaults(input,data),attachment=v=>{if(v&&!assetIds.includes(v))fail('附件不属于本选品的样品资料');return text(v,100);};
  const detail=v=>({notes:text(v?.notes),assetId:attachment(v?.assetId)});
  const customChecks=unique(array(s.customChecks).map(c=>({id:id(c.id),name:text(c.name,200),status:choice(c.status,rules.checkStatus),...detail(c)})));
@@ -23,7 +23,7 @@ export function validateSampleExtras(input,{rules,assetIds=[],previous={},market
  const allowedMethods=new Set(methods.map(m=>m.method)),historic=new Set(previous.methods||[]);
  const method=v=>allowedMethods.has(v)||historic.has(v)?text(v,200):fail('物流方式未启用');
  const transportQuotes=unique(array(s.transportQuotes,30).map(q=>{const quantity=numeric(q.quantity,true);if(!quantity)fail('物流报价数量应为正整数');const amount=numeric(q.amount),billedKg=numeric(q.billedKg);if((amount!=null||billedKg!=null)&&(!String(q.source||'').trim()||!q.date))fail('人工物流报价或计费重量需要来源及日期');return {id:id(q.id),method:method(q.method),quantity,amount,billedKg,currency:choice(q.currency,['CNY','JPY']),source:text(q.source,1000),date:date(q.date),notes:text(q.notes)};}));
- const skuId=text(s.skuId,200);if(skuId&&!(data.skus||[]).some(k=>String(k.supplierSkuId||k.code||k.id)===skuId)&&skuId!==previous.skuId)fail('实测SKU不属于当前商品');
+ const skuId=text(s.skuId,200);if(skuId&&!sampleSkuOptions(data,erpSkus).some(k=>k.id===skuId)&&skuId!==previous.skuId)fail('实测SKU不属于当前商品');
  const packageMethod=text(s.package.method,200);if(packageMethod&&!packaging.includes(packageMethod)&&packageMethod!==previous.package?.method)fail('包装方式未配置');
  return {goals:[...new Set(array(s.goals,6).map(g=>choice(g,SAMPLE_GOALS)))],goalNotes:text(s.goalNotes),verification:choice(s.verification,['待核实','一致','有差异']),differences:text(s.differences),
  disposition:{type:choice(s.disposition.type,SAMPLE_DISPOSITIONS),...Object.fromEntries(['location','use','retestItems','tracking','notes'].map(k=>[k,text(s.disposition[k])])),...Object.fromEntries(['plannedDate','returnDate','refundDate'].map(k=>[k,date(s.disposition[k])])),returnShipping:numeric(s.disposition.returnShipping),refundAmount:numeric(s.disposition.refundAmount)},

@@ -369,7 +369,7 @@ export function createSelectionWorkspaceRouter(
   mountSelectionAssessment(router,{run,tx,row,view,config,event,actor,person,employees,canAssign:req=>admin(req.aioneIdentity)||req.selectionManager});
   mountMarketReport(router,{run,tx,row,view,pool,config,calculate,event,actor,allowReportSync});
   mountSelectionReport(router,{run,tx,row,view,pool,config,calculate,event,actor,allowReportSync},{kind:'sample',label:'样品测试报告',render:sampleReportHtml,prepare:sampleLogisticsComparison});
-  router.post('/records/:id/sample-logistics',run(async(req,res)=>{const r=await row(req,req.params.id);if(r.record_version!==Number(req.body.version))fail('资料已更新，请重新打开',409);const snapshot=await config('erp'),record=view(r);if(req.body.sample){const prior=record.assessments?.sample||{};const draft=validateSampleExtras(req.body.sample,{rules:snapshot.selectionAssessmentRules||ASSESSMENT_RULES,previous:prior,market:record.assessments?.market||{},assetIds:sampleIds(r),data:record.data,methods:snapshot.settings.logistics.filter(m=>m.enabled),packaging:snapshot.settings.fees.filter(f=>f.enabled&&f.category==='中国包装').map(f=>f.fee_key)});record.assessments={...record.assessments,sample:{...prior,...draft}};}res.json(await sampleLogisticsComparison(record,snapshot,calculate));}));
+  router.post('/records/:id/sample-logistics',run(async(req,res)=>{const r=await row(req,req.params.id);if(r.record_version!==Number(req.body.version))fail('资料已更新，请重新打开',409);const snapshot=await config('erp'),record=view(r);if(req.body.sample){const prior=record.assessments?.sample||{};const draft=validateSampleExtras(req.body.sample,{rules:snapshot.selectionAssessmentRules||ASSESSMENT_RULES,previous:prior,market:record.assessments?.market||{},assetIds:sampleIds(r),data:record.data,erpSkus:record.erpResult?.skus||[],methods:snapshot.settings.logistics.filter(m=>m.enabled),packaging:snapshot.settings.fees.filter(f=>f.enabled&&f.category==='中国包装').map(f=>f.fee_key)});record.assessments={...record.assessments,sample:{...prior,...draft}};}res.json(await sampleLogisticsComparison(record,snapshot,calculate));}));
   router.get(
     "/bootstrap",
     run(async (req, res) => {
@@ -1326,22 +1326,31 @@ export function createSelectionWorkspaceRouter(
             out.push(job);
             continue;
           }
-          if (action === "archive" || action === "restore") {
+          if (action === "archive" || action === "restore" || action === "reject") {
+            if(action==='reject') {
+              if(r.archived_at || !['draft','estimated'].includes(r.selection_workspace.status)) fail('仅未确认且未归档的选品可以正式淘汰',409);
+              const reason=String(req.body.reason||'').trim();
+              if(!reason || reason.length>2000) fail('请填写1至2000字的正式淘汰原因');
+              const decision={result:'rejected',reason,person:person(req),at:new Date().toISOString()};
+              r.selection_workspace={...r.selection_workspace,decision};
+              await c.query('UPDATE product_opportunities SET selection_workspace=$2 WHERE id=$1',[r.id,JSON.stringify(r.selection_workspace)]);
+            }
             await c.query(
-              `UPDATE product_opportunities SET archived_at=${action === "archive" ? "now()" : "NULL"},record_version=record_version+1 WHERE id=$1`,
+              `UPDATE product_opportunities SET archived_at=${action !== "restore" ? "now()" : "NULL"},record_version=record_version+1 WHERE id=$1`,
               [r.id],
             );
             await syncResearchTask(
               c,
-              { ...r, archived_at: action === "archive" ? new Date() : null },
+              { ...r, archived_at: action !== "restore" ? new Date() : null },
               actor(req),
             );
+            if(action!=='restore')await c.query("UPDATE work_items SET status='cancelled',updated_at=now(),metadata=metadata||$2::jsonb WHERE id=$1 AND status IN ('pending','blocked') AND COALESCE((metadata->>'executionStarted')::boolean,false)=false",['selection-sample-purchase:'+r.id,JSON.stringify({cancellationReason:action==='reject'?'选品正式淘汰':'选品归档',cancelledBy:person(req)})]);
             await event(
               c,
               req,
               { ...r, record_version: r.record_version + 1 },
               action,
-              {owner:r.owner_person_id},
+              {owner:r.owner_person_id,...(action==='reject'?{decision:r.selection_workspace.decision}:{})},
             );
             continue;
           }

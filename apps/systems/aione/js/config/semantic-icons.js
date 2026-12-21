@@ -5,6 +5,10 @@
 ======================================== */
 
 const ICON_PATHS = Object.freeze({
+  at: '<circle cx="12" cy="12" r="4"></circle><path d="M16 8v7a2 2 0 0 0 4 0v-3a8 8 0 1 0-4 7"></path>',
+  bookmark: '<path d="M6 3h12v19l-6-4-6 4V3Z"></path>',
+  sample: '<path d="M9 3h6M10 3v7L4 21h16l-6-11V3M7 16h10"></path>',
+  sku: '<path d="m8 5 4-2 4 2v5l-4 2-4-2V5Zm0 0 4 2 4-2M12 7v5M3 14l4-2 4 2v5l-4 2-4-2v-5Zm0 0 4 2 4-2M7 16v5M13 14l4-2 4 2v5l-4 2-4-2v-5Zm0 0 4 2 4-2M17 16v5"></path>',
   like: '<path d="M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"></path>',
   comment: '<path d="M4 4h16v13H9l-5 4V4Z"></path><path d="M7 8h10M7 12h7"></path>',
   filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"></path>',

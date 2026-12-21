@@ -53,7 +53,7 @@ export async function mountPersistentSelection(root, id, scope = "mine", options
       root.classList.toggle('pw-mature',Boolean(id||draft));
       await initSelectionWorkspace(host,id||draft?'entry':'list',{
         api,fetch:request,query:id?new URLSearchParams({id}).toString():'',allowFinalization:mode.isolatedFinalization===true,
-        isolatedList:runtime.isolated,allowCreate:true,allowedListActions:['edit','archive','restore',...(mode.isolatedFinalization?['confirm','submit']:[])],
+        isolatedList:runtime.isolated,allowCreate:true,allowedListActions:['edit','archive','restore','reject',...(mode.isolatedFinalization?['confirm','submit']:[])],
         onNavigate:(view,target)=>{location.hash='#/product-home?'+new URLSearchParams({view:'entry',scope:view==='pool'?'pool':'all',...(view==='entry'&&!target?{new:'1'}:{}),...(target?{id:target}:{})});}
       });
     }catch(e){host.textContent=e.status===401?'请使用本人AIONE账号登录后重试。':e.message;}

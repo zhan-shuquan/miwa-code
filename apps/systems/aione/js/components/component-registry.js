@@ -122,7 +122,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "同一对象卡片与列表呈现",
     "source": "apps/systems/aione/js/components/object-presenter.js",
-    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供；adaptiveFields按对象宽度排版；mountRelatedObject仅引用调用方已核对受权关联图片，不匹配或存储",
+    "contract": "保留renderObjectCards/renderObjectList，字段与动作由调用者提供；adaptiveFields按对象宽度排版；可选business配置提供身份、责任关系、模块深链、指标和时间，不推测完成条件；mountRelatedObject仅引用调用方已核对受权关联图片，不匹配或存储",
     "dependencies": [
       "apps/systems/aione/js/config/semantic-icons.js"
     ],

@@ -1,3 +1,4 @@
+import {selectionModuleValidation,selectionBusinessFacts} from '../services/selection-card-facts.js';
 import {createObjectInteractions} from './object-interactions.js';
 import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
 import {createSelectionCollector} from '../services/selection-collector.js';
@@ -267,7 +268,19 @@ export function createSelectionPoolRouter({
         )
       ).rows;
     const interactionRows=rows.length?(await pool.query("SELECT object_id,reaction_type,person_id FROM public.object_reactions WHERE object_type='product_opportunity' AND object_id=ANY($1::text[]) AND removed_at IS NULL",[rows.map(r=>r.id)])).rows:[];
-    return { items: rows.map(r=>({...publicView(r),interactions:interactionRows.filter(i=>i.object_id===r.id).map(i=>({reaction_type:i.reaction_type,person_id:i.person_id})),...((g.manage || r.owner_person_id===person(req)) ? {data:r.selection_workspace.data,pricing:r.selection_workspace.pricing} : {})})), total, limit, offset, stageCounts: Object.values(stageCounts) };
+    const cardSnapshot=await snapshot();
+    const discoveries=rows.length?(await pool.query('SELECT l.selection_id,d.body FROM discovery_selection_links l JOIN discovery_records d ON d.id=l.record_id WHERE l.selection_id=ANY($1::text[])',[rows.map(r=>r.id)])).rows:[];
+    const evidence=rows.length?(await pool.query("SELECT related_object_id,person_id,action_code,happened_at FROM work_evidence WHERE related_object_type='product_opportunity' AND related_object_id=ANY($1::text[]) AND action_code IN ('source-found','entry-complete','market-completed','sample-completed') ORDER BY happened_at",[rows.map(r=>r.id)])).rows:[];
+    return { items: rows.map(r=>{
+      const item={...publicView(r),interactions:interactionRows.filter(i=>i.object_id===r.id).map(i=>({reaction_type:i.reaction_type,person_id:i.person_id}))};
+      if(g.manage || r.owner_person_id===person(req)){
+        const linked=discoveries.filter(d=>d.selection_id===r.id).map(d=>{try{return typeof d.body==='string'?JSON.parse(d.body):d.body;}catch{return null;}});
+        Object.assign(item,{data:r.selection_workspace.data,pricing:r.selection_workspace.pricing,assessments:r.selection_workspace.assessments,decision:r.selection_workspace.decision,
+          moduleValidation:selectionModuleValidation(r.selection_workspace.data,cardSnapshot),
+          businessFacts:selectionBusinessFacts(linked,evidence.filter(e=>e.related_object_id===r.id))});
+      }
+      return item;
+    }), total, limit, offset, stageCounts: Object.values(stageCounts) };
   }
   router.get(
     "/records",
