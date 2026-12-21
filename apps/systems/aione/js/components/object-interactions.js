@@ -7,13 +7,14 @@ export async function openObjectInteractions({api,object,personId,href,onChanged
  dialog.querySelector('strong').textContent=(labels[mode]||labels.comment)+' · '+object.selectionNo;
  document.body.append(dialog);dialog.showModal();
  const rect=anchor?.getBoundingClientRect();
+ const focusBar=anchor?.closest('.miwa-object-interaction-bar'),focusKind=anchor?.dataset.interaction;
  dialog.style.left=Math.max(8,Math.min(rect?.left||8,window.innerWidth-328))+'px';
  dialog.style.top=Math.max(8,Math.min(rect?.bottom||80,window.innerHeight-440))+'px';
  const position=()=>{const height=dialog.getBoundingClientRect().height;if(!rect)return;const below=window.innerHeight-rect.bottom-8,above=rect.top-8;dialog.style.maxHeight=Math.max(120,Math.max(below,above)-6)+'px';dialog.style.top=(below>=height?rect.bottom+6:Math.max(8,rect.top-Math.min(height,above-6)-6))+'px';};
  const close=()=>{if(!busy)dialog.close();};
  dialog.querySelector('header button').onclick=close;
  dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
- dialog.addEventListener('close',()=>{dialog.remove();anchor?.focus();},{once:true});
+ dialog.addEventListener('close',()=>{dialog.remove();const target=anchor?.isConnected?anchor:[...(focusBar?.querySelectorAll('[data-interaction]')||[])].find(b=>b.dataset.interaction===focusKind);target?.focus();},{once:true});
  dialog.addEventListener('click',e=>{const b=dialog.getBoundingClientRect();if(e.target===dialog&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))close();});
  const host=dialog.querySelector('[data-dialog-body]'),status=document.createElement('p'),thread=document.createElement('div'),form=document.createElement('form');
  status.setAttribute('role','status');thread.className='miwa-object-conversation';
