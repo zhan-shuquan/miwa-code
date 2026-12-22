@@ -570,7 +570,7 @@
 .miwa-object-channel-summary__heading strong { margin-left:auto;font:inherit; }
 .miwa-object-channel-summary__platforms { display:flex;gap:var(--space-2,8px);white-space:nowrap;overflow:hidden;min-width:0;color:var(--text-secondary); }
 .miwa-object-channel-summary__platforms>span { min-width:0;overflow:hidden;text-overflow:ellipsis; }
-.sp .miwa-object-channel-summary--compact { height:28px;min-height:28px;border:0; }
+.sp .miwa-object-table button.miwa-object-channel-summary--compact { height:28px;min-height:28px;border:0; }
 .sp .miwa-object-channel-summary:focus-visible { outline:2px solid var(--miwa-green);outline-offset:-2px; }
 .miwa-member-popover [data-channel-groups] { max-height:min(65vh,520px);overflow:auto;overscroll-behavior:contain; }
 .miwa-member-popover [data-channel-groups] section { border-bottom:1px solid var(--border-default);padding-block:var(--space-2,8px);overflow-wrap:anywhere; }

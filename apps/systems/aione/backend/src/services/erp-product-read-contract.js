@@ -136,7 +136,7 @@ export function publicProduct(p, member) {
   const { allowedMembers: _allowedMembers, ...rest } = p;
   const expose=r=>!r ? {state:'unknown',reason:'无可信责任记录'} : r.visibleTo && !r.visibleTo.includes(member) ? {state:'restricted'} : Object.fromEntries(Object.entries(r).filter(([k])=>k!=='visibleTo'));
   rest.responsibilities=Object.fromEntries(Object.entries(p.responsibilities||{}).map(([k,v])=>[k,expose(v)]));
-  rest.channels=p.channels.map(c=>({...c,listingResponsibility:expose(c.listingResponsibility),operationsResponsibility:expose(c.operationsOverride||c.operationsResponsibility)}));
+  rest.channels=p.channels.map(c=>({...c,listingResponsibility:expose(c.listingResponsibility),operationsResponsibility:expose(c.operationsOverride && c.operationsOverride.state!=='unknown' ? c.operationsOverride : c.operationsResponsibility)}));
   for(const c of rest.channels)delete c.operationsOverride;
   return rest;
 }

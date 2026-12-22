@@ -52,6 +52,7 @@ try{
  assert.equal(selectionContribution(current.products[1],{itemCode:'wrong',contributor:{memberId:'86001'}}).selectionContributor.state,'restricted');
  assert.throws(()=>responsibility({state:'verified',memberId:'86001',source:'ERP-owner',reference:'x'},['store-master']),/来源/);
  assert.equal(publicProduct(current.products[1],'86001').responsibilities.images.memberId,'86001');
+ const fallback=structuredClone(current.products[1]);fallback.channels[0].operationsOverride={state:'unknown'};assert.equal(publicProduct(fallback,'86001').channels[0].operationsResponsibility.source,'store-master');
  checks.push('authorized confirmed selection contributor, not owner/importer; search before paging','25 stores, default/specific/unknown/restricted operations and independent listing task responsibility');
  const path='/catalogue/products/TEST-P002/interactions';
  assert.equal((await req(path)).status,200);
