@@ -222,13 +222,13 @@ export async function initImageProduction(host) {
       allowImport: false,
       allowExport: false,
       searchPlaceholder: "货号 / 选品编号 / 名称 / 员工编号",
-      filterOptions: [
+      filters: [{key:"filter",label:"制作状态",options: [
         { value: "unset", label: "未选择制作方式" },
         ...Object.entries(progress).map(([value, label]) => ({ value, label })),
         { value: "ready", label: "图片已就绪" },
         { value: "not_ready", label: "图片未就绪" },
         { value: "error", label: "异常" },
-      ],
+      ]}],
       onStateChange: () => {
         clearTimeout(debounce);
         debounce = setTimeout(load, 200);
