@@ -13,6 +13,9 @@ export async function initProductHomeCurrent() {
     const {modal}=await import('../../preview/workspace-v11/dialog.js');
     root.innerHTML='<div class="pw-heading" data-page-primary-header><div><h1>商品发现</h1></div><button class="pw-primary" data-add>＋ 添加</button></div><div data-discovery-content></div>';
     await mountPersistentDiscovery(root,{scope:route.scope,modal});
+  }else if(route.view==='images'){
+    const {initImageProduction}=await import('./image-production.js');
+    await initImageProduction(root);
   }else if(route.view==='products'){
     const {initErpProductCatalog}=await import('./erp-product-catalog.js');
     await initErpProductCatalog(root,{id:route.id});

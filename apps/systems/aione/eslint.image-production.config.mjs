@@ -1,0 +1,51 @@
+const globals = Object.fromEntries(
+  [
+    "Buffer",
+    "console",
+    "process",
+    "URL",
+    "URLSearchParams",
+    "AbortController",
+    "AbortSignal",
+    "DOMException",
+    "Blob",
+    "Uint8Array",
+    "setTimeout",
+    "clearTimeout",
+    "setInterval",
+    "clearInterval",
+    "fetch",
+    "crypto",
+    "document",
+    "window",
+    "location",
+    "localStorage",
+    "navigator",
+    "performance",
+    "atob",
+  ].map((k) => [k, "readonly"]),
+);
+export default [
+  {
+    files: ["**/*.js", "**/*.mjs"],
+    languageOptions: { ecmaVersion: 2022, sourceType: "module", globals },
+    rules: {
+      "no-undef": "error",
+      "no-unused-vars": [
+        "error",
+        {
+          args: "none",
+          caughtErrors: "none",
+          varsIgnorePattern: "^_",
+          ignoreRestSiblings: true,
+        },
+      ],
+      "no-unreachable": "error",
+      "no-constant-condition": "error",
+      "no-dupe-args": "error",
+      "no-dupe-keys": "error",
+      "valid-typeof": "error",
+      eqeqeq: ["error", "smart"],
+    },
+  },
+];

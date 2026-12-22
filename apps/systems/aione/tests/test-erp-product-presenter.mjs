@@ -54,3 +54,7 @@ test('listing task popup and sales channel popup have separate responsibilities'
  assert(!sales.includes('listingResponsibility'));assert(sales.includes('operationsResponsibility'));
 });
 
+test('unstarted local image production does not replace existing ERP status',()=>{
+ const p={channels:[],status:'ERP已有状态',imageProduction:{version:0}};
+ assert.equal(productModules(p)[0].status,productModules({...p,imageProduction:undefined})[0].status);
+});

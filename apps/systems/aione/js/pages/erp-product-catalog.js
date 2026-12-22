@@ -30,6 +30,7 @@ export function productModules(p) {
  const labels=[['images','图片制作','product'],['video','视频制作','playCircle'],['listing','商品上架','arrowUp'],['operations','商品运营','analysis']];
  return labels.map(([key,label,icon])=>{let status='待核实',tone='neutral',detail='暂无可信业务状态；本轮不开放执行。';
   if(key==='images'&&p.status){status=p.status;detail='来源：ERP MIWA Design Flow明确状态；不按素材数量推断完成。';tone=/^(Completed|Approved|已完成|已确认)$/.test(status)?'success':/^(Failed|Error|失败|异常)$/.test(status)?'danger':/^(Pending|Running|In Progress|待处理|处理中)$/.test(status)?'warning':'neutral';}
+  if(key==='images'&&p.imageProduction?.version>0){const v=p.imageProduction;status=({pending:'待制作',in_progress:'制作中',awaiting_confirmation:'待确认',completed:'已完成'})[v.progress]||'待核实';tone=v.readiness.generic.usable?'success':'neutral';detail=v.readiness.stale?'扫描或连接已过期，请重新核验':v.readiness.generic.usable?'当前成品已确认并满足通用图片条件':'成品确认与平台图片条件分别核验';}
   if(key==='listing'){const count=p.channels.filter(c=>c.publication==='verified').length;
    if(p.channels.some(c=>c.publication==='failed')){status='存在发布异常';tone='danger';}
    else if(count){status=count+'店有已核实发布记录';tone='neutral';}
@@ -121,7 +122,7 @@ export async function initErpProductCatalog(host,{id='',api=aioneApi}={}) {
   content.addEventListener('click',async event=>{
     const target=event.target.closest('[data-object-action]');if(!target)return;
     const p=rows.find(p=>p.id===target.dataset.objectId);if(!p)return;
-    if(target.dataset.objectAction==='module'){const module=productModules(p).find(m=>m.key===target.dataset.module);openObjectReadPopover(target,module.label,body=>{const state=document.createElement('p'),detail=document.createElement('p'),person=document.createElement('p');state.textContent=module.status;detail.textContent=module.detail;person.textContent='业务责任：'+responsibilityDetail(module.responsibility);body.append(state,detail);if(['images','video'].includes(module.key))body.append(person);else if(module.key==='listing')renderListing(body,p);else renderChannels(body,p);},{signal});return;}
+    if(target.dataset.objectAction==='module'){if(target.dataset.module==='images'&&p.imageProduction){location.hash='#/product-home?view=images&scope=manual&item='+encodeURIComponent(p.itemCode);return;}const module=productModules(p).find(m=>m.key===target.dataset.module);openObjectReadPopover(target,module.label,body=>{const state=document.createElement('p'),detail=document.createElement('p'),person=document.createElement('p');state.textContent=module.status;detail.textContent=module.detail;person.textContent='业务责任：'+responsibilityDetail(module.responsibility);body.append(state,detail);if(['images','video'].includes(module.key))body.append(person);else if(module.key==='listing')renderListing(body,p);else renderChannels(body,p);},{signal});return;}
     if(target.dataset.objectAction==='channels'){openObjectReadPopover(target,'销售渠道 · 全部关联店铺',body=>renderChannels(body,p),{signal});return;}
     if(target.dataset.objectAction==='image'&&p.assets.length)void images.lightbox(p,0,p.assets);
     if(target.dataset.objectAction==='retry-images')thumbs();

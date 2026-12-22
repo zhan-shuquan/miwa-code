@@ -11,6 +11,7 @@ export function createErpProductReadCycle({
   erp,
   api,
   now = Date.now,
+  imageProductionEnabled = false,
 }) {
   let nextSnapshot = 0;
   return async function cycle() {
@@ -77,6 +78,21 @@ export function createErpProductReadCycle({
           }
         }),
       );
+      // Reuse the same bounded read lane and ERP adapter. Scanning never writes files.
+      if (imageProductionEnabled) {
+        try {
+          const {jobs: scans} = await api("/connector/artwork/scans/claim", {});
+          for (const job of scans.slice(0, 1)) {
+            try {
+              const result = await erp("erp-product-read.py", {action:"scan",itemCode:job.itemCode,memberId:job.memberId});
+              if (!result.ok) throw Error("scan_unavailable");
+              await api("/connector/artwork/scans/"+job.id, {leaseToken:job.leaseToken,scan:result.result});
+            } catch {
+              await api("/connector/artwork/scans/"+job.id, {leaseToken:job.leaseToken,error:"scan_unavailable"}).catch(()=>{});
+            }
+          }
+        } catch { /* Scan failures do not change the existing catalogue heartbeat. */ }
+      }
       if (!healthy) nextSnapshot = 0;
       await api("/connector/catalogue/heartbeat", {
         state: healthy ? "online" : "erp_unavailable",
