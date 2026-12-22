@@ -33,7 +33,7 @@ export async function erpProductFixture(){
  }
  const selectionId='00000000-0000-4000-8000-000000000272';products[1].selectionId=selectionId;
  await pool.query(`INSERT INTO product_opportunities(id,title,selection_no,selection_workspace,created_by_person_id,owner_person_id)
- SELECT $1,'【隔离合成】正式商品原选品记录','test261222272',selection_workspace||$2::jsonb,'86002','86001' FROM product_opportunities WHERE id='assignment-test-8'`,[selectionId,{confirmedBy:'86000',confirmedAt:capturedAt,erpResult:{itemCode:'TEST-P002'}}]);
+ SELECT $1,'【隔离合成】正式商品原选品记录','test261222272',jsonb_set(selection_workspace||$2::jsonb,'{data,item_code}',to_jsonb('TEST-P002'::text)),'86002','86001' FROM product_opportunities WHERE id='assignment-test-8'`,[selectionId,{status:'submitted',confirmedBy:'86000',confirmedAt:capturedAt,erpResult:{stage:'item_created',itemCode:'TEST-P002',skuCount:2,skus:[{name:'TEST-P002-0'},{name:'TEST-P002-1'}]}}]);
  await pool.query("UPDATE discovery_selection_links SET selection_id=$1 WHERE selection_id='assignment-test-8'",[selectionId]);
  // Optional private local parameter fixture; no prices/rules copied into production data.
  if(process.env.ERP_PRODUCT_COST_SNAPSHOT){
