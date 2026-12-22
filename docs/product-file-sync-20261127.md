@@ -4,8 +4,8 @@ Status: deployed; acceptance completed in the scopes below, with explicit remain
 
 ## 2026-12-22统一ai目录增量规则
 
-- 新正式商品编号唯一依据：[正式编号定义](product/selection/aione-selection-numbering-standard-v2.md)。历史目录及SKU不变。
-- 现有ERP `custom_selection_directory_map` 新增 `ai: ai`；位于现有商品根目录，不配置第二个同步根、不修改共享权限。实际交付为 `ai/ai000001/ai000001.xlsx`、`SKU.xlsx`、`aione-manifest.json`及原合同图片/附件文件。
+- 经营规则唯一依据：[选品CURRENT](product-freeze/selection-pool-v2.md#2026-12-22-经营者锁定统一正式商品身份与编号当前优先定义)，继承PR #275 `75c7fe765d68ec6e2df1d9f9b86e7ca6a3563006`；编号技术契约见[编号标准](product/selection/aione-selection-numbering-standard-v2.md)。历史真实货号及SKU永久不变。
+- 现有ERP `custom_selection_directory_map` 为 `ai: ai`；本机 `D:\产品(Products)\ai` 对应容器 `/mnt/miwa-products/ai`。Google逻辑入口唯一为共享盘 `美和集团（全球）/06_商品之家/ai`，与选品中心、商品中心平级；不能把原Google“计算机”备份目录误作该共享入口。新商品交付结构为 `ai/实际ai货号/同货号.xlsx`、`SKU.xlsx`、`aione-manifest.json`及原合同图片/附件。
 - 继续调用 `product-file-command.mjs`、`selection-file-contract.js` 和ERP `selection_product_files.prepare/acknowledge`；复用hash、版本、冲突保护和真实ERP SKU回填。
 - Excel必须默认“禁止美工”“禁止上架”，不得因资料自动准备而打开任一授权。继续使用原单商品授权、队列和成品管理。
 - 本轮真实业务仅zsq261212001，由经营者操作；付费范围/预算与乐天目标店铺/发布分别确认。没有实际回执不得记录完成。
@@ -20,9 +20,9 @@ Status: deployed; acceptance completed in the scopes below, with explicit remain
 7. 经营者确认乐天目标店铺、售价、库存/配送及正式发布范围后，使用既有上架流程。
 8. 核对平台实际商品链接、外部ID、SKU和店铺关系，再检查AIONE商品一览回读。记录实际耗时和费用，未知项标为未核实。
 
-## CURRENT — 2026-11-27（续验收详见 cloud-recovery-acceptance-20261127.md）
+## 2026-11-27既有能力及部署证据（版本号为历史快照）
 
-This section supersedes the earlier chronological checkpoints below. They remain evidence of the rollout, not current configuration.
+以下保留成熟能力及历史验收证据。2026-12-22 ai目录规则优先；本节旧发布版本不代表当前生产版本。
 
 - AIONE code commit `d87d137`, ERP commit `64e9a52`. Frontend production `dpl_5PL4Ycpp4myu8jJY6hZzx5p8B1wN` serves the existing `https://aione.miwa-happyhouse.com/` domain. Both changed public JavaScript files match the reviewed source SHA256. No unrelated authentication working-tree changes were deployed.
 - Cloud Run `aione-backend-current-00311-qav` serves 100%, image `sha256:55b8e8cd883ccfa4a0277a593e8d0a03a5b0f4ece784e705620aaada0f4063b3`. Previous `00309-cam` and frontend `dpl_6PnSW7ygVErvs1NJcSDcrrHF3dSm` retained for rollback. No new database migration in this recognition/UI fix.
