@@ -2,6 +2,24 @@
 
 Status: deployed; acceptance completed in the scopes below, with explicit remaining limitations. ERP 8081 remains the sole business backend.
 
+## 2026-12-22统一ai目录增量规则
+
+- 新正式商品编号唯一依据：[正式编号定义](product/selection/aione-selection-numbering-standard-v2.md)。历史目录及SKU不变。
+- 现有ERP `custom_selection_directory_map` 新增 `ai: ai`；位于现有商品根目录，不配置第二个同步根、不修改共享权限。实际交付为 `ai/ai000001/ai000001.xlsx`、`SKU.xlsx`、`aione-manifest.json`及原合同图片/附件文件。
+- 继续调用 `product-file-command.mjs`、`selection-file-contract.js` 和ERP `selection_product_files.prepare/acknowledge`；复用hash、版本、冲突保护和真实ERP SKU回填。
+- Excel必须默认“禁止美工”“禁止上架”，不得因资料自动准备而打开任一授权。继续使用原单商品授权、队列和成品管理。
+- 本轮真实业务仅zsq261212001，由经营者操作；付费范围/预算与乐天目标店铺/发布分别确认。没有实际回执不得记录完成。
+
+### 员工完整上市SOP（沿用现有入口）
+1. AIONE选品与录入打开已有选品，确认当前负责人；需要转交时用原分配操作，保留贡献历史。
+2. 补齐真实规格、SKU、重量、售价及必要资料；保存后核对利润分析，不重复录入原有字段。
+3. 确认选品，由ERP自动预留ai货号；提交ERP仅一次，失败先查现有任务与真实回执，不重新建档。
+4. 核对ERP Item/SKU及商品资料交付状态；在既有商品根目录的ai目录核对同名Excel、SKU表及采购原图。
+5. ERP美和自动化→美工自动化，输入真实货号，核对资料、模板和制作范围；取得独立费用授权后启动，成功图片复用，未知收费结果先核查。
+6. 核对成品规格、文案与图片，按原流程确认采用；采用不代表发布授权。
+7. 经营者确认乐天目标店铺、售价、库存/配送及正式发布范围后，使用既有上架流程。
+8. 核对平台实际商品链接、外部ID、SKU和店铺关系，再检查AIONE商品一览回读。记录实际耗时和费用，未知项标为未核实。
+
 ## CURRENT — 2026-11-27（续验收详见 cloud-recovery-acceptance-20261127.md）
 
 This section supersedes the earlier chronological checkpoints below. They remain evidence of the rollout, not current configuration.
