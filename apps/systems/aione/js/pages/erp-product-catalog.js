@@ -97,6 +97,10 @@ export async function initErpProductCatalog(host,{id='',api=aioneApi}={}) {
     content.querySelector('[data-product-facts]').textContent='ERP身份：'+(p.itemId||'未记录')+' · 材质：'+(p.material||'未记录')+' · 库存单位：'+(p.unit||'未记录');
     renderObjectList(content.querySelector('thead'),content.querySelector('tbody'),p.skus.map(s=>({...s,id:s.itemCode})),{fields:[{key:'itemCode',label:'正式SKU'},{key:'name',label:'名称'},{key:'attributes',label:'规格',value:s=>s.attributes.map(a=>a.name+'：'+a.value).join(' / ')||'未记录'},{key:'cost',label:'采购价 CNY',value:s=>price(s.purchasePriceCny)},{key:'stock',label:'ERP库存',value:stock}]});interactions();thumbs();
   }
+  function renderListing(body,p){
+    const note=document.createElement('p');note.textContent='目标店铺及任务进度待核实；历史发布不代表任务完成。';body.append(note);
+    for(const c of p.channels){const row=document.createElement('section'),title=document.createElement('strong'),person=document.createElement('p'),evidence=document.createElement('p');title.textContent=platformName(c.platform)+' · '+(c.storeName||'店铺名称待核实');person.textContent='上架负责人：'+responsibilityDetail(c.listingResponsibility);evidence.textContent=c.publication==='failed'?'已有发布异常，具体任务及原因待核实':c.publication==='verified'?'存在历史发布证据 · '+date(c.verifiedAt)+'；当前任务验收状态待核实':'无已核实执行回执';row.append(title,person,evidence);body.append(row);}
+  }
   function renderChannels(body,p){
     const container=document.createElement('div');container.dataset.channelGroups='';body.append(container);
     if(!p.channels.length){container.textContent='尚无已核实渠道关联；不代表未上架或未接入。';return;}
@@ -105,9 +109,8 @@ export async function initErpProductCatalog(host,{id='',api=aioneApi}={}) {
         if(safe){const link=document.createElement('a');link.href=safe;link.target='_blank';link.rel='noopener noreferrer';link.textContent=(c.storeName||'店铺名称待核实')+' ↗';h.append(link);}else{h.textContent=(c.storeName||'店铺名称待核实')+' · 链接待核实';}
         text.textContent=publication(c.publication)+' · '+(c.saleState==='active'?'已核实在售':c.saleState==='inactive'?'已核实停售':'当前可售待核实')+' · '+(c.saleState==='active'&&c.prices.length?c.prices.map(v=>price(v.amount)+' '+v.currency).join(' / '):'售价未核实')+' · 预计利润率 '+profitText(c);
         operator.textContent='运营负责人：'+responsibilityDetail(c.operationsResponsibility);row.append(h,text,operator);
-        const extra=document.createElement('details'),label=document.createElement('summary'),facts=document.createElement('p'),listing=document.createElement('p');label.textContent='上架责任、编号、SKU及核实时间';
-        listing.textContent='上架负责人：'+responsibilityDetail(c.listingResponsibility);
-        facts.textContent='外部编号：'+(c.externalId||'未记录')+' · 发布核实：'+date(c.verifiedAt)+' · 在售核实：'+date(c.saleVerifiedAt)+' · SKU：'+(c.skuMappings?.map(m=>m.itemCode+' → '+(m.externalSku||m.sellerSku||'未记录')+'（'+(m.verified?'已核实':'待核实')+'）').join('；')||'待核实');extra.append(label,listing,facts);row.append(extra);container.append(row);
+        const extra=document.createElement('details'),label=document.createElement('summary'),facts=document.createElement('p');label.textContent='外部编号、SKU及核实时间';
+        facts.textContent='外部编号：'+(c.externalId||'未记录')+' · 发布核实：'+date(c.verifiedAt)+' · 在售核实：'+date(c.saleVerifiedAt)+' · SKU：'+(c.skuMappings?.map(m=>m.itemCode+' → '+(m.externalSku||m.sellerSku||'未记录')+'（'+(m.verified?'已核实':'待核实')+'）').join('；')||'待核实');extra.append(label,facts);row.append(extra);container.append(row);
       }
     }
   }
@@ -118,7 +121,7 @@ export async function initErpProductCatalog(host,{id='',api=aioneApi}={}) {
   content.addEventListener('click',async event=>{
     const target=event.target.closest('[data-object-action]');if(!target)return;
     const p=rows.find(p=>p.id===target.dataset.objectId);if(!p)return;
-    if(target.dataset.objectAction==='module'){const module=productModules(p).find(m=>m.key===target.dataset.module);openObjectReadPopover(target,module.label,body=>{const state=document.createElement('p'),detail=document.createElement('p'),person=document.createElement('p');state.textContent=module.status;detail.textContent=module.detail;person.textContent='业务责任：'+responsibilityDetail(module.responsibility);body.append(state,detail);if(['images','video'].includes(module.key))body.append(person);else renderChannels(body,p);},{signal});return;}
+    if(target.dataset.objectAction==='module'){const module=productModules(p).find(m=>m.key===target.dataset.module);openObjectReadPopover(target,module.label,body=>{const state=document.createElement('p'),detail=document.createElement('p'),person=document.createElement('p');state.textContent=module.status;detail.textContent=module.detail;person.textContent='业务责任：'+responsibilityDetail(module.responsibility);body.append(state,detail);if(['images','video'].includes(module.key))body.append(person);else if(module.key==='listing')renderListing(body,p);else renderChannels(body,p);},{signal});return;}
     if(target.dataset.objectAction==='channels'){openObjectReadPopover(target,'销售渠道 · 全部关联店铺',body=>renderChannels(body,p),{signal});return;}
     if(target.dataset.objectAction==='image'&&p.assets.length)void images.lightbox(p,0,p.assets);
     if(target.dataset.objectAction==='retry-images')thumbs();
