@@ -85,7 +85,7 @@
 
 原任务最小扩展：本地独立版本备份保持；仅ai子树通过原rclone身份按已验证Folder ID定向到共享盘；旧云端copy排除ai子树，其余历史目录目标不变。没有第二个定时任务、编号服务或文件保存服务，没有改变共享权限、凭证、删除传播或反向覆盖。脚本来源：ERP仓库 `scripts/runtime/copy-product-drive.ps1`；运行文件SHA256 `241e907f1a97df39a1fb5129a5e0f74d14b6ea74fb84739f4560b1ad23899d5c`。原脚本与配置在现有私有部署目录以 `before-ai-*` 留有回滚副本，不进入Git。当前在途旧任务未被中断，新配置于后续运行使用。
 
-验证：PowerShell语法通过；隔离假执行器捕获3个copy命令（本地备份、共享ai、原历史目录），ai目标ID及旧路径排除正确，无sync/delete。真实现有rclone身份只读访问ai目录成功。空目录可达不等于真实商品资料完整同步；真实Excel/SKU/图片hash仍须在经营者建档后核验。
+验证：PowerShell语法通过；隔离假执行器捕获3个copy命令（本地备份、共享ai、原历史目录），ai目标ID及旧路径排除正确，无sync/delete。真实现有rclone身份只读访问ai目录成功。原定时任务2026-12-22 20:34:57 JST实际将单个非业务标记 `.aione-directory-verification-20261222.txt`（136字节）复制到共享ai目录，Drive回读文件ID `1yTqi7nXt9ppeeAYL1CUJ733Y1_1eW-Ip`；20:35:28只读rclone check得到1 matching file、0 differences，本地MD5 `09ab6e22c8a010e8140433d5a87ab2cf`。未创建正式商品、SKU或制作任务。该目录传输验收不等于清洁布完整资料交付，真实Excel/SKU/图片hash仍须在经营者建档后核验。ERP同步脚本本地提交 `13b64fb`。
 
 ### 编号与历史按需映射的实现边界
 
