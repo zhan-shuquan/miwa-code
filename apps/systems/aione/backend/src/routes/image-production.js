@@ -234,7 +234,7 @@ export function mountImageProduction(router, { pool, tx, person, config }) {
     pool,
     person,
     config,
-    
+
   });
   async function subject(req, id) {
     const member = await access.identity(req);
