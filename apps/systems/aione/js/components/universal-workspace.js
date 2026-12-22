@@ -344,6 +344,12 @@ export function createUniversalWorkspace(parent, options = {}) {
     resetQueryState,
     setCount,
     paginateItems,
+    // Server-paged consumers retain the same toolbar and pagination controls.
+    setRemoteCount(total, count) {
+      setCount(total);
+      const start=total ? (state.page-1)*pageSize+1:0;
+      updatePagination(total,start,total?start+count-1:0,Math.max(1,Math.ceil(total/pageSize)));
+    },
     showState,
     showEmpty,
     showNoResults,

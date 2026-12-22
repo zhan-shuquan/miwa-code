@@ -1,3 +1,4 @@
+import {createErpProductReadCycle} from "./erp-product-read-connector.mjs";
 import {processEmployeePermissions} from './employee-permission-writeback.mjs';
 // Local ERP agent: outbound HTTPS on the Windows host, local Docker stdin only.
 // This leaves the existing ERP network guard and all publishing workers untouched.
@@ -170,6 +171,13 @@ async function once() {
     if(process.env.AIONE_CONNECTOR_ONCE==='1')await cloudCheck;
   }
 }
+// Opt-in independent read lane. No production setting is changed by this branch.
+let stopProductRead = false;
+if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === 'true') {
+  const cycle=createErpProductReadCycle({erp,api});
+  const readLoop=async()=>{await cycle();if(!stopProductRead)setTimeout(readLoop,10000).unref();};
+  void readLoop();
+}
 let consecutiveFailures=0,lastSuccessAt=null;
 do {
   try {
@@ -200,3 +208,5 @@ do {
     ),
   );
 } while (true); // eslint-disable-line no-constant-condition -- continuous connector with explicit exit and recovery breaks
+
+stopProductRead = true;

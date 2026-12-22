@@ -36,7 +36,7 @@ export function objectActionHtml(action, item) {
   if (action.visible && !action.visible(item)) return "";
   if (action.disabled) {
     const label = typeof action.label === "function" ? action.label(item) : action.label;
-    return `<span class="miwa-object-action-disabled" aria-disabled="true">${action.icon ? `<span data-icon="${esc(action.icon)}" aria-hidden="true"></span>` : ""}${esc(label)}</span>`;
+    return `<span class="miwa-object-action-disabled" aria-disabled="true" title="${esc(label)}" aria-label="${esc(label)}">${action.icon ? `<span data-icon="${esc(action.icon)}" aria-hidden="true"></span>` : ""}${action.iconOnly?"":esc(label)}</span>`;
   }
   if (action.groups) {
     const groups=action.groups.map(group=>{const items=group.items.map(child=>objectActionHtml(child,item)).join('');return items?`<section data-action-group="${esc(group.key)}" aria-label="${esc(group.label)}"><small>${esc(group.label)}</small>${items}</section>`:'';}).join('');
@@ -51,4 +51,20 @@ export function objectActionHtml(action, item) {
   const href = typeof action.href === "function" ? action.href(item) : action.href;
   if (href) return `<a href="${esc(href)}" ${action.external ? 'target="_blank" rel="noopener noreferrer"' : ""}>${esc(label || "打开")}</a>`;
   return `<button type="button" class="${action.primary ? "miwa-object-primary" : ""}" data-object-action="${esc(action.key || "action")}" data-object-id="${esc(item.id || "")}">${esc(label || "操作")}</button>`;
+}
+
+// Read-only object facts use the existing anchored dialog styling and native focus handling.
+export function openObjectReadPopover(anchor,title,render,{signal}={}) {
+  const dialog=document.createElement('dialog');dialog.className='miwa-member-popover';
+  const header=document.createElement('header'),label=document.createElement('strong'),close=document.createElement('button'),body=document.createElement('div');
+  label.textContent=title;close.textContent='×';close.setAttribute('aria-label','关闭');body.dataset.dialogBody='';
+  header.append(label,close);dialog.append(header,body);render(body);document.body.append(dialog);
+  const rect=anchor.getBoundingClientRect();dialog.showModal();
+  dialog.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-dialog.offsetWidth-8))+'px';
+  dialog.style.top=Math.max(8,Math.min(rect.bottom,window.innerHeight-dialog.offsetHeight-8))+'px';
+  close.onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{dialog.remove();anchor.focus();},{once:true});
+  dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();});
+  signal?.addEventListener('abort',()=>dialog.close(),{once:true});
+  return dialog;
 }

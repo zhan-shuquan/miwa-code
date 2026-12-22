@@ -24,7 +24,7 @@ export function productBusinessRoute(hash) {
   const center=query.get('center');
   const legacyCenters={'selection-center':'entry','product-center':'products','design-center':'images','publish-center':'listing','operations-center':'operations','profit-center':'entry','sampling-center':'entry'};
   const view=legacyCenters[center]||query.get('view')||'discovery';
-  if(view==='products')return {view:'products',scope:center==='product-center'&&query.get('view')==='2'?'sku':query.get('scope')||'all',create:query.get('new')==='1'};
+  if(view==='products')return {view:'products',id:query.get('id')||'',scope:center==='product-center'&&query.get('view')==='2'?'sku':query.get('scope')||'all',create:query.get('new')==='1'};
   if(view==='pool')return {view:'selection',scope:query.get('scope')||'pool',id:''};
   if(view==='list')return {view:'selection',scope:query.get('scope')||'all',id:''};
   if(view==='entry')return {view:'selection',scope:query.get('scope')||'mine',id:query.get('id')||'',create:!query.has('id')&&query.get('new')==='1'};

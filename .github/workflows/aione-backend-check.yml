@@ -55,6 +55,14 @@ jobs:
         working-directory: .
         run: node tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config tools/aione-release-checks/eslint.config.mjs apps/systems/aione/js/components/adaptive-workspace-toolbar.js apps/systems/aione/js/components/workbook-intake-dialog.js apps/systems/aione/js/components/universal-workspace.js apps/systems/aione/js/components/flow-component.js apps/systems/aione/js/components/object-presenter.js apps/systems/aione/backend/src/services/selection-drive-folder-bindings.js apps/systems/aione/backend/src/http/employee-device-gateway.js apps/systems/aione/js/components/member-assignment-dialog.js apps/systems/aione/js/components/business-workspace-header.js apps/systems/aione/js/components/object-action-controls.js apps/systems/aione/js/components/universal-workspace.js apps/systems/aione/js/config/selection-business-progress.js apps/systems/aione/js/components/object-interactions.js apps/systems/aione/backend/src/routes/object-interactions.js
 
+      - name: Verify ERP formal product read syntax and projection boundaries
+        run: |
+          node --check src/routes/erp-product-read.js
+          node --check scripts/erp-product-read-connector.mjs
+          python3 -m py_compile scripts/erp-product-read.py
+          node --test ../tests/test-erp-product-presenter.mjs
+          node ../../../../tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config ../../../../tools/aione-release-checks/eslint.config.mjs src/routes/erp-product-read.js src/services/erp-product-read-contract.js scripts/erp-product-read-connector.mjs ../js/pages/erp-product-catalog.js
+
       - name: Verify selection loading with 200 records and slow or failed images
         run: node scripts/test-selection-loading-browser.mjs
 

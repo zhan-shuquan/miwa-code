@@ -1,3 +1,4 @@
+import {mountErpProductConnector,mountErpProductReader,createErpSelectionAccess} from "./erp-product-read.js";
 import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
 import {selectionErpWritesEnabled, requireSelectionErpWrites, selectionErpPilot, requireSelectionErpRecord} from '../services/selection-erp-write-policy.js';
 import {ASSESSMENT_RULES} from '../../../js/services/selection-assessment.js';
@@ -145,6 +146,7 @@ export function createSelectionWorkspaceRouter(
       return res.status(401).json({ error: "connector_identity_required" });
     next();
   };
+  if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === "true") mountErpProductConnector(router,{pool,tx,integration});
   const row = async (req, id, c = pool, lock = false) => {
     const r = (
       await c.query(
@@ -350,6 +352,8 @@ export function createSelectionWorkspaceRouter(
   router.use(auth);
   router.get('/employees/me',run(async(req,res)=>res.json(await employees.profile(person(req)))));
   router.use(async(req,res,next)=>{try{await employees.requireActive(req);next();}catch(e){next(e);}});
+  if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === "true") mountErpProductReader(router,{pool,tx,person,config,
+    selectionAccess:createErpSelectionAccess({pool,config,person})});
   mountUploadTransport(router, { pool, tx, actor });
   router.use(async (req, res, next) => {
     try {
