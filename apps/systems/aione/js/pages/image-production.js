@@ -69,7 +69,7 @@ export async function initImageProduction(host) {
     scope = ["manual", "automatic", "finished"].includes(params.get("scope"))
       ? params.get("scope")
       : "manual",
-    id = params.get("item");
+    id = params.get("item") || params.get("id");
   const tabs = () =>
     ["manual", "automatic", "finished"]
       .map(
@@ -193,7 +193,7 @@ export async function initImageProduction(host) {
             r.items.flatMap((p, i) => {
               const a =
                 p.production.scan?.assets.find((a) => a.imageType === "main") ||
-                p.production.scan?.assets[0];
+                p.production.scan?.assets[0] || (!p.production.scan ? p.representative : null);
               return a
                 ? [{ p, a, el: body.querySelectorAll("[data-list-image]")[i] }]
                 : [];
@@ -227,6 +227,7 @@ export async function initImageProduction(host) {
         ...Object.entries(progress).map(([value, label]) => ({ value, label })),
         { value: "ready", label: "图片已就绪" },
         { value: "not_ready", label: "图片未就绪" },
+        { value: "error", label: "异常" },
       ],
       onStateChange: () => {
         clearTimeout(debounce);

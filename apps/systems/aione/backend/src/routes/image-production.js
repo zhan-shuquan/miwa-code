@@ -391,7 +391,7 @@ export function mountImageProduction(router, { pool, tx, person, config }) {
           (scope === "finished" ||
             p.production.mode === "unset" ||
             p.production.mode === scope) &&
-          [p.itemCode, p.name, p.selectionNo, p.owner]
+          [p.itemCode, p.name, p.selectionNo, p.maker?.memberId, p.maker?.name]
             .join(" ")
             .toLowerCase()
             .includes(q),
@@ -402,8 +402,9 @@ export function mountImageProduction(router, { pool, tx, person, config }) {
             ? p.production.readiness.generic.usable
             : filter === "not_ready"
               ? !p.production.readiness.generic.usable
-              : p.production.progress === filter ||
-                p.production.mode === filter,
+              : filter === "error"
+                ? p.mappingConflict || p.production.scan?.unavailable || (p.production.scan && p.production.readiness.stale)
+                : p.production.progress === filter || p.production.mode === filter,
         );
       const page = Number(req.query.page || 0);
       if (!Number.isInteger(page) || page < 0) reject("页码无效");
