@@ -132,8 +132,12 @@ export function authorize(
 export function cacheKey(code, asset, variant, member) {
   return hash(JSON.stringify([code, asset.id, asset.sha256, variant, member, "v1"]));
 }
-export function publicProduct(p) {
+export function publicProduct(p, member) {
   const { allowedMembers: _allowedMembers, ...rest } = p;
+  const expose=r=>!r ? {state:'unknown',reason:'无可信责任记录'} : r.visibleTo && !r.visibleTo.includes(member) ? {state:'restricted'} : Object.fromEntries(Object.entries(r).filter(([k])=>k!=='visibleTo'));
+  rest.responsibilities=Object.fromEntries(Object.entries(p.responsibilities||{}).map(([k,v])=>[k,expose(v)]));
+  rest.channels=p.channels.map(c=>({...c,listingResponsibility:expose(c.listingResponsibility),operationsResponsibility:expose(c.operationsOverride||c.operationsResponsibility)}));
+  for(const c of rest.channels)delete c.operationsOverride;
   return rest;
 }
 
@@ -168,6 +172,23 @@ function stock(value) {
   if(typeof value.quantity !== "number" || !Number.isFinite(value.quantity) || !text(value.unit,80) || !value.unit || value.source !== "ERP Bin.actual_qty") reject("库存口径无效");
   return {quantity:value.quantity,unit:value.unit,source:value.source};
 }
+// Read facts only. Missing evidence never falls back to ERP owner/creator/operator.
+export function responsibility(value, sources) {
+ if(value==null)return {state:'unknown',reason:'无可信责任记录'};
+ if(!['verified','unassigned','unknown','conflict','restricted'].includes(value.state))reject('责任状态无效');
+ const visibleTo=value.visibleTo==null?null:list(value.visibleTo,2000);
+ if(visibleTo?.some(v=>!/^\d{3,12}$/.test(v)))reject('责任可见范围无效');
+ if(value.state!=='verified')return {state:value.state,reason:optionalText(value.reason),...(visibleTo?{visibleTo}:{})};
+ if(!/^\d{3,12}$/.test(value.memberId)||!sources.includes(value.source)||!text(value.reference,160)||!value.reference)reject('责任事实缺少明确来源');
+ return {state:'verified',memberId:value.memberId,name:optionalText(value.name),source:value.source,reference:value.reference,at:date(value.at),...(visibleTo?{visibleTo}:{})};
+}
+export function selectionContribution(p, linked) {
+ const result={...p,selectionId:null,selectionNumber:null,selectionContributor:{state:p.selectionId?'restricted':'unknown',reason:p.selectionId?'原选品关联不可核实或无访问权':'无已核实选品关联'}};
+ if(!linked||linked.itemCode!==p.itemCode)return result;
+ result.selectionId=p.selectionId;result.selectionNumber=linked.selectionNumber;
+ result.selectionContributor=responsibility(linked.contributor,['selection-workspace.confirmedBy']);
+ return result;
+}
 function productFacts(p) {
   const skuIds = new Set();
   const skus = list(p.skus || [], 1000).map(s => {
@@ -194,10 +215,14 @@ function productFacts(p) {
       saleState:c.saleState,verifiedAt,saleVerifiedAt,saleSource:c.saleSource === "verified-platform-readback" ? c.saleSource:null,
       skuMappings:list(c.skuMappings || [],1000).map(m=>{if(!text(m.id,100)||!m.id||(!skuIds.has(m.itemCode)&&m.itemCode!==p.itemCode)||typeof m.verified!=='boolean')reject('平台SKU关联无效');const at=date(m.verifiedAt);if(m.verified&&!at)reject('平台SKU缺少核实时间');return {id:m.id,itemCode:m.itemCode,externalSku:optionalText(m.externalSku),sellerSku:optionalText(m.sellerSku),verified:m.verified,verifiedAt:at};}),
       externalId:optionalText(c.externalId),url:c.publication === "verified" ? productSaleUrl(safeUrl(c.url),c.platform):null,prices,
+      listingResponsibility:responsibility(c.listingResponsibility,['listing-task']),
+      operationsResponsibility:responsibility(c.operationsResponsibility,['store-master']),
+      operationsOverride:c.operationsOverride?responsibility(c.operationsOverride,['product-store-assignment']):null,
       estimatedProfit:channelProfit(c,prices,skus)};
   });
   return {itemId:optionalText(p.itemId,140),category:optionalText(p.category),brand:optionalText(p.brand),unit:optionalText(p.unit,80),
     material:optionalText(p.material,500),createdAt:date(p.createdAt),selectionNumber:optionalText(p.selectionNumber,100),
+    responsibilities:{images:responsibility(p.responsibilities?.images,['design-task']),video:responsibility(p.responsibilities?.video,['video-task'])},
     skus,skuCount:skus.length,purchasePriceCny:amount(p.purchasePriceCny),stock:stock(p.stock),channels,
     // These facts are deliberately not inferred from files, arbitrary tasks or a successful sync.
     progress:{images:"unknown",listing:channels.length && channels.every(c=>c.publication === "verified") ? "verified" : "unknown",operations:"unknown"},
@@ -222,7 +247,7 @@ export function queryProducts(products, member, query = {}) {
   if(!["code","name","created"].includes(sort)||!["asc","desc"].includes(order)) reject("排序无效");
   const category=String(query.category || ""),brand=String(query.brand || "");
   const visible=products.filter(p=>p.allowedMembers.includes(member));
-  const selected=visible.filter(p=>(!category||p.category===category)&&(!brand||p.brand===brand)&&(!q||[p.itemCode,p.name,...p.skus.map(s=>s.itemCode)].some(v=>v.toLowerCase().includes(q))));
+  const selected=visible.filter(p=>(!category||p.category===category)&&(!brand||p.brand===brand)&&(!q||[p.itemCode,p.name,...(p.selectionContributor?.state==='verified'?[p.selectionContributor.memberId,p.selectionContributor.name||'']:[]),...p.skus.map(s=>s.itemCode)].some(v=>v.toLowerCase().includes(q))));
   const field={code:"itemCode",name:"name",created:"createdAt"}[sort],direction=order === "desc" ? -1:1;
   selected.sort((a,b)=>direction*(String(a[field]||"").localeCompare(String(b[field]||""),"en") || a.itemCode.localeCompare(b.itemCode,"en")));
   return {total:selected.length,page,pageSize,items:selected.slice(page*pageSize,(page+1)*pageSize),

@@ -48,6 +48,26 @@ def inventory(item):
 def money(value):
     return float(value) if value is not None else None
 
+def design_responsibility(code, permitted):
+    # Frappe native assignment on the exact current Design Task, not Flow.actor/owner.
+    unknown=dict(state='unknown',reason='缺少明确素材任务分配记录')
+    if not frappe.db.exists('DocType','MIWA Design Flow'):return unknown
+    flows=frappe.get_all('MIWA Design Flow',filters={'item_code':code},fields=['task'])
+    tasks=set(r.task for r in flows if r.task)
+    if len(tasks)>1:return dict(state='conflict',reason='存在多个制作任务，当前责任待核实')
+    if not tasks:return unknown
+    task=next(iter(tasks))
+    people=set(frappe.get_all('ToDo',filters={'reference_type':'MIWA Design Task','reference_name':task,'status':'Open'},pluck='allocated_to'))
+    if not people:return dict(state='unassigned',reason='当前素材任务没有有效原生分配')
+    from miwa_ai.employee_master import MEMBER_FIELD
+    members=set()
+    for user in people:
+        matches=frappe.get_all('Employee',filters={'user_id':user},fields=[MEMBER_FIELD])
+        if len(matches)!=1 or not matches[0].get(MEMBER_FIELD):return unknown
+        members.add(str(matches[0][MEMBER_FIELD]))
+    if len(members)!=1:return dict(state='conflict',reason='当前任务有多位受派人员，未确定单一责任人')
+    return dict(state='verified',memberId=next(iter(members)),source='design-task',reference=task,visibleTo=permitted)
+
 def channels(item_names):
     if not frappe.db.exists('DocType','MIWA Platform Product'):return []
     rows=frappe.get_all('MIWA Platform Product',filters={'item':['in',item_names]},fields=['name','store','sync_status','remote_product_id','product_url','publish_state','last_synced_at'],order_by='name')
@@ -68,7 +88,9 @@ def channels(item_names):
         entry=dict(id=r.name,platform=store.platform,storeId=store.name,storeName=store.store_name,
           publication='verified' if verified else 'failed' if r.sync_status in ('Failed','Conflict') else 'pending' if r.sync_status in ('Pending','Running') else 'unknown',
           saleState='unknown',saleVerifiedAt=None,saleSource=None,verifiedAt=stamp(r.last_synced_at) if verified else None,
-          externalId=r.remote_product_id or None,url=None,prices=[],skuMappings=mappings)
+          externalId=r.remote_product_id or None,url=None,prices=[],skuMappings=mappings,
+          operationsResponsibility=dict(state='unknown',reason='现有店铺主数据没有已核实的运营责任字段'),
+          listingResponsibility=dict(state='unknown',reason='现有发布关系没有明确上架任务责任记录'))
         # Publication prices are not current sale prices. Keep them labelled separately in future consumers.
         if verified and r.product_url==state.get('url') and str(r.product_url).startswith('https://'):
             entry['url']=r.product_url
@@ -130,7 +152,7 @@ def snapshot(employees):
         products.append(dict(itemId=item.name,itemCode=item.item_code,name=item.item_name or item.item_code,
           category=item.get('item_group'),brand=item.get('brand'),unit=item.get('stock_uom'),material=item.get('custom_主要材质1'),
           createdAt=stamp(item.creation),selectionId=selection,selectionNumber=item.get('custom_miwa_selection_no'),
-          ownerMemberId=owner,allowedMembers=permitted,status=(frappe.db.get_value('MIWA Design Flow',{'item_code':item.item_code},'status') if frappe.db.exists('DocType','MIWA Design Flow') else None),taskStatuses=[],skus=skus,
+          ownerMemberId=owner,allowedMembers=permitted,responsibilities=dict(images=design_responsibility(item.item_code,permitted),video=dict(state='unknown',reason='未接入明确视频任务责任记录')),status=(frappe.db.get_value('MIWA Design Flow',{'item_code':item.item_code},'status') if frappe.db.exists('DocType','MIWA Design Flow') else None),taskStatuses=[],skus=skus,
           purchasePriceCny=purchase,stock=total,channels=channels([item.name]+[v.name for v in variants]),assets=representative(item.item_code)))
     return dict(schemaVersion=1,capturedAt=datetime.now(timezone.utc).isoformat(),products=products)
 

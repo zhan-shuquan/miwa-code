@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {erpProductFixture} from './erp-product-read-fixture.mjs';
-import {validateSnapshot,authorizeFresh,queryProducts,cacheKey} from '../src/services/erp-product-read-contract.js';
+import {validateSnapshot,authorizeFresh,queryProducts,cacheKey,publicProduct,selectionContribution,responsibility} from '../src/services/erp-product-read-contract.js';
 import {createErpProductReadCycle} from './erp-product-read-connector.mjs';
 const f=await erpProductFixture(),server=f.app.listen(0,'127.0.0.1');await once(server,'listening');
 const base='http://127.0.0.1:'+server.address().port+'/api/v1/selection-workspace';
@@ -40,6 +40,19 @@ try{
  assert.equal((await req('/catalogue/products?sort=not-allowed')).status,400);
  const pages=[];for(let page=0;page<4;page++)pages.push(...(await req('/catalogue/products?page='+page)).body.items.map(p=>p.itemCode));assert.equal(new Set(pages).size,80);
  checks.push('80-product stable paging/search/filter','two identities and disabled employee','SKU identity and same-store dedup','zero/unknown and sale evidence','readonly methods');
+ const linked=(await req('/catalogue/products/TEST-P002',{member:'86001'})).body.product;
+ assert.equal(linked.ownerMemberId,'86001');assert.equal(linked.selectionContributor.memberId,'86000');assert.equal(linked.selectionNumber,'test261222272');
+ assert.equal((await req('/catalogue/products?q=86000',{member:'86001'})).body.total,1);
+ assert.equal((await req('/catalogue/products?q=86001',{member:'86001'})).body.total,0);
+ const many=(await req('/catalogue/products/TEST-P008',{member:'86001'})).body.product;
+ assert.equal(many.channels.length,25);assert.equal(many.channels[0].operationsResponsibility.memberId,'86000');assert.equal(many.channels[0].listingResponsibility.memberId,'86001');
+ assert.equal(many.channels[1].operationsResponsibility.source,'product-store-assignment');assert.equal(many.channels[3].operationsResponsibility.state,'restricted');assert(!('memberId' in many.channels[3].operationsResponsibility));assert(!JSON.stringify(many).includes('visibleTo'));
+ assert.equal((await req('/catalogue/products/TEST-P008')).body.product.channels[3].operationsResponsibility.memberId,'86000');
+ assert.equal(selectionContribution({...current.products[1],selectionId:null},null).selectionContributor.state,'unknown');
+ assert.equal(selectionContribution(current.products[1],{itemCode:'wrong',contributor:{memberId:'86001'}}).selectionContributor.state,'restricted');
+ assert.throws(()=>responsibility({state:'verified',memberId:'86001',source:'ERP-owner',reference:'x'},['store-master']),/来源/);
+ assert.equal(publicProduct(current.products[1],'86001').responsibilities.images.memberId,'86001');
+ checks.push('authorized confirmed selection contributor, not owner/importer; search before paging','25 stores, default/specific/unknown/restricted operations and independent listing task responsibility');
  const path='/catalogue/products/TEST-P002/interactions';
  assert.equal((await req(path)).status,200);
  for(const member of ['86000','86001'])for(const kind of ['like','follow','favorite']){

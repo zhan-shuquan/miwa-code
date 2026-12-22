@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {renderObjectCards,businessModulesHtml} from '../js/components/object-presenter.js';
-import {channelSummary,productModules,profitText} from '../js/pages/erp-product-catalog.js';
+import {channelSummary,productModules,profitText,projection,channelsHtml,responsibilityText} from '../js/pages/erp-product-catalog.js';
 import {productBusinessRoute} from '../js/config/selection-navigation.js';
 test('formal product uses the existing presenter with read-only modules and escaped fields',()=>{
  const host={innerHTML:''};renderObjectCards(host,[{id:'ERP-1',name:'<script>bad</script>'}],{variant:'product',title:p=>p.name,number:p=>p.id,href:()=> '#/product-home?view=products&id=ERP-1',detailLabel:'查看正式商品',mediaAction:'image',business:()=>({readOnly:true,subtitle:'分类 · SKU 2',relations:[{label:'商品负责人',person:'86001'}],modules:[{key:'listing',label:'商品上架',status:'待核实'}],metrics:[{label:'库存',value:0}],time:'建档未记录'})});
@@ -27,4 +27,19 @@ test('verified product URLs reject internal paths and platform homepages', async
  assert.equal(productSaleUrl('https://shop.tiktok.com/view/product/123456','TikTok Shop'),'https://shop.tiktok.com/view/product/123456');
  assert.deepEqual(profitRange([{min:0,max:0,status:'estimated',covered:1,total:1},{min:10,max:20,status:'partial',covered:1,total:2}]),{status:'partial',min:0,max:20,covered:2,total:3});
  assert.equal(profitRange([null]).status,'pending');
+});
+
+test('media-aside has one metric block; selection stays default',()=>{
+ const p={id:'ERP1',itemCode:'ERP1',name:'长名称',category:'分类',brand:'品牌',skuCount:2,channels:[],selectionContributor:{state:'verified',memberId:'86000'},ownerMemberId:'86001'};
+ const host={innerHTML:''};renderObjectCards(host,[p],{variant:'product',title:p=>p.name,business:projection});
+ assert(host.innerHTML.includes('miwa-object-card--media-aside'));assert.equal((host.innerHTML.match(/miwa-object-business__metrics--two/g)||[]).length,1);
+ assert(host.innerHTML.includes('选品人'));assert(!host.innerHTML.includes('86001'));assert(!host.innerHTML.includes('分配'));
+ assert.deepEqual(projection(p).metrics.map(m=>m.label),['采购价 CNY','ERP库存','在售价格 JPY','预计利润率']);
+ const original={innerHTML:''};renderObjectCards(original,[p],{variant:'product',business:()=>({relations:[],modules:[],metrics:[]})});assert(!original.innerHTML.includes('media-aside'));
+});
+test('one summary for 1/3/10/25 stores and all platforms; same list aggregate',()=>{
+ for(const count of [1,3,10,25]){const p={itemCode:'X',channels:Array.from({length:count},(_,i)=>({platform:['Rakuten','Amazon','TikTok Shop','Yahoo','Shopify','Other'][i%6],storeId:String(i),publication:'unknown'}))};
+ const html=channelsHtml(p),list=channelsHtml(p,true);assert.equal((html.match(/<button/g)||[]).length,1);assert.equal((html.match(/miwa-object-channel-summary__platforms/g)||[]).length,1);assert(html.includes(count+'店'));assert(list.includes(count+'店'));assert(!list.includes('__platforms'));if(count>=10)assert(html.includes('其他 +4'));
+ }
+ assert.equal(responsibilityText({state:'restricted',memberId:'86000'}),'受限');assert.equal(responsibilityText({state:'unassigned'}),'未分配');
 });

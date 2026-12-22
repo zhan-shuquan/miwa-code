@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import express from 'express';
 import sharp from 'sharp';
-import {mountErpProductConnector,mountErpProductReader} from '../src/routes/erp-product-read.js';
+import {mountErpProductConnector,mountErpProductReader,createErpSelectionAccess} from '../src/routes/erp-product-read.js';
 import {validateSnapshot} from '../src/services/erp-product-read-contract.js';
 export async function erpProductFixture(){
  if(process.env.NODE_ENV==='production')throw Error('Local isolated fixture only');
@@ -17,10 +17,24 @@ export async function erpProductFixture(){
  const products=Array.from({length:80},(_,i)=>{
    const code='TEST-P'+String(i+1).padStart(3,'0'),owner=i%2?'86001':'86000';
    const channel=(n,platform='Rakuten')=>({id:code+'-'+platform+'-listing-'+n,platform,storeId:platform+'-shop-'+n,storeName:'【隔离】'+(n===1?'幸せ屋':'PrimeLife'),publication:n===1?'verified':'pending',verifiedAt:n===1?capturedAt:null,saleState:n===1?'active':'unknown',saleVerifiedAt:n===1?capturedAt:null,saleSource:n===1?'verified-platform-readback':null,externalId:'SYNTHETIC-'+code+'-'+n,url:n===1&&platform==='Rakuten'?'https://item.rakuten.co.jp/isolated-preview/'+code.toLowerCase()+'/':null,prices:n===1?[{sku:code+'-0',amount:i===0?0:1000+i*10,currency:'JPY'},...(i%3?[{sku:code+'-1',amount:1200+i*10,currency:'JPY'}]:[])]:[]});
-   return {itemId:code,itemCode:code,name:'【隔离合成】'+(i===3?'长名称便携式多功能家居整理收纳商品用于验证多列完整信息与换行':'正式商品样例 '+(i+1)),category:i%2?'合成家居':'合成小家电',brand:i%3?'合成品牌':null,unit:'Nos',createdAt:i===4?null:capturedAt,selectionId:null,ownerMemberId:i===4?null:owner,allowedMembers:['86000',...(owner==='86001'?['86001']:[])],status:null,taskStatuses:[],assets:i%4===0?[]:[{id:code+'-asset',taskId:'',filename:code+'.png',imageType:'gallery',reviewStatus:'隔离样例',sha256:hash,order:0,approved:false,current:true,revision:0}],
+   return {itemId:code,itemCode:code,name:'【隔离合成】'+(i===3?'长名称便携式多功能家居整理收纳商品用于验证多列完整信息与换行':'正式商品样例 '+(i+1)),category:i%2?'合成家居':'合成小家电',brand:i%3?'合成品牌':null,unit:'Nos',createdAt:i===4?null:capturedAt,selectionId:null,ownerMemberId:i===4?null:owner,allowedMembers:['86000',...(owner==='86001'?['86001']:[])],status:i===1?'Completed':i===3?'Failed':null,taskStatuses:[],assets:i%4===0?[]:[{id:code+'-asset',taskId:'',filename:code+'.png',imageType:'gallery',reviewStatus:'隔离样例',sha256:hash,order:0,approved:false,current:true,revision:0}],
      skus:Array.from({length:i%3+1},(_,n)=>({itemCode:code+'-'+n,parentItemCode:code,name:'合成规格 '+n,attributes:[{name:'颜色',value:n?'蓝色':'白色'}],purchasePriceCny:3.75,stock:{quantity:0,unit:'Nos',source:'ERP Bin.actual_qty'}})),purchasePriceCny:i%3===0?null:3.75,
      stock:i%3===0?null:{quantity:i===1?0:120,unit:'Nos',source:'ERP Bin.actual_qty'},channels:i%4===0?[]:i%4===1?[channel(1)]:i%4===2?[channel(1),channel(2)]:[channel(1),channel(2),channel(1,'Amazon')]};
  });
+ // Locked role/layout stress cases; synthetic records never touch ERP or production.
+ const role=(memberId,source,reference,visibleTo=['86000','86001'])=>({state:'verified',memberId,source,reference,visibleTo});
+ for(const [index,count] of [[5,10],[7,25]]){
+  const p=products[index],base=p.channels[0];
+  p.channels=Array.from({length:count},(_,n)=>({...structuredClone(base),id:p.itemCode+'-channel-'+n,storeId:'synthetic-store-'+n,platform:['Rakuten','Amazon','TikTok Shop','Yahoo','Shopify','Other'][n%6],storeName:'【隔离】'+(n===0?'标准店铺完整长名称测试不替换为内部编号':'店铺 '+(n+1)),url:null}));
+ }
+ for(const p of products){
+  p.responsibilities={images:role('86001','design-task','synthetic-image-task-'+p.itemCode),video:{state:'unassigned',reason:'隔离素材任务尚未分配'}};
+  p.channels.forEach((c,n)=>{c.operationsResponsibility=role(n%2?'86001':'86000','store-master',c.storeId);c.listingResponsibility=role(n%2?'86000':'86001','listing-task','synthetic-listing-'+c.id);if(n===1)c.operationsOverride=role('86000','product-store-assignment','synthetic-specific-'+c.id);if(n===2)c.operationsResponsibility={state:'unknown',reason:'该店铺未记录运营责任'};if(n===3)c.operationsResponsibility=role('86000','store-master',c.storeId,['86000']);});
+ }
+ const selectionId='00000000-0000-4000-8000-000000000272';products[1].selectionId=selectionId;
+ await pool.query(`INSERT INTO product_opportunities(id,title,selection_no,selection_workspace,created_by_person_id,owner_person_id)
+ SELECT $1,'【隔离合成】正式商品原选品记录','test261222272',selection_workspace||$2::jsonb,'86002','86001' FROM product_opportunities WHERE id='assignment-test-8'`,[selectionId,{confirmedBy:'86000',confirmedAt:capturedAt,erpResult:{itemCode:'TEST-P002'}}]);
+ await pool.query("UPDATE discovery_selection_links SET selection_id=$1 WHERE selection_id='assignment-test-8'",[selectionId]);
  // Optional private local parameter fixture; no prices/rules copied into production data.
  if(process.env.ERP_PRODUCT_COST_SNAPSHOT){
   const targets=products.flatMap(p=>p.channels.filter(c=>c.saleState==='active').flatMap(c=>c.prices.map(price=>({p,c,price}))));
@@ -35,7 +49,7 @@ export async function erpProductFixture(){
  await refresh();
  const router=express.Router();const tx=async fn=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await fn(c);await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
  mountErpProductConnector(router,{pool,tx,integration:(req,res,next)=>req.headers['x-aione-connector-token']==='isolated-product-token'?next():res.sendStatus(401)});
- mountErpProductReader(router,{pool,tx,person:req=>req.aioneIdentity.personId,config:async()=>directory});
+ mountErpProductReader(router,{pool,tx,person:req=>req.aioneIdentity.personId,config:async()=>directory,selectionAccess:createErpSelectionAccess({pool,person:req=>req.aioneIdentity.personId,config:async key=>(await pool.query('SELECT value FROM selection_workspace_config WHERE key=$1',[key])).rows[0]?.value})});
  f.app.use('/api/v1/selection-workspace',router);
  f.app.use((e,_req,res,_next)=>res.status(e.statusCode||e.status||500).json({error:e.message}));
  // Only existing queued fixture transports are completed. Same 128-row cap and TTL as runtime.

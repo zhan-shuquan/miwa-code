@@ -66,14 +66,19 @@ function productCardHtml(item,options={}) {
   const href=options.href?.(item)||'',title=options.title?.(item)||item.title||'';
   const link=(content,cls='')=>href?`<a class="${cls}" href="${esc(href)}">${content}</a>`:`<span class="${cls}" title="认领后进入完整选品工作台">${content}</span>`;
   const work=options.business?.(item);
+  const split=work?.layout==='media-aside';
+  const metrics=work?`<div class="miwa-object-business__metrics${work.metricsColumns===2?' miwa-object-business__metrics--two':''}">${(work.metrics||[]).map(m=>`<div title="${esc(m.label+'：'+(m.value??'—'))}"><span>${esc(m.label)}</span><strong>${esc(m.value??'—')}</strong></div>`).join('')}</div>`:'';
   const business=work?`<div class="miwa-object-business">
-    ${work.subtitle ? `<div class="miwa-object-business__identity">${esc(work.subtitle)}</div>` : `<div class="miwa-object-business__identity"><span>${esc(work.identifierLabel)}</span><strong>${esc(work.identifier)}</strong><span>${esc(work.origin||'')}</span></div>`}
+    ${split?'':work.subtitle ? `<div class="miwa-object-business__identity">${esc(work.subtitle)}</div>` : `<div class="miwa-object-business__identity"><span>${esc(work.identifierLabel)}</span><strong>${esc(work.identifier)}</strong><span>${esc(work.origin||'')}</span></div>`}
     <div class="miwa-object-business__relations">${(work.relations||[]).map(f=>`<div><span>${f.href?`<a href="${esc(f.href)}">${esc(f.label)} ↗</a>`:esc(f.label)}</span><span>${f.url&&/^https?:\/\//i.test(f.url)?`<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.channel||'未记录')} ↗</a>`:esc(f.channel||'')}</span><span title="${esc(f.detail||'')}">${esc(f.person||'未记录')}</span><span class="miwa-object-business__relation-actions">${(f.actions||[]).map(a=>actionHtml(a,item)).join('')}</span></div>`).join('')}</div>
     ${businessModulesHtml(work,work.readOnly?'':href)}
     ${work.channelsHtml||''}
-    <div class="miwa-object-business__metrics${work.metricsColumns===2?' miwa-object-business__metrics--two':''}">${(work.metrics||[]).map(m=>`<div><span>${esc(m.label)}</span><strong>${esc(m.value??'—')}</strong></div>`).join('')}</div>
+    ${split?'':metrics}
     <div class="miwa-object-business__time">${esc(work.time||'')}${work.relatedHref?` · <a href="${esc(work.relatedHref)}">原选品记录 ↗</a>`:''}</div></div>`:'';
-  return `<article class="miwa-object-card sw-card sp-card${work?' miwa-object-card--business':''}" data-object-id="${esc(item.id)}"><header class="sp-card-top">${link(esc(options.number?.(item)||item.id))}${href?`<a href="${esc(href)}" aria-label="${esc(options.detailLabel||'进入选品工作台')}">↗</a>`:""}</header>${options.mediaAction?`<button class="sp-image" type="button" data-object-action="${esc(options.mediaAction)}" data-object-id="${esc(item.id)}" aria-label="查看商品图片">${visualHtml(item,options,title)}</button>`:link(visualHtml(item,options,title),"sp-image")}<h3 title="${esc(title)}">${link(esc(title))}</h3>${business||`<div class="sp-facts">${(options.metaFields||[]).filter(f=>!f.visible||f.visible(item)).map(f=>`<span>${esc(f.label)} ${htmlOf(f,item)}</span>`).join('')}</div>`}<footer class="sw-toolbar">${(options.actions||[]).map(a=>actionHtml(a,item)).join('')}</footer></article>`;
+  const visual=options.mediaAction?`<button class="sp-image" type="button" data-object-action="${esc(options.mediaAction)}" data-object-id="${esc(item.id)}" aria-label="查看商品图片">${visualHtml(item,options,title)}</button>`:link(visualHtml(item,options,title),"sp-image");
+  const titleHtml=`<h3 title="${esc(title)}">${link(esc(title))}</h3>`;
+  const intro=split?`<div class="miwa-object-card__media-aside">${visual}<div class="miwa-object-card__media-facts">${titleHtml}<div class="miwa-object-business__subtitle" title="${esc(work.subtitle)}">${esc(work.subtitle)}</div>${metrics}</div></div>`:visual+titleHtml;
+  return `<article class="miwa-object-card sw-card sp-card${work?' miwa-object-card--business':''}${split?' miwa-object-card--media-aside':''}" data-object-id="${esc(item.id)}"><header class="sp-card-top">${link(esc(options.number?.(item)||item.id))}${href?`<a href="${esc(href)}" aria-label="${esc(options.detailLabel||'进入选品工作台')}">↗</a>`:""}</header>${intro}${business||`<div class="sp-facts">${(options.metaFields||[]).filter(f=>!f.visible||f.visible(item)).map(f=>`<span>${esc(f.label)} ${htmlOf(f,item)}</span>`).join('')}</div>`}<footer class="sw-toolbar">${(options.actions||[]).map(a=>actionHtml(a,item)).join('')}</footer></article>`;
 }
 
 // Both object views consume the same domain projection and original tab links.
@@ -124,4 +129,8 @@ export function renderObjectList(head, body, items = [], options = {}) {
     ? groups.map((group) => `<tr class="miwa-object-group-row"><td colspan="${columnCount}"><strong>${esc(group.label || "未分组")}</strong><span>${Number(group.items?.length || 0)}</span></td></tr>${(group.items || []).map(rowHtml).join("")}`).join("")
     : items.map(rowHtml).join("");
   if(body.querySelectorAll)renderSemanticIcons(body);
+}
+
+export function objectChannelSummaryHtml({objectId,totalLabel,items=[],compact=false,detail=''}) {
+ return `<button type="button" class="miwa-object-channel-summary${compact?' miwa-object-channel-summary--compact':''}" data-object-action="channels" data-object-id="${esc(objectId)}" aria-label="销售渠道：${esc(totalLabel)}，展开全部店铺" title="${esc(detail)}"><span class="miwa-object-channel-summary__heading"><span>销售渠道</span><strong>${esc(totalLabel)}</strong><span aria-hidden="true">⌄</span></span>${compact?'':`<span class="miwa-object-channel-summary__platforms">${items.map(v=>`<span>${esc(v)}</span>`).join('')}</span>`}</button>`;
 }

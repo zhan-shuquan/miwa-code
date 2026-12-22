@@ -3,7 +3,7 @@ import {productSaleUrl} from '../services/erp-product-facts.js';
 import {createWorkspaceBatchSelection} from '../components/workspace-batch-selection.js';
 import {aioneApi} from '../services/aione-api-client.js';
 import {createUniversalWorkspace} from '../components/universal-workspace.js';
-import {renderObjectCards,renderObjectList,businessModulesHtml} from '../components/object-presenter.js';
+import {renderObjectCards,renderObjectList,businessModulesHtml,objectChannelSummaryHtml} from '../components/object-presenter.js';
 import {renderPageHeader} from '../components/page-header.js';
 import {openObjectReadPopover} from '../components/object-action-controls.js';
 import {createArtworkImages} from '../components/artwork-images.js';
@@ -14,14 +14,16 @@ const date=v=>v?new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo',year:'
 const price=v=>v==null?'—':Number(v).toLocaleString('zh-CN',{maximumFractionDigits:2});
 const range=p=>p.salePriceJpy?price(p.salePriceJpy.min)+(p.salePriceJpy.min!==p.salePriceJpy.max?'–'+price(p.salePriceJpy.max):''):'—';
 const stock=p=>p.stock?price(p.stock.quantity)+' '+p.stock.unit:'—';
-const platformName=v=>({Rakuten:'乐天',Amazon:'日本亚马逊'})[v]||v;
+const platformName=v=>({Rakuten:'乐天',Amazon:'日本亚马逊','TikTok Shop':'TikTok'})[v]||v;
 const publication=v=>({verified:'已核实发布',pending:'发布处理中',failed:'发布异常',unknown:'发布待核实'})[v]||'待核实';
 export function channelSummary(p) {
   const platforms=[...new Set(p.channels.map(c=>c.platform))];
   return platforms.map(platform=>{const rows=p.channels.filter(c=>c.platform===platform),verified=rows.filter(c=>c.publication==='verified').length;
     return {platform,rows,label:verified?`${verified}店已核实发布`:`${rows.length}店 · 发布待核实`};});
 }
-const channelsHtml=p=>{const groups=channelSummary(p);return groups.length?'<div class="miwa-object-business__channels">'+groups.map(g=>`<button type="button" data-platform="${esc(g.platform)}" data-object-id="${esc(p.itemCode)}" title="查看店铺发布事实；不等同于当前在售"><span>${esc(platformName(g.platform))}</span><span>${esc(g.label)}⌄</span></button>`).join('')+'</div>':'<div class="miwa-object-business__time">销售渠道 · 待核实</div>';};
+export const responsibilityText=r=>r?.state==='verified'?(r.name?r.name+' · ':'')+r.memberId:({restricted:'受限',unassigned:'未分配',conflict:'待核实',unknown:'未记录'})[r?.state]||'未记录';
+const responsibilityDetail=r=>[responsibilityText(r),r?.reason,r?.source?'来源：'+r.source+' / '+r.reference:'',r?.at?'记录时间：'+date(r.at):''].filter(Boolean).join(' · ');
+export function channelsHtml(p,compact=false){const groups=channelSummary(p),total=groups.reduce((n,g)=>n+g.rows.length,0);return objectChannelSummaryHtml({objectId:p.itemCode,compact,totalLabel:groups.length?`${groups.length}平台 · ${total}店`:'关联待核实',items:[...groups.slice(0,2).map(g=>platformName(g.platform)+' '+g.rows.length),...(groups.length>2?['其他 +'+(groups.length-2)]:[])],detail:'统计已关联平台和店铺，不代表已上架或在售；展开查看全部状态和责任。'});}
 const actions=[{groups:[{key:'read',label:'只读操作',items:[{key:'detail',label:'查看商品 / SKU',href:route},{key:'retry-images',label:'重试图片'}]}]}];
 export const profitText=p=>{const v=p.estimatedProfit;return !v||v.min==null?'待计算':price(v.min)+(v.min!==v.max?'–'+price(v.max):'')+'%'+(v.status==='partial'?'（部分 '+v.covered+'/'+v.total+'）':'');};
 export function productModules(p) {
@@ -32,17 +34,17 @@ export function productModules(p) {
    if(p.channels.some(c=>c.publication==='failed')){status='存在发布异常';tone='danger';}
    else if(count){status=count+'店有已核实发布记录';tone='neutral';}
    detail='历史发布不等于当前可售；缺少明确目标店铺时不推断全部或部分完成。';}
-  return {key,label,icon,status,tone,detail,action:'module'};});
+  return {key,label,icon,status,tone,detail,responsibility:p.responsibilities?.[key],action:'module'};});
 }
-const projection=p=>({readOnly:true,objectId:p.id,metricsColumns:2,subtitle:[p.category||'分类未记录',p.brand,'SKU '+p.skuCount].filter(Boolean).join(' · '),
-  relations:[{label:'商品负责人',person:p.ownerMemberId||'未记录',actions:[{disabled:true,iconOnly:true,icon:'people',label:'正式商品分配尚未开放'}]}],
-  modules:productModules(p),channelsHtml:channelsHtml(p),metrics:[{label:'采购价 CNY',value:price(p.purchasePriceCny)},{label:'在售价格 JPY',value:range(p)},{label:'预计利润率',value:profitText(p)},{label:'ERP库存',value:stock(p)}],
+export const projection=p=>({layout:'media-aside',readOnly:true,objectId:p.id,metricsColumns:2,subtitle:[p.category||'分类未记录','SKU '+p.skuCount,p.brand].filter(Boolean).join(' · '),
+  relations:[{label:'选品人',person:responsibilityText(p.selectionContributor),detail:responsibilityDetail(p.selectionContributor)}],
+  modules:productModules(p),channelsHtml:channelsHtml(p),metrics:[{label:'采购价 CNY',value:price(p.purchasePriceCny)},{label:'ERP库存',value:stock(p)},{label:'在售价格 JPY',value:range(p)},{label:'预计利润率',value:profitText(p)}],
   time:'建档 '+date(p.createdAt)+' · JST',relatedHref:p.selectionId?'#/product-home?view=entry&id='+encodeURIComponent(p.selectionId):null});
 const card={variant:'product',number:p=>p.itemCode,title:p=>p.name,href:route,detailLabel:'查看正式商品',visual:()=>'<span>暂无图片</span>',mediaAction:'image',business:projection,actions};
 const fields=[
   {key:'product',label:'商品',width:300,renderHtml:p=>`<div class="miwa-product-list-identity"><button class="miwa-product-thumbnail" type="button" data-object-action="image" data-object-id="${esc(p.id)}" aria-label="查看商品图片">暂无图片</button><a href="${esc(route(p))}"><strong>${esc(p.itemCode)}</strong><br>${esc(p.name)}</a></div>`},
-  {key:'sku',label:'SKU',width:60,value:p=>p.skuCount},{key:'owner',label:'负责人',width:85,value:p=>p.ownerMemberId||'未记录'},
-  {key:'progress',label:'业务进度',width:280,renderHtml:p=>businessModulesHtml(projection(p))},{key:'images',label:'图片制作',width:85,value:p=>p.status||'待核实'},{key:'channels',label:'销售渠道',width:210,renderHtml:channelsHtml},
+  {key:'sku',label:'SKU',width:60,value:p=>p.skuCount},{key:'owner',label:'选品人',width:95,value:p=>responsibilityText(p.selectionContributor),fullValue:p=>responsibilityDetail(p.selectionContributor)},
+  {key:'progress',label:'业务进度',width:280,renderHtml:p=>businessModulesHtml(projection(p))},{key:'images',label:'图片制作',width:85,value:p=>p.status||'待核实'},{key:'channels',label:'销售渠道',width:210,renderHtml:p=>channelsHtml(p,true)},
   {key:'profit',label:'预计利润率',width:140,value:profitText},{key:'sale',label:'售价 JPY',width:105,value:range},{key:'stock',label:'ERP库存',width:90,value:stock},
   {key:'category',label:'分类',value:p=>p.category||'未记录'},{key:'brand',label:'品牌',value:p=>p.brand||'未记录'},
   {key:'purchase',label:'采购价 CNY',value:p=>price(p.purchasePriceCny)},{key:'listing',label:'商品上架',value:p=>p.progress.listing==='verified'?'已有核实发布记录':'待核实'},
@@ -95,20 +97,29 @@ export async function initErpProductCatalog(host,{id='',api=aioneApi}={}) {
     content.querySelector('[data-product-facts]').textContent='ERP身份：'+(p.itemId||'未记录')+' · 材质：'+(p.material||'未记录')+' · 库存单位：'+(p.unit||'未记录');
     renderObjectList(content.querySelector('thead'),content.querySelector('tbody'),p.skus.map(s=>({...s,id:s.itemCode})),{fields:[{key:'itemCode',label:'正式SKU'},{key:'name',label:'名称'},{key:'attributes',label:'规格',value:s=>s.attributes.map(a=>a.name+'：'+a.value).join(' / ')||'未记录'},{key:'cost',label:'采购价 CNY',value:s=>price(s.purchasePriceCny)},{key:'stock',label:'ERP库存',value:stock}]});interactions();thumbs();
   }
+  function renderChannels(body,p){
+    const container=document.createElement('div');container.dataset.channelGroups='';body.append(container);
+    if(!p.channels.length){container.textContent='尚无已核实渠道关联；不代表未上架或未接入。';return;}
+    for(const g of channelSummary(p)){const title=document.createElement('h3');title.textContent=platformName(g.platform)+' · '+g.rows.length+'店';container.append(title);
+      for(const c of g.rows){const row=document.createElement('section'),h=document.createElement('strong'),text=document.createElement('p'),operator=document.createElement('p'),safe=productSaleUrl(c.url,c.platform);
+        if(safe){const link=document.createElement('a');link.href=safe;link.target='_blank';link.rel='noopener noreferrer';link.textContent=(c.storeName||'店铺名称待核实')+' ↗';h.append(link);}else{h.textContent=(c.storeName||'店铺名称待核实')+' · 链接待核实';}
+        text.textContent=publication(c.publication)+' · '+(c.saleState==='active'?'已核实在售':c.saleState==='inactive'?'已核实停售':'当前可售待核实')+' · '+(c.saleState==='active'&&c.prices.length?c.prices.map(v=>price(v.amount)+' '+v.currency).join(' / '):'售价未核实')+' · 预计利润率 '+profitText(c);
+        operator.textContent='运营负责人：'+responsibilityDetail(c.operationsResponsibility);row.append(h,text,operator);
+        const extra=document.createElement('details'),label=document.createElement('summary'),facts=document.createElement('p'),listing=document.createElement('p');label.textContent='上架责任、编号、SKU及核实时间';
+        listing.textContent='上架负责人：'+responsibilityDetail(c.listingResponsibility);
+        facts.textContent='外部编号：'+(c.externalId||'未记录')+' · 发布核实：'+date(c.verifiedAt)+' · 在售核实：'+date(c.saleVerifiedAt)+' · SKU：'+(c.skuMappings?.map(m=>m.itemCode+' → '+(m.externalSku||m.sellerSku||'未记录')+'（'+(m.verified?'已核实':'待核实')+'）').join('；')||'待核实');extra.append(label,listing,facts);row.append(extra);container.append(row);
+      }
+    }
+  }
   if(!id) workspace=createUniversalWorkspace(content,{pageId:'erp-formal-products',title:'正式商品',description:'每件ERP商品一张卡片；SKU与店铺关系保留在同一对象。',toolbarMode:'adaptive',views:['card','list'],pageSize:24,allowImport:false,allowExport:false,filters:[{key:'category',label:'分类'},{key:'brand',label:'品牌'}],sortOptions:[{value:'code',label:'货号'},{value:'name',label:'名称'},{value:'created',label:'建档时间'}],onStateChange:(_s,reason)=>{if(['view','columns','responsive'].includes(reason))render();else void load();}});
   if(workspace){batch=createWorkspaceBatchSelection(workspace.section.querySelector('.miwa-universal-workspace__toolbar'),{alwaysVisible:true,label:'复制所选链接',onConfirm:async records=>{await navigator.clipboard.writeText(records.map(p=>location.origin+'/'+route(p)).join('\n'));message.textContent='所选链接已复制，访问仍需本人权限。';},onChange:render});workspace.adaptive?.attachBatch();}
   heading.querySelector('[data-page-action=refresh]').onclick=load;
   const cols=heading.querySelector('[data-page-action=columns]');cols.hidden=!!id;cols.onclick=()=>openColumnEditor(host,Object.fromEntries(fields.map(f=>[f.key,f.label])),columns,async next=>{columns=next;try{localStorage.setItem(pref,JSON.stringify(next));}catch{/* preference only */}render();},retry);
   content.addEventListener('click',async event=>{
-    const target=event.target.closest('[data-object-action],[data-platform]');if(!target)return;
+    const target=event.target.closest('[data-object-action]');if(!target)return;
     const p=rows.find(p=>p.id===target.dataset.objectId);if(!p)return;
-    if(target.dataset.objectAction==='module'){const module=productModules(p).find(m=>m.key===target.dataset.module);openObjectReadPopover(target,module.label,body=>{const state=document.createElement('p'),detail=document.createElement('p');state.textContent=module.status;detail.textContent=module.detail;body.append(state,detail);},{signal});return;}
-    if(target.dataset.platform){const g=channelSummary(p).find(g=>g.platform===target.dataset.platform);openObjectReadPopover(target,platformName(g.platform)+' · 店铺记录',body=>{for(const c of g.rows){
-      const row=document.createElement('section'),h=document.createElement('strong'),text=document.createElement('p'),safe=productSaleUrl(c.url,c.platform);
-      if(safe){const link=document.createElement('a');link.href=safe;link.target='_blank';link.rel='noopener noreferrer';link.textContent=(c.storeName||'店铺名称待核实')+' ↗';h.append(link);}else {h.textContent=c.storeName||'店铺名称待核实';h.title='商品销售页链接待核实';const pending=document.createElement('small');pending.textContent=' · 链接待核实';h.append(pending);}
-      text.textContent=publication(c.publication)+' · '+(c.saleState==='active'?'已核实在售':c.saleState==='inactive'?'已核实停售':'当前可售待核实')+' · '+(c.saleState==='active'&&c.prices.length?c.prices.map(v=>price(v.amount)+' '+v.currency).join(' / '):'售价未核实')+' · 预计利润率 '+profitText(c);row.append(h,text);
-      const extra=document.createElement('details'),label=document.createElement('summary'),facts=document.createElement('p');label.textContent='编号、SKU及核实时间';facts.textContent='外部编号：'+(c.externalId||'未记录')+' · 发布核实：'+date(c.verifiedAt)+' · 在售核实：'+date(c.saleVerifiedAt)+' · SKU：'+(c.skuMappings?.map(m=>m.itemCode+' → '+(m.externalSku||m.sellerSku||'未记录')+'（'+(m.verified?'已核实':'待核实')+'）').join('；')||'待核实');extra.append(label,facts);row.append(extra);body.append(row);
-    }},{signal});return;}
+    if(target.dataset.objectAction==='module'){const module=productModules(p).find(m=>m.key===target.dataset.module);openObjectReadPopover(target,module.label,body=>{const state=document.createElement('p'),detail=document.createElement('p'),person=document.createElement('p');state.textContent=module.status;detail.textContent=module.detail;person.textContent='业务责任：'+responsibilityDetail(module.responsibility);body.append(state,detail);if(['images','video'].includes(module.key))body.append(person);else renderChannels(body,p);},{signal});return;}
+    if(target.dataset.objectAction==='channels'){openObjectReadPopover(target,'销售渠道 · 全部关联店铺',body=>renderChannels(body,p),{signal});return;}
     if(target.dataset.objectAction==='image'&&p.assets.length)void images.lightbox(p,0,p.assets);
     if(target.dataset.objectAction==='retry-images')thumbs();
     if(target.dataset.objectAction==='copy'){try{await navigator.clipboard.writeText(location.origin+'/'+route(p));message.textContent='商品链接已复制；访问仍需本人权限。';}catch{message.textContent='复制失败，请从地址栏复制商品详情链接。';}}

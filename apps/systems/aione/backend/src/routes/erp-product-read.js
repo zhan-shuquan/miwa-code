@@ -13,6 +13,7 @@ import {
   queryProducts,
   cacheKey,
   publicProduct,
+  selectionContribution,
 } from "../services/erp-product-read-contract.js";
 const formats = new Set(["image/jpeg", "image/png", "image/webp"]);
 const uuid = (v) => /^[a-f0-9-]{36}$/.test(v || "");
@@ -223,7 +224,7 @@ export function createErpProductAccess({
 
 export function mountErpProductReader(
   router,
-  { pool, tx, person, config, selectionAccess = async () => null },
+  { pool, tx, person, config, selectionAccess = async () => new Map() },
 ) {
   const { identity, state } = createErpProductAccess({
     pool,
@@ -236,12 +237,13 @@ export function mountErpProductReader(
     recipients:async(req,c=pool)=>{const p=await loadInteraction(req,c,req.params.id),directory=await config('erp-employees');
       return directory.employees.filter(e=>e.status==='Active'&&e.loginEnabled!==false&&p.allowedMembers.includes(e.memberId)&&['manage','collect','research'].some(k=>e.businessPermissions?.[k]===true)&&(e.businessPermissions?.manage===true||p.ownerMemberId===e.memberId)).map(e=>({id:e.memberId,displayName:e.name||e.memberId}));}
   }));
+  const withSelection=async(products,req)=>{
+    const links=await selectionAccess(req,[...new Set(products.map(p=>p.selectionId).filter(Boolean))]);
+    return products.map(p=>selectionContribution(p,links.get(p.selectionId)));
+  };
   const project = async (p, req) => {
-    const result=publicProduct(p);
+    const result=publicProduct(p,person(req));
     result.interactions=(await pool.query('SELECT reaction_type,person_id FROM public.object_reactions WHERE object_type=$1 AND object_id=$2 AND removed_at IS NULL',[objectType,p.itemCode])).rows;
-    const linked=p.selectionId ? await selectionAccess(req,p.selectionId):null;
-    if(!linked || linked.itemCode !== p.itemCode) { result.selectionId=null; result.selectionNumber=null; }
-    else result.selectionNumber=linked.selectionNumber;
     return result;
   };
   router.get(
@@ -250,7 +252,7 @@ export function mountErpProductReader(
       const member = await identity(req),
         s = await state(req);
       authorizeFresh(s);
-      const result = queryProducts(s.snapshot.products, member, req.query);
+      const result = queryProducts(await withSelection(s.snapshot.products.filter(p=>p.allowedMembers.includes(member)),req), member, req.query);
       res.json({ sync: readState(s), ...result, items: await Promise.all(result.items.map(async p => ({
         ...await project(p,req), count: p.assets.length, assets: p.assets.slice(0, 1),
       }))) });
@@ -263,7 +265,7 @@ export function mountErpProductReader(
         s = await state(req);
       res.json({
         sync: readState(s),
-        product: await project(authorize(s, member, req.params.code),req),
+        product: await project((await withSelection([authorize(s, member, req.params.code)],req))[0],req),
       });
     }),
   );
@@ -357,4 +359,13 @@ export function mountErpProductReader(
   router.all(/^\/catalogue(?:\/.*)?$/, (_req, res) =>
     res.status(405).json({ error: "ERP正式商品仅提供只读展示" }),
   );
+}
+
+export function createErpSelectionAccess({pool,config,person}) { return async(req,ids)=>{
+      if(!ids.length)return new Map();
+      const grants=await config("pool-grants"),directory=await config("erp-employees");
+      const linked=(await pool.query("SELECT id, selection_no, selection_workspace FROM product_opportunities WHERE id::text=ANY($1::text[]) AND selection_workspace IS NOT NULL AND ($2::boolean OR owner_person_id=$3)",[ids,!!grants?.[person(req)]?.manage,person(req)])).rows;
+      return new Map(linked.map(r=>{const w=r.selection_workspace;return [r.id,{selectionNumber:r.selection_no,itemCode:w.erpResult?.itemCode || w.data?.item_code,
+        contributor:/^\d{3,12}$/.test(w.confirmedBy||'')&&w.confirmedAt?{state:'verified',memberId:w.confirmedBy,name:directory?.employees?.find(e=>e.memberId===w.confirmedBy)?.name||null,source:'selection-workspace.confirmedBy',reference:r.id,at:w.confirmedAt}:{state:'unknown',reason:'原选品未记录已确认选品人'}}];}));
+  };
 }
