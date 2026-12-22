@@ -78,7 +78,10 @@ jobs:
           node scripts/test-connector-recovery.mjs
 
       - name: Verify product information material contract
-        run: node scripts/test-product-info-v1.mjs
+        run: |
+          node scripts/test-product-info-v1.mjs
+          node scripts/test-source-material-files.mjs
+          node scripts/test-selection-sku-file.mjs
 
       - name: Verify sample SKU reference and registered price protection
         run: node scripts/test-sample-collaboration.mjs
