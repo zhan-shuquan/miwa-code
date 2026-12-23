@@ -82,7 +82,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
   const menu={key:'more',groups:[{key:'record',label:'记录',items:[{key:'detail',label:'业务详情与历史'}]},{key:'manage',label:'管理',items:[{key:'unclaim',label:'取消认领',visible:mine},{key:'archive',label:'归档',visible:canArchive},deletion]}]};
   const primaryHtml=r=>coreActions.map(a=>objectActionHtml(a,r)).join('')+(r.libraryCompletion?'<span data-related-primary></span>':'');
   const workspace=createObjectWorkspace(host,{
-    pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'adaptive',compactSearch:true,moreActions:internal?[{key:'archives',label:'归档记录',onClick:()=>openManaged('archive')},{key:'trash',label:'回收站',onClick:()=>openManaged('trash')},{key:'import-errors',label:'本次导入异常',onClick:()=>workspace.setFilter('error','workflow')}]:[],allowImport:internal,allowExport:!!fetchRecords,
+    pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'adaptive',responsiveToolbar:true,toolbarActions:{import:{permitted:internal},export:{permitted:!!fetchRecords}},compactSearch:true,moreActions:internal?[{key:'archives',label:'归档记录',onClick:()=>openManaged('archive')},{key:'trash',label:'回收站',onClick:()=>openManaged('trash')},{key:'import-errors',label:'本次导入异常',onClick:()=>workspace.setFilter('error','workflow')}]:[],allowImport:internal,allowExport:!!fetchRecords,
     onImportRequest:()=>openWorkbookIntake({modal,onApplied:reload}),
     sortOptions:[{value:'created-desc',label:'发现时间：新到旧',field:'createdAt',type:'date',direction:'desc'},{value:'created-asc',label:'发现时间：旧到新',field:'createdAt',type:'date',direction:'asc'},{value:'claimed-desc',label:'认领时间：新到旧',field:'claimedAt',type:'date',direction:'desc'}],
     onExportRequest:async filters=>{

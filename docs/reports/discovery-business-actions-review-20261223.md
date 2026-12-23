@@ -55,3 +55,8 @@ CURRENT：docs/product/discovery/current-closeout-20261212.md（增量条款及�
 - 新增 test-discovery-final-browser.mjs 接入原 CI：真实隔离数据库及页面上传、错表拒绝/重试、重复导入复用选品ID、单条/批量可恢复管理、300ms提示、中文历史、桌面多列可读性及滚动稳定性。截图与JSON为本地证据，可由该脚本重现。
 - 原实时协同测试仍覆盖三身份、并发唯一、断线/轮换、会话撤销和未保存输入；未降低原测试门禁。原选品五模块保护测试继续通过。
 - 真实FX261222016及正式表格操作仍待经营者Preview验收和Review后安排；不能将隔离合成数据的成功称为生产验收。
+
+## 共享响应式工具栏增量
+原adaptive工具栏增加实际测量模式，商品发现可选启用；20%搜索（120–260px），原节点根据内容宽度及配置优先级进出右侧更多，支持顺序/权限/启用配置。没有第二套Toolbar、Action Handler或业务对象，其他页面不迁移。使用规范进入原平台列表CURRENT及Component Registry。
+
+隔离真实浏览器验证：1100/1280/1440/1920窗口、Aside展开收起、既有Sidebar宽度token变化及125%/150% CSS缩放、单行不溢出、搜索比例、更多右对齐、长文字、配置顺序/优先级、权限/启用切换、相同DOM与单次处理函数、缩窄收纳/放宽恢复、稳定后零重复布局突变。原完整商品发现业务回归继续通过。证据位于原final目录的toolbar.json、toolbar-wide.png、toolbar-narrow.png、toolbar-overflow.png。

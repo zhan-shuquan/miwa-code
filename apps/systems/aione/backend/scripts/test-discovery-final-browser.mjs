@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {verifyResponsiveToolbar} from './verify-responsive-toolbar.mjs';
 import puppeteer from 'puppeteer-core';
 import {spawn} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -17,6 +18,7 @@ try{
  const menu=async(id,action)=>{await click('[data-workspace-view-host]:not([hidden]) [data-object-id="'+id+'"] .miwa-object-actions-menu>summary');await click('[data-workspace-view-host]:not([hidden]) [data-object-id="'+id+'"] [data-object-action='+action+']');};
  const manage=async kind=>{await click('[data-workspace-more]>summary');await click('[data-workspace-action='+kind+']');await page.waitForSelector('dialog[open] .miwa-universal-workspace');};
  const upload=async file=>{await (await page.$('dialog[open] input[type=file]')).uploadFile(file);await click('dialog[open] [data-preview]');};
+ const toolbar=await verifyResponsiveToolbar(page,out);await writeFile(out+'/toolbar.json',JSON.stringify(toolbar,null,2));checks.push('measured shared toolbar: content widths, priorities, order, permission, enablement, same handlers, Aside resize and stable recovery');
  // Real UI, synthetic records only; no application service is mocked.
  assert.equal(await page.$$eval('select[data-workspace-filter-key=workflow]',es=>es.length),0);
  assert.equal(await page.$$eval('.miwa-flow-node',es=>es.length),6);

@@ -639,3 +639,18 @@ button.miwa-flow-node{cursor:pointer}
 
 /* Action-card column preference is an upper bound; keep actions readable at the actual Main width. */
 .miwa-action-workspace .miwa-object-card-grid[data-columns]{gap:var(--workspace-card-gap,14px);grid-template-columns:repeat(auto-fit,minmax(min(100%,max(180px,calc((100% - (var(--workspace-columns,4) - 1) * var(--workspace-card-gap,14px)) / var(--workspace-columns,4)))),1fr))}
+
+/* Opt-in measured shared toolbar; other consumers retain their existing composition. */
+.miwa-workspace-adaptive [data-toolbar-layout=measured]{gap:var(--space-2,8px);min-width:0;box-sizing:border-box}
+.miwa-workspace-adaptive [data-toolbar-layout=measured]>.miwa-object-search{flex:0 0 clamp(120px,20%,260px);width:clamp(120px,20%,260px);min-width:0;max-width:260px;height:36px;box-sizing:border-box}
+.miwa-workspace-adaptive [data-toolbar-layout=measured]>[data-workspace-more]{margin-left:auto;flex:0 0 auto;order:1000}
+.miwa-workspace-adaptive [data-toolbar-layout=measured]>[data-toolbar-key]{flex:0 0 auto;margin:0}
+.miwa-workspace-adaptive [data-toolbar-layout=measured] :is(button,summary,select){height:36px;min-height:36px;font-size:var(--font-size-sm,12px);font-weight:500;border-radius:var(--radius-sm,6px);box-sizing:border-box}
+.miwa-workspace-adaptive [data-toolbar-layout=measured] .miwa-toolbar-card-control{display:flex;flex-direction:row;align-items:center;gap:var(--space-1,4px);margin:0;height:36px;border:1px solid var(--border);border-radius:var(--radius-sm,6px);padding-inline:var(--space-2,8px);box-sizing:border-box}
+.miwa-workspace-adaptive [data-toolbar-layout=measured] .miwa-toolbar-card-control select{height:32px;min-height:32px;border:0;padding:0;width:48px}
+.miwa-workspace-adaptive [data-toolbar-layout=measured] [data-toolbar-permitted=false]{display:none!important}
+.miwa-workspace-adaptive [data-toolbar-layout=measured] [aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.miwa-workspace-adaptive [data-toolbar-layout=measured] [data-workspace-more]>.miwa-workspace-popover{right:0;left:auto;min-width:180px;max-width:min(320px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto}
+.miwa-workspace-adaptive [data-toolbar-layout=measured] [data-workspace-more]>.miwa-workspace-popover>[data-toolbar-key]{width:100%;margin:0;box-sizing:border-box}
+.miwa-workspace-adaptive [data-toolbar-layout=measured] [data-workspace-more]>.miwa-workspace-popover button{justify-content:flex-start;text-align:left}
+.miwa-workspace-adaptive [data-toolbar-layout=measured] [data-workspace-more] details>.miwa-workspace-popover{position:static;min-width:0;max-width:100%;box-shadow:none;border:0;padding:var(--space-2,8px)}

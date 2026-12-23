@@ -105,7 +105,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "搜索筛选排序批量及视图容器",
     "source": "apps/systems/aione/js/components/universal-workspace.js",
-    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责；对象action卡片变体与列表共用操作，分组菜单及300ms悬停说明可选启用；toolbarMode adaptive按Main实宽单行收纳同一控件，可选primaryFilterKey/compactSearch直接展示现有业务筛选与紧凑搜索；setRemoteCount接收受权服务分页总数，不在浏览器复制商品全集",
+    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责；对象action卡片变体与列表共用操作，分组菜单及300ms悬停说明可选启用；toolbarMode adaptive按Main实宽单行收纳同一控件，可选responsiveToolbar实测Flex容器和原控件宽度，toolbarActions配置order/priority/permitted/enabled/placement，同节点收纳恢复；primaryFilterKey/compactSearch保留兼容；setRemoteCount接收受权服务分页总数，不在浏览器复制商品全集",
     "dependencies": [
       "apps/systems/aione/js/components/object-presenter.js",
       "apps/systems/aione/js/components/view-registry.js",
