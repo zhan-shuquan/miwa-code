@@ -1,4 +1,4 @@
-import {objectActionHtml} from '../../js/components/object-action-controls.js';
+import {objectActionHtml,mountObjectInteractionHints} from '../../js/components/object-action-controls.js';
 import {pinBusinessWorkspaceHeader} from '../../js/components/business-workspace-header.js';
 import {showActionToast} from '../../js/components/action-toast.js';
 import {renderContributionBenefits} from '../../js/data/contribution-benefits.js';
@@ -41,9 +41,16 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
     heading.querySelector('[data-help="'+kind+'"]')?.remove();const b=document.createElement('button');b.dataset.help=kind;b.textContent=label;b.onclick=()=>{if(kind==='benefits'){const d=modal('积分与收益');renderContributionBenefits(d.querySelector('[data-dialog-body]'));}else openPageHelp({modal,content:discoveryHelp,kind});};help.append(b);
   }
   enhancePageHeader(heading,{helpActions:[{button:help.querySelector('[data-help=guide]'),icon:'knowledge'},{button:help.querySelector('[data-help=videos]'),icon:'playCircle'},{button:help.querySelector('[data-help=benefits]'),icon:'wallet'}]});
-  host.replaceChildren();
+  host.replaceChildren();host.classList.add('miwa-action-workspace');
   const flow=document.createElement('div');flow.setAttribute('aria-label','整体业务路线，前五步员工操作，最后一步系统自动处理');host.append(flow);
-  renderFlow(flow,['发现商品','认领筛选','1688找同款','加入1688选品库','提交商品表格','导入选品池'].map((label,i)=>({label,actor:i===5?'系统自动':'员工操作',description:['寻找商品机会','判断开发潜力','匹配采购货源','收藏目标商品','下载并提交资料','完成初次筛选'][i]})),{route:true});
+  const flowSteps=[
+    {key:'discover',label:'发现商品',icon:'search',description:'员工操作：寻找商品机会，通过添加、手机分享或插件提交。'},
+    {key:'available',label:'认领筛选',icon:'taskCheck',clickable:true,description:'员工操作：查看当前范围内待认领的商品。'},
+    {key:'source',label:'1688找同款',icon:'link',clickable:true,description:'员工操作：查看已认领但尚未关联1688同款的商品。'},
+    {key:'library',label:'加入1688选品库',icon:'folderAdd',description:'员工操作：在1688收藏商品。本系统不猜测是否已经收藏，没有独立完成状态。'},
+    {key:'materials',label:'提交商品表格',icon:'table',clickable:true,description:'员工操作：查看已有1688链接、等待提交资料的商品。'},
+    {key:'completed',label:'导入选品池',icon:'database',clickable:true,description:'系统自动：资料准确入池并关联成功的商品。'}
+  ];
   const folder=document.createElement('p');folder.className='miwa-discovery-submission';
   const folderUrl=me.submissionFolder?.url;
   if(typeof folderUrl==='string'&&/^https:\/\/drive\.google\.com\/drive\/folders\/[\w-]+$/.test(folderUrl))folder.innerHTML=`<a href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">📁 我的资料提交文件夹 · ${esc(me.personId)} ↗</a>`;
@@ -64,22 +71,18 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
   const progress=r=>({completed:'已进入选品池',error:'本次导入失败',available:'待认领',materials:'待提交资料',source:'待筛选 · 找1688同款'})[stage(r)];
   const canArchive=r=>internal&&r.owner===me.personId&&!r.archivedAt;
   const selectionHref=r=>'/#/product-home?view=entry&id='+encodeURIComponent(r.selectionId);
-  const deletion={key:'delete',label:'删除',visible:canDelete};
-  const fields=[
-    {label:'发现渠道',value:r=>channels.find(c=>c.id===r.sources[0]?.channelId)?.name||'其他来源',link:r=>r.sources[0]?.url},
-    {label:'发现人',value:r=>r.discovererName||r.discoverer},
-
-    {label:'认领人',visible:r=>!!r.owner,value:r=>r.ownerName||r.owner},
-
-    {label:'1688商品链接',visible:r=>!!r.owner||!!purchase(r),value:purchase,renderHtml:r=>purchase(r)?`<a href="${esc(purchase(r))}" target="_blank" rel="noopener noreferrer">${r.sources[0]?.channelId==='1688'?'原始1688商品':'已关联1688同款'} ↗</a>`:mine(r)?'<span class="miwa-object-field-editor"><input data-purchase-url type="url" aria-label="1688同款商品链接" placeholder="粘贴1688同款链接"><button data-object-action="candidate">提交1688同款</button></span>':'等待认领人粘贴同款链接'},
-    {label:'关联选品编号',visible:r=>!!r.selectionNo,value:r=>r.selectionNo,renderHtml:r=>`<span data-related-selection>${esc(r.selectionNo)}</span>`},
-
-    {label:'业务结果',wrap:true,value:progress},
-
+  const deletion={key:'delete',label:'删除',danger:true,visible:canDelete};
+  const guidance=r=>!r.owner?'先认领并判断经营潜力；没有价值的商品可按权限删除。':!purchase(r)?'打开原商品寻找1688同款，然后提交一次同款链接。':r.libraryCompletion?'资料已成功进入选品池，进入选品录入继续工作。':'在1688加入选品库并导出商品表格，直接导入；自动扫描当前暂停，不必等待或重复提交。';
+  const coreActions=[
+    {key:'claim',label:'认领商品',primary:true,visible:canClaim},
+    {key:'candidate',label:'提交1688同款',primary:true,visible:r=>mine(r)&&!purchase(r)},
+    {key:'import',label:r=>importErrors.has(r.id)?'重新导入':'导入商品资料',primary:true,visible:r=>mine(r)&&!!purchase(r)},
+    {key:'claimed',label:'已被认领',icon:'lock',disabled:true,visible:r=>internal&&pending(r)&&!!r.owner&&r.owner!==me.personId}
   ];
-  const actions=[{key:'claim',label:'认领',primary:true,visible:canClaim},{key:'import',label:r=>importErrors.has(r.id)?'重新导入':'导入商品资料',primary:true,visible:r=>mine(r)&&!!purchase(r)},{key:'help',label:'操作流程'},{key:'more',items:[{key:'detail',label:'业务详情与历史'},{key:'unclaim',label:'取消认领',visible:mine},{key:'archive',label:'归档',visible:canArchive},deletion]},{key:'claimed',label:'已被认领',icon:'lock',disabled:true,visible:r=>internal&&pending(r)&&!!r.owner&&r.owner!==me.personId}];
+  const menu={key:'more',groups:[{key:'record',label:'记录',items:[{key:'detail',label:'业务详情与历史'}]},{key:'manage',label:'管理',items:[{key:'unclaim',label:'取消认领',visible:mine},{key:'archive',label:'归档',visible:canArchive},deletion]}]};
+  const primaryHtml=r=>coreActions.map(a=>objectActionHtml(a,r)).join('')+(r.libraryCompletion?'<span data-related-primary></span>':'');
   const workspace=createObjectWorkspace(host,{
-    pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'adaptive',primaryFilterKey:'workflow',compactSearch:true,moreActions:internal?[{key:'archives',label:'归档记录',onClick:()=>openManaged('archive')},{key:'trash',label:'回收站',onClick:()=>openManaged('trash')}]:[],allowImport:internal,allowExport:!!fetchRecords,
+    pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'adaptive',compactSearch:true,moreActions:internal?[{key:'archives',label:'归档记录',onClick:()=>openManaged('archive')},{key:'trash',label:'回收站',onClick:()=>openManaged('trash')},{key:'import-errors',label:'本次导入异常',onClick:()=>workspace.setFilter('error','workflow')}]:[],allowImport:internal,allowExport:!!fetchRecords,
     onImportRequest:()=>openWorkbookIntake({modal,onApplied:reload}),
     sortOptions:[{value:'created-desc',label:'发现时间：新到旧',field:'createdAt',type:'date',direction:'desc'},{value:'created-asc',label:'发现时间：旧到新',field:'createdAt',type:'date',direction:'asc'},{value:'claimed-desc',label:'认领时间：新到旧',field:'claimedAt',type:'date',direction:'desc'}],
     onExportRequest:async filters=>{
@@ -90,55 +93,76 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
         status.textContent='已导出当前筛选范围 '+selected.length+' 条商品发现';
       }catch(e){status.textContent=e.message;}
     },
-    filters:[{key:'workflow',label:'业务流程',allLabel:'全部业务流程',options:[{value:'available',label:'待认领'},{value:'source',label:'待找同款'},{value:'materials',label:'待提交资料'},{value:'error',label:'本次导入失败'},{value:'completed',label:'已完成'}]},{key:'channel',label:'发现渠道',allLabel:'全部渠道',options:channels.map(c=>({value:c.id,label:c.name}))}],
+    filters:[{key:'workflow',type:'hidden',label:'业务阶段'},{key:'channel',label:'发现渠道',allLabel:'全部渠道',options:channels.map(c=>({value:c.id,label:c.name}))}],
     filterItem:(r,s)=>matches(r,state)&&matchesFilters(r,s),
-    onVisibleItems:()=>drawTabs(),
+    onVisibleItems:()=>{drawTabs();drawFlow();},
     batch:!internal?null:{canSelect:r=>canClaim(r)||mine(r)||canArchive(r),canConfirm:canClaim,label:'认领',onConfirm:records=>act(records,'claim'),secondaryActions:[{key:'archive',label:'归档',canConfirm:canArchive,onConfirm:records=>act(records,'archive')},{key:'unclaim',label:'取消认领',canConfirm:mine,onConfirm:records=>act(records,'unclaim')},{key:'delete',label:'删除',canConfirm:mine,onConfirm:records=>remove(records,true)}]},
     searchText,searchPlaceholder:'搜索商品机会',
-    card:{variant:'rich-media',density:'compact',naturalHeight:true,adaptiveFields:true,media:false,hideState:true,headerActions:[],title:r=>r.title||r.discoveryNo||'商品发现',sourceHref:r=>r.sources[0]?.url,
-      type:()=>'',
-      state:progress,metaFields:[{label:'发现编号',visible:r=>!!r.title,value:r=>r.discoveryNo},...fields],actions},
-    list:{density:'compact',fields:[{label:'发现编号',width:140,value:r=>r.discoveryNo},...fields.map(f=>({...f,width:150})),{label:'操作',width:190,className:'miwa-table-actions',actions}],actions:[]},
+    card:{variant:'action',title:r=>r.discoveryNo,sourceHref:r=>r.sources[0]?.url,state:progress,headerActions:[menu],actions:coreActions,awaitRelated:r=>!!r.libraryCompletion,guidance,error:r=>importErrors.get(r.id)},
+    list:{density:'compact',fields:[
+      {label:'商品',width:220,renderHtml:r=>`<strong>${esc(r.discoveryNo)}</strong>${r.title?`<p>${esc(r.title)}</p>`:''}<a href="${esc(r.sources[0]?.url||'')}" target="_blank" rel="noopener noreferrer">原商品 ↗</a>`},
+      {label:'当前状态',width:150,renderHtml:r=>esc(progress(r))+(importErrors.has(r.id)?`<p class="miwa-action-error" role="alert">${esc(importErrors.get(r.id))}</p>`:'')},
+      {label:'核心操作',width:180,renderHtml:primaryHtml},
+      {label:'更多',width:65,actions:[menu]}
+    ],actions:[]},
     mountActions:({item:r,host:footer})=>{
-      const card=footer.closest('[data-object-id]');
+      const card=footer.closest('[data-object-id]');card.dataset.owner=r.owner||'';card.dataset.claimedAt=r.claimedAt||'';
       for(const button of card.querySelectorAll('[data-object-action]'))button.onclick=async()=>{
         button.disabled=true;
-        try{const action=button.dataset.objectAction;if(action==='import'){openWorkbookIntake({modal,discovery:r,onFailure:e=>{importErrors.set(r.id,e.message);workspace.setItems(rows);},onApplied:async()=>{importErrors.delete(r.id);await reload();}});return;}if(action==='detail'||action==='help'){await openInfo(r,action);return;}if(action==='delete')await remove([r]);else await act([r],action,action==='candidate'?{url:card.querySelector('[data-purchase-url]').value.trim()}:{});}
+        try{const action=button.dataset.objectAction;if(action==='import'){openWorkbookIntake({modal,discovery:r,onFailure:e=>{importErrors.set(r.id,e.message);workspace.setItems(rows);},onApplied:async()=>{importErrors.delete(r.id);await reload();}});return;}if(action==='candidate'){openCandidate(r);return;}if(action==='detail'){await openInfo(r);return;}if(action==='delete')await remove([r]);else await act([r],action);}
         catch(e){status.hidden=false;status.textContent=e.message;button.disabled=false;}
         finally{if(button.isConnected)button.disabled=false;}
       };
       if(r.libraryCompletion)card.classList.add('is-complete');
-      void relatedSelection(r).then(value=>{
-        if(!value||!card.isConnected)return;
-        const helpAction=card.querySelector('[data-object-action=help]');
-        if(helpAction&&!card.querySelector('[data-object-action=selection]'))helpAction.insertAdjacentHTML('beforebegin',objectActionHtml({key:'selection',label:'进入选品记录',href:selectionHref},r));
+      if(r.libraryCompletion)void relatedSelection(r).then(value=>{
+        if(!card.isConnected)return;
+        const slot=card.querySelector('[data-related-primary]');
+        if(!value){if(slot)slot.textContent='关联选品暂不可访问';return;}
+        if(slot)slot.innerHTML=objectActionHtml({key:'selection',label:'进入选品录入',primary:true,exposeActionKey:true,href:selectionHref},r);
         mountRelatedObject(card,{id:value.id,label:value.selectionNo,imageUrl:value.sourceFacts?.image,href:'/#/product-home?view=entry&id='+encodeURIComponent(value.id)});
       });
     },
   });
   pinBusinessWorkspaceHeader(host,{nodes:[heading,flow,folder,stateBar],collapsible:[flow,folder],signal:lifetime.signal});
-  async function openInfo(r,kind){
-    const d=modal(kind==='help'?'当前操作流程':'业务详情与历史'),body=d.querySelector('[data-dialog-body]');
-    const p=document.createElement('p');p.textContent=kind==='help'?(!r.owner?'先认领并判断经营潜力。':!purchase(r)?'找到1688同款后粘贴链接并保存；无价值可删除。':r.libraryCompletion?'资料已进入选品池，点击进入选品记录继续工作。':'加入1688选品库、导出原始表格，然后点击导入商品资料。手动导入无需等待Drive扫描；成功后不用重复提交。'):'正在读取…';body.append(p);
-    if(importErrors.has(r.id)){const error=document.createElement('p');error.textContent=importErrors.get(r.id);body.append(error);}
-    if(kind==='detail'){try{const item=await fetchDetail(r.id);p.textContent=(item.title||'商品发现')+' · '+item.discoveryNo;
-      for(const [label,value] of [['发现时间',item.createdAt],['认领时间',item.claimedAt],['同款保存时间',item.sourcedAt],['入池时间',item.pooledAt]]){if(value){const line=document.createElement('p');line.textContent=label+'：'+date(value);body.append(line);}}
-      for(const event of item.events||[]){const line=document.createElement('p');line.textContent=date(event.created_at)+' · '+(event.payload?.actorName||event.actor_person_id||'系统')+' · '+event.event_type;body.append(line);}
-    }catch(e){p.textContent=e.message;}}
+  mountObjectInteractionHints(root,{signal:lifetime.signal});
+  const compactDialog=title=>{const d=modal(title);d.classList.add('miwa-dialog-compact');return d;};
+  function drawFlow(){const active=workspace.getState().filters.workflow;renderFlow(flow,flowSteps,{navigation:true,activeKey:active,onSelect:key=>workspace.setFilter(key===active?'':key,'workflow')});}
+  function openCandidate(r){
+    const d=compactDialog('提交1688同款'),body=d.querySelector('[data-dialog-body]');
+    body.innerHTML=`<form><label>1688商品链接<input data-purchase-url type="url" required placeholder="粘贴1688同款链接"></label><p role="status"></p><button type="submit" class="miwa-object-primary">提交1688同款</button></form>`;
+    const form=body.querySelector('form'),button=form.querySelector('button');form.onsubmit=async e=>{e.preventDefault();button.disabled=true;try{await command(r.id,{action:'candidate',url:form.querySelector('input').value.trim()});await reload();d.close();}catch(error){form.querySelector('[role=status]').textContent=error.message;button.disabled=false;}};form.querySelector('input').focus();
+  }
+  async function openInfo(r){
+    const d=compactDialog('业务详情与历史'),body=d.querySelector('[data-dialog-body]');body.textContent='正在读取…';
+    try{const item=await fetchDetail(r.id);body.replaceChildren();
+      const labels={'source.submitted':'发现商品','discovery.claim':'认领商品','discovery.unclaim':'取消认领','discovery.candidate':'关联1688同款','discovery.archive':'归档商品','discovery.unarchive':'取消归档','discovery.delete':'删除商品','discovery.restore':'恢复商品','discovery.intake-completed':'资料入池并完成关联','discovery.intake':'商品资料接收','discovery.completed':'进入选品池','discovery.complete':'进入选品池','discovery.selection_linked':'关联选品记录'};
+      const facts=[['发现编号',item.discoveryNo],['商品名称',item.title],['原始来源',item.sources?.[0]?.url],['发现人',item.discovererName||item.discoverer],['发现时间',item.createdAt&&date(item.createdAt)],['认领人',item.ownerName||item.owner],['认领时间',item.claimedAt&&date(item.claimedAt)],['1688同款',purchase(item)],['同款保存时间',item.sourcedAt&&date(item.sourcedAt)],['完成时间',(item.libraryCompletion?.at||item.pooledAt)&&date(item.libraryCompletion?.at||item.pooledAt)],['关联选品',item.selectionNo],['当前状态',progress(item)]];
+      const dl=document.createElement('dl');dl.className='miwa-object-detail-facts';for(const [label,value] of facts){if(!value)continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;dl.append(dt,dd);}body.append(dl);
+      const title=document.createElement('h3');title.textContent='业务历史';body.append(title);
+      for(const event of item.events||[]){const line=document.createElement('p');line.textContent=date(event.created_at)+' · '+(event.payload?.actorName||event.actor_person_id||'系统')+' · '+(labels[event.event_type]||'业务记录更新');body.append(line);}
+    }catch(e){body.textContent=e.message;}
   }
   async function openManaged(kind){
-    const d=modal(kind==='trash'?'回收站':'归档记录'),body=d.querySelector('[data-dialog-body]');body.textContent='正在读取…';
-    try{const records=kind==='trash'?await fetchDeleted():(await fetchRecords()).filter(r=>r.archivedAt);body.replaceChildren();
-      if(!records.length)body.textContent='暂无记录';
-      for(const r of records){const line=document.createElement('p'),label=document.createElement('span');label.textContent=(r.discoveryNo||'')+' · '+(r.title||'商品机会')+' ';line.append(label);
-        if(kind==='trash'?r.canRestore:r.owner===me.personId){const button=document.createElement('button');button.dataset.managedRecord=r.id;button.textContent=kind==='trash'?'恢复':'取消归档';button.onclick=async()=>{button.disabled=true;try{await command(r.id,{action:kind==='trash'?'restore':'unarchive'});line.remove();await reload();}catch(e){label.textContent=e.message;button.disabled=false;}};line.append(button);}body.append(line);}
+    const d=modal(kind==='trash'?'回收站':'归档记录');d.classList.add('miwa-dialog-managed');const body=d.querySelector('[data-dialog-body]');body.textContent='正在读取…';
+    try{let records=kind==='trash'?await fetchDeleted():(await fetchRecords()).filter(r=>r.archivedAt);body.replaceChildren();
+      const note=document.createElement('p');note.textContent='仅处理勾选记录；全选仅限当前页符合权限的记录。保留原编号与历史，不操作下游业务。';body.append(note);
+      const feedback=document.createElement('p');feedback.setAttribute('role','status');body.append(feedback);
+      const allowed=r=>kind==='trash'?r.canRestore:r.owner===me.personId,label=kind==='trash'?'恢复':'取消归档';
+      const apply=async items=>{const done=[],errors=[];for(const r of items){try{await command(r.id,{action:kind==='trash'?'restore':'unarchive'});done.push(r.id);}catch(e){errors.push((r.discoveryNo||r.id)+'：'+e.message);}}records=records.filter(r=>!done.includes(r.id));view.setItems(records);await reload();feedback.textContent='已'+label+' '+done.length+' 条'+(errors.length?'；'+errors.join('；'):'');return !errors.length;};
+      const view=createObjectWorkspace(body,{pageId:'discovery-managed:'+kind+':'+me.personId,views:['list'],pagination:true,pageSize:20,allowImport:false,allowExport:false,
+        filters:[{key:'eligible',label:'操作范围',allLabel:'全部记录',options:[{value:'mine',label:'本人可'+label}]}],filterItem:(r,s)=>!s.filters.eligible||allowed(r),searchText:r=>[r.discoveryNo,r.title,r.deletedBy].join(' '),searchPlaceholder:'搜索编号或名称',
+        batch:{canSelect:allowed,label:'批量'+label,onConfirm:apply},
+        list:{fields:[{label:'发现编号',value:r=>r.discoveryNo},{label:'商品',value:r=>r.title||'未记录名称'},{label:kind==='trash'?'删除时间':'归档时间',value:r=>date(r.deletedAt||r.archivedAt)},{label:'操作人员',value:r=>r.deletedBy||r.archivedBy||'未记录'},{label:'操作',actions:[{key:'recover',label,visible:allowed}]}]},
+        mountActions:({item,host:target})=>{const b=target.closest('tr')?.querySelector('[data-object-action=recover]');if(b){b.dataset.managedRecord=item.id;b.onclick=async()=>{b.disabled=true;await apply([item]);};}}
+      });view.setItems(records);
     }catch(e){body.textContent=e.message;}
   }
   async function remove(records){
     if(records.some(r=>!canDelete(r)))throw Error('仅可删除本人认领、尚未进入选品池的记录');
-
-    const deleted=[];try{for(const r of records){await command(r.id,{action:'delete'});deleted.push(r.id);}}finally{await reload();if(deleted.length)showActionToast({message:'已删除',onAction:async()=>{for(const id of deleted)await command(id,{action:'restore'});await reload();}});}
-    return true;
+    const deleted=[],errors=[];for(const r of records){try{await command(r.id,{action:'delete'});deleted.push(r.id);}catch(e){errors.push((r.discoveryNo||r.id)+'：'+e.message);}}
+    await reload();status.hidden=false;status.textContent='已删除 '+deleted.length+' 条'+(errors.length?'；'+errors.join('；'):'');
+    if(deleted.length)showActionToast({message:'已移入回收站 '+deleted.length+' 条',onAction:async()=>{const failures=[];let count=0;for(const id of deleted){try{await command(id,{action:'restore'});count++;}catch(e){failures.push(e.message);}}await reload();status.textContent='已恢复 '+count+' 条'+(failures.length?'；'+failures.join('；'):'');}});
+    return !errors.length;
   }
   async function act(records,action,detail={}){
     status.hidden=false;status.textContent='正在保存…';const errors=[];let saved=0;

@@ -5,6 +5,10 @@
 ======================================== */
 
 const ICON_PATHS = Object.freeze({
+  taskCheck: '<rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="m8 12 3 3 5-6"></path>',
+  folderAdd: '<path d="M3 6h7l2 2h9v12H3V6ZM12 11v6M9 14h6"></path>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="1"></rect><path d="M3 9h18M9 9v11M15 9v11M3 14h18"></path>',
+
   at: '<circle cx="12" cy="12" r="4"></circle><path d="M16 8v7a2 2 0 0 0 4 0v-3a8 8 0 1 0-4 7"></path>',
   bookmark: '<path d="M6 3h12v19l-6-4-6 4V3Z"></path>',
   sample: '<path d="M9 3h6M10 3v7L4 21h16l-6-11V3M7 16h10"></path>',

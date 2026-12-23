@@ -432,7 +432,7 @@ export function createIntakeStore(pool) {
     return (await q("SELECT body FROM discovery_records")).map(x=>JSON.parse(x.body))
       .filter(r=>r.deletedAt && !r.mergedInto && visible(a,r) && (a.role==="manager" || (a.role==="employee" && (r.owner===a.personId || (!r.owner && r.discoverer===a.personId)))))
       .sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt))
-      .map(r=>({id:r.id,discoveryNo:r.discoveryNo,title:r.title || "商品机会",deletedAt:r.deletedAt,canRestore:r.deletedBy===a.personId}));
+      .map(r=>({id:r.id,discoveryNo:r.discoveryNo,title:r.title || "商品机会",deletedAt:r.deletedAt,deletedBy:r.deletedBy,canRestore:r.deletedBy===a.personId}));
   }
   async function list(a) {
     if (a.purpose === "share") fail("分享凭证不能读取列表", 403);

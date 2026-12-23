@@ -45,7 +45,7 @@ try{
     await page.waitForSelector(selector+' [data-object-action=claim]');
   }
   // Three independent cookie sessions; two backend pool/listener instances.
-  const observe=async(p,owner)=>p.waitForFunction((sel,expected)=>{const c=[...document.querySelectorAll(sel)].find(el=>el.getClientRects().length);return c&&(expected?c.textContent.includes('隔离验收'+expected)&&!c.querySelector('[data-object-action=claim]'):!!c.querySelector('[data-object-action=claim]'));},{timeout:1000},selector,owner);
+  const observe=async(p,owner)=>p.waitForFunction((sel,expected)=>{const c=[...document.querySelectorAll(sel)].find(el=>el.getClientRects().length);return c&&(expected?c.dataset.owner===expected&&!c.querySelector('[data-object-action=claim]'):!!c.querySelector('[data-object-action=claim]'));},{timeout:1000},selector,owner);
   // CURRENT uses the all-work tab, not a duplicate claim-state filter.
   for(const p of pages){assert.equal(await p.$('[data-workspace-filter-key=progress]'),null);assert.equal(await p.$eval('[data-discovery-state=all]',b=>b.getAttribute('aria-pressed')),'true');}
   let start=performance.now();await pages[0].click(selector+' [data-object-action=claim]');await Promise.all(pages.map(p=>observe(p,'86000')));timings.push({operation:'claim',milliseconds:Math.round(performance.now()-start)});
@@ -84,8 +84,9 @@ try{
   await request(0,'/sources/'+id+'/command',{action:'unclaim'});await observe(pages[1],null);
   await cdp.detach();checks.push('45-second stream rotation reconnects and continues updating without refresh');
   const draftAdded=await request(0,'/sources',{text:'https://item.rakuten.co.jp/isolated/unsaved-draft'});
-  const draftId=draftAdded.body.results[0].id,draftSelector='[data-object-id="'+draftId+'"] [data-purchase-url]';
+  const draftId=draftAdded.body.results[0].id,draftSelector='dialog[open] [data-purchase-url]';
   await request(0,'/sources/'+draftId+'/command',{action:'claim'});
+  await pages[0].locator('[data-object-id="'+draftId+'"] [data-object-action=candidate]').click();
   await pages[0].waitForSelector(draftSelector,{visible:true});
   await pages[0].type(draftSelector,'https://detail.1688.com/offer/12345678901234567890.html');
   await request(1,'/sources/'+id+'/command',{action:'claim'});await observe(pages[0],'86001');

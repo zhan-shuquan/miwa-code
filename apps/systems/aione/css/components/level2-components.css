@@ -582,3 +582,60 @@
 .miwa-business-pinned-header [hidden]{display:none!important}
 .miwa-toolbar-compact-search[data-density=icons] [data-batch-controls]{gap:var(--space-1,4px)}
 .miwa-toolbar-compact-search[data-density=icons] [data-batch-controls]>button{padding-inline:var(--space-1,4px)}
+
+/* Shared opt-in action-oriented presentation and flow navigation. */
+.miwa-business-flow--navigation{display:block;padding:var(--space-2,8px) 0;margin:0;min-width:0}
+.miwa-flow-navigation{display:grid;grid-template-columns:repeat(var(--flow-steps),minmax(0,1fr));gap:var(--space-1,4px);list-style:none;padding:0;margin:0}
+.miwa-flow-navigation li{position:relative;min-width:0}
+.miwa-flow-navigation li:not(:last-child)::after{content:'→';position:absolute;right:-6px;top:12px;color:var(--text-muted);font-size:var(--font-size-md,12px);pointer-events:none}
+.miwa-flow-navigation .miwa-flow-node{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1,4px);box-sizing:border-box;width:100%;min-height:52px;margin:0;padding:4px 2px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text-secondary);font-family:inherit;font-size:var(--font-size-md,12px);font-weight:500;line-height:1.4;text-align:center;white-space:normal}
+.miwa-flow-node i,.miwa-flow-node svg{width:18px;height:18px;flex:none}
+.miwa-flow-node.is-active{background:var(--miwa-green-light);color:var(--miwa-green)}
+button.miwa-flow-node{cursor:pointer}
+.miwa-interaction-tooltip{position:fixed;z-index:20000;max-width:260px;pointer-events:none;background:var(--text);color:var(--white);padding:8px 12px;border-radius:6px;font-size:var(--font-size-md,12px);font-weight:400;line-height:1.5;box-shadow:var(--shadow-sm)}
+.miwa-object-card.miwa-object-card--action{display:flex;flex-direction:column;gap:var(--space-2,8px);padding:var(--space-3,12px);min-height:0;height:auto;overflow:visible;container-type:inline-size}
+.miwa-object-card--action>header{display:flex;align-items:center;gap:4px;min-width:0;margin:0;padding:0;border:0}
+.miwa-object-card--action h3{flex:1;min-width:0;margin:0;font-size:var(--font-size-md,12px);font-weight:600;overflow-wrap:anywhere;line-height:1.4}
+.miwa-object-card--action .miwa-object-card__rich-identity{display:block;min-height:0;margin:0;padding:0}
+.miwa-object-card--action .miwa-object-card__rich-identity:empty{display:none}
+.miwa-action-name{font-size:var(--font-size-md,12px);margin:0;line-height:1.5}
+.miwa-action-context{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;font-size:var(--font-size-md,12px);line-height:1.4}
+.miwa-action-context .miwa-object-card__state{padding:0;background:none;font-size:inherit;color:var(--text-secondary);white-space:normal}
+.miwa-object-card--action>footer{display:block;margin:0;padding:0;border:0}
+.miwa-object-card--action .miwa-object-primary{display:block;box-sizing:border-box;width:100%;min-height:34px;text-align:center;text-decoration:none;font-size:var(--font-size-lg,14px);line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.miwa-object-card--action .miwa-object-action-disabled{display:flex;gap:4px;justify-content:center;padding:8px 0;font-size:var(--font-size-md,12px);color:var(--text-muted)}
+.miwa-action-guide{font-size:var(--font-size-md,12px);color:var(--text-secondary)}
+.miwa-action-guide summary{cursor:pointer;list-style:none;font-size:inherit}
+.miwa-action-guide summary::before{content:'›';display:inline-block;margin-right:4px}
+.miwa-action-guide[open] summary::before{transform:rotate(90deg)}
+.miwa-action-guide p{font-size:inherit;margin:8px 0 0;line-height:1.5;overflow-wrap:anywhere}
+.miwa-action-error{color:var(--color-danger);font-size:var(--font-size-md,12px);line-height:1.5;margin:0;overflow-wrap:anywhere}
+.miwa-object-danger{color:var(--color-danger)!important}
+.miwa-object-card--action .miwa-related-object-image{display:block;width:100%;max-height:100px;overflow:hidden}
+.miwa-object-card--action .miwa-related-object-image img{width:100%;height:100px;object-fit:contain}
+.pw-dialog.miwa-dialog-compact{width:min(520px,calc(100vw - 32px));padding:var(--space-4,16px);font-size:var(--font-size-lg,14px)}
+.miwa-dialog-compact h2{font-size:var(--font-size-xl,16px);margin:0}
+.miwa-dialog-compact h3{font-size:var(--font-size-lg,14px)}
+.miwa-dialog-compact form{display:grid;gap:var(--space-3,12px)}
+.miwa-dialog-compact label{display:grid;gap:var(--space-2,8px)}
+.miwa-dialog-compact input{min-width:0;width:100%;box-sizing:border-box}
+.miwa-object-detail-facts{display:grid;grid-template-columns:100px minmax(0,1fr);gap:8px;font-size:var(--font-size-md,12px);line-height:1.5}
+.miwa-object-detail-facts dt{color:var(--text-secondary)}
+.miwa-object-detail-facts dd{margin:0;overflow-wrap:anywhere}
+.pw-dialog.miwa-dialog-managed{width:min(860px,calc(100vw - 32px));font-size:var(--font-size-md,12px)}
+.miwa-dialog-managed [data-workspace-import],.miwa-dialog-managed [data-workspace-export]{display:none}
+
+.miwa-business-flow.miwa-business-flow--navigation{display:block;width:100%;background:none;overflow:visible;box-sizing:border-box}
+.miwa-business-flow--navigation svg{fill:none;stroke:currentColor;stroke-width:1.7}
+.miwa-workspace-adaptive .miwa-action-guide>summary{display:block;padding:0;border:0;border-radius:0;text-align:left;white-space:normal}
+.miwa-object-card--action .miwa-object-primary{font-weight:500}
+.miwa-object-card--action .miwa-object-grouped-menu{font-size:var(--font-size-md,12px)}
+.miwa-action-context>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.miwa-action-context .miwa-object-card__state{display:block;flex:0 1 auto;white-space:normal!important}
+.miwa-object-card--action .miwa-action-guide>summary{overflow-wrap:anywhere;white-space:normal}
+
+.miwa-action-workspace .miwa-object-grouped-menu button{display:block;width:100%;border:0;border-radius:var(--radius-sm);background:transparent;padding:8px 10px;margin:0;text-align:left;font:inherit;min-height:32px;cursor:pointer}
+.miwa-action-workspace .miwa-object-grouped-menu button:hover,.miwa-action-workspace .miwa-object-grouped-menu button:focus-visible{background:var(--surface-muted);outline-color:var(--miwa-green)}
+
+/* Action-card column preference is an upper bound; keep actions readable at the actual Main width. */
+.miwa-action-workspace .miwa-object-card-grid[data-columns]{gap:var(--space-3,12px);grid-template-columns:repeat(auto-fit,minmax(min(100%,max(180px,calc((100% - (var(--workspace-columns,4) - 1) * var(--space-3,12px)) / var(--workspace-columns,4)))),1fr))}

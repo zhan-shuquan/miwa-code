@@ -18,7 +18,7 @@ export function mountAdaptiveWorkspaceToolbar(section,{moreActions=[],primaryFil
   if(primaryFilterKey){const primary=[...section.querySelectorAll('[data-workspace-filter-key]')].find(el=>el.dataset.workspaceFilterKey===primaryFilterKey);if(primary){primary.classList.add('miwa-toolbar-primary-filter');bar.querySelector('.miwa-object-search').after(primary);}}
   const filter=disclosure('筛选','filter','workspaceFilters');
   const group=section.querySelector('[data-workspace-filter-group]');group.before(filter);filter.lastElementChild.append(group);
-  group.querySelectorAll('select,input').forEach(select=>{const label=document.createElement('label');label.textContent=select.getAttribute('aria-label');select.before(label);label.append(select);});
+  group.querySelectorAll('select,input').forEach(select=>{if(select.type==='hidden')return;const label=document.createElement('label');label.textContent=select.getAttribute('aria-label');select.before(label);label.append(select);});
   const sorting=disclosure('排序','sort','workspaceSorting'),sort=section.querySelector('[data-workspace-sort]');sort.before(sorting);sorting.lastElementChild.append(sort);
   const imp=section.querySelector('[data-workspace-import]'),exp=section.querySelector('[data-workspace-export]');
   decorate(imp,'导入','arrowUp');decorate(exp,'导出','arrowDown');
