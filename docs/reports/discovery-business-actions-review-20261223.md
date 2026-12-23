@@ -66,3 +66,6 @@ CURRENT：docs/product/discovery/current-closeout-20261212.md（增量条款及�
 
 ### 提交反馈增量验收
 根因：content-intake-service已返回saved、duplicate及按visible过滤的id，添加表单仅检查ok并显示“已添加”后关闭，导致重复反馈丢失。仅修复消费层并扩展现有Action Toast，不修改去重服务/API/数据库。真实代码隔离浏览器验证首次新增、同1688链接重复数量不变、原记录详情、批量新增1/重复1/失败1、模态内错误提示、网络失败保持幂等键后重试成功，以及无权限id为空时无查看按钮。未使用生产记录。
+
+### 操作方法入口统一
+公共Object Presenter的Action Card将“操作流程”统一为“操作方法”，保留原summary图标、样式和展开交互；guidance为空或纯空白时不渲染入口。现有各阶段内容和业务逻辑不变。浏览器回归增加统一命名、默认折叠、点击展开和无说明隐藏断言。

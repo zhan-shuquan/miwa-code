@@ -19,6 +19,8 @@ try{
  const manage=async kind=>{await click('[data-workspace-more]>summary');await click('[data-workspace-action='+kind+']');await page.waitForSelector('dialog[open] .miwa-universal-workspace');};
  const upload=async file=>{await (await page.$('dialog[open] input[type=file]')).uploadFile(file);await click('dialog[open] [data-preview]');};
  const toolbar=await verifyResponsiveToolbar(page,out);await writeFile(out+'/toolbar.json',JSON.stringify(toolbar,null,2));checks.push('measured shared toolbar: content widths, priorities, order, permission, enablement, same handlers, Aside resize and stable recovery');
+ assert.equal(await page.$$eval('.miwa-action-guide>summary',es=>es.every(e=>e.textContent==='操作方法')),true);
+ const guide=await page.evaluate(async()=>{const {renderObjectCards}=await import('/js/components/object-presenter.js');const host=document.createElement('div');document.body.append(host);renderObjectCards(host,[{id:'guide-one',help:'当前动作说明'},{id:'guide-empty',help:'   '},{id:'guide-none'}],{variant:'action',guidance:r=>r.help});const result={count:host.querySelectorAll('.miwa-action-guide').length,open:host.querySelector('details').open,label:host.querySelector('summary').textContent};host.querySelector('summary').click();result.expanded=host.querySelector('details').open;host.remove();return result;});assert.deepEqual(guide,{count:1,open:false,label:'操作方法',expanded:true});checks.push('shared action method: uniform label/marker/style, collapsed default, dynamic content, empty guidance hidden');
  // Real UI, synthetic records only; no application service is mocked.
  assert.equal(await page.$$eval('select[data-workspace-filter-key=workflow]',es=>es.length),0);
  assert.equal(await page.$$eval('.miwa-flow-node',es=>es.length),6);

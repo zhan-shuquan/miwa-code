@@ -39,14 +39,14 @@ export function objectSourceLinksHtml(links=[]) {
 }
 // Opt-in action presentation of the same object and action renderer.
 function actionCardHtml(item, options={}) {
-  const title=options.title?.(item)||item.id,source=options.sourceHref?.(item),error=options.error?.(item);
+  const title=options.title?.(item)||item.id,source=options.sourceHref?.(item),error=options.error?.(item),guidance=String(options.guidance?.(item)||'').trim();
   return `<article class="miwa-object-card miwa-object-card--action" data-object-id="${esc(item.id)}">
     <header><h3>${esc(title)}</h3>${(options.headerActions||[]).map(a=>actionHtml(a,item)).join('')}</header>
     <div class="miwa-object-card__rich-identity">${item.title?`<p class="miwa-action-name">${esc(item.title)}</p>`:''}</div>
     <div class="miwa-action-context">${objectSourceLinksHtml(options.sourceLinks?.(item)||(source?[{href:source,label:'原商品',hint:'查看原始发现商品'}]:[]))}<span class="miwa-object-card__state">${esc(options.state?.(item)||'')}</span></div>
     ${error?`<p class="miwa-action-error" role="alert">${esc(error)}</p>`:''}
     <footer>${(options.actions||[]).map(a=>actionHtml(a,item)).join('')}${options.awaitRelated?.(item)?'<span data-related-primary></span>':''}</footer>
-    <details class="miwa-action-guide"><summary>操作流程</summary><p>${esc(options.guidance?.(item)||'')}</p></details>
+    ${guidance?`<details class="miwa-action-guide"><summary>操作方法</summary><p>${esc(guidance)}</p></details>`:''}
   </article>`;
 }
 function renderRichCard(item, options = {}) {

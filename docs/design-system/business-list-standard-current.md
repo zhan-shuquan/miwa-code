@@ -28,3 +28,6 @@ Related Object：先由已有受权接口按确切对象ID读取并核对关联�
 - 以requestAnimationFrame合并布局更新，观察内容/启用状态及字体加载；自身布局过程暂停MutationObserver，稳定后不循环重排。销毁页面时断开观察器和事件。
 - 原批量选择模式、资格和业务动作继续由workspace-batch-selection管理；本轮不改变批量业务规则。保持个人视图偏好、键盘焦点、Escape与外部关闭菜单。
 - 必须验收真实Main宽度变化（Aside/窗口）、内容变长、顺序/优先级/权限/禁用切换、原节点/单次handler、恢复、稳定性及业务回归。验收代码：`backend/scripts/verify-responsive-toolbar.mjs`，由原最终商品发现浏览器测试及CI调用。
+
+### 公共业务操作卡片说明入口（2026-12-23）
+Action Card的按需说明统一命名为“操作方法”，复用相同summary、原生展开图标、字体与交互，不按业务阶段更换入口。默认折叠；业务适配器仅传入当前动作所需guidance内容，无必要说明时传空值，公共组件不渲染入口。保持其他布局、动作及状态规则不变。
