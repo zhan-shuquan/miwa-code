@@ -2,9 +2,27 @@
 
 Status: deployed; acceptance completed in the scopes below, with explicit remaining limitations. ERP 8081 remains the sole business backend.
 
-## CURRENT — 2026-11-27（续验收详见 cloud-recovery-acceptance-20261127.md）
+## 2026-12-22统一ai目录增量规则
 
-This section supersedes the earlier chronological checkpoints below. They remain evidence of the rollout, not current configuration.
+- 经营规则唯一依据：[选品CURRENT](product-freeze/selection-pool-v2.md#2026-12-22-经营者锁定统一正式商品身份与编号当前优先定义)，继承PR #275 `75c7fe765d68ec6e2df1d9f9b86e7ca6a3563006`；编号技术契约见[编号标准](product/selection/aione-selection-numbering-standard-v2.md)。历史真实货号及SKU永久不变。
+- 现有ERP `custom_selection_directory_map` 为 `ai: ai`；本机 `D:\产品(Products)\ai` 对应容器 `/mnt/miwa-products/ai`。Google逻辑入口唯一为共享盘 `美和集团（全球）/06_商品之家/ai`，与选品中心、商品中心平级；不能把原Google“计算机”备份目录误作该共享入口。新商品交付结构为 `ai/实际ai货号/同货号.xlsx`、`SKU.xlsx`、`aione-manifest.json`及原合同图片/附件。
+- 继续调用 `product-file-command.mjs`、`selection-file-contract.js` 和ERP `selection_product_files.prepare/acknowledge`；复用hash、版本、冲突保护和真实ERP SKU回填。
+- Excel必须默认“禁止美工”“禁止上架”，不得因资料自动准备而打开任一授权。继续使用原单商品授权、队列和成品管理。
+- 本轮真实业务仅zsq261212001，由经营者操作；付费范围/预算与乐天目标店铺/发布分别确认。没有实际回执不得记录完成。
+
+### 员工完整上市SOP（沿用现有入口）
+1. AIONE选品与录入打开已有选品，确认当前负责人；需要转交时用原分配操作，保留贡献历史。
+2. 补齐真实规格、SKU、重量、售价及必要资料；保存后核对利润分析，不重复录入原有字段。
+3. 确认选品，由ERP自动预留ai货号；提交ERP仅一次，失败先查现有任务与真实回执，不重新建档。
+4. 核对ERP Item/SKU及商品资料交付状态；在既有商品根目录的ai目录核对同名Excel、SKU表及采购原图。
+5. ERP美和自动化→美工自动化，输入真实货号，核对资料、模板和制作范围；取得独立费用授权后启动，成功图片复用，未知收费结果先核查。
+6. 核对成品规格、文案与图片，按原流程确认采用；采用不代表发布授权。
+7. 经营者确认乐天目标店铺、售价、库存/配送及正式发布范围后，使用既有上架流程。
+8. 核对平台实际商品链接、外部ID、SKU和店铺关系，再检查AIONE商品一览回读。记录实际耗时和费用，未知项标为未核实。
+
+## 2026-11-27既有能力及部署证据（版本号为历史快照）
+
+以下保留成熟能力及历史验收证据。2026-12-22 ai目录规则优先；本节旧发布版本不代表当前生产版本。
 
 - AIONE code commit `d87d137`, ERP commit `64e9a52`. Frontend production `dpl_5PL4Ycpp4myu8jJY6hZzx5p8B1wN` serves the existing `https://aione.miwa-happyhouse.com/` domain. Both changed public JavaScript files match the reviewed source SHA256. No unrelated authentication working-tree changes were deployed.
 - Cloud Run `aione-backend-current-00311-qav` serves 100%, image `sha256:55b8e8cd883ccfa4a0277a593e8d0a03a5b0f4ece784e705620aaada0f4063b3`. Previous `00309-cam` and frontend `dpl_6PnSW7ygVErvs1NJcSDcrrHF3dSm` retained for rollback. No new database migration in this recognition/UI fix.
