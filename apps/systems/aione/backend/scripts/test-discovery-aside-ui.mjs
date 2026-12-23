@@ -81,6 +81,7 @@ try{
   assert.deepEqual(await page.$$eval('.miwa-flow-node',xs=>xs.map(x=>x.dataset.tooltip.split('：')[0])),['员工操作','员工操作','员工操作','员工操作','员工操作','系统自动']);
   assert.equal(await page.$$eval('[data-workspace-filter-key=progress]',xs=>xs.length),0);
   assert.equal(await page.$$eval('[data-workspace-more] button',xs=>xs.filter(x=>x.textContent==='导入').length),0);
+  assert.equal(await page.$eval('.miwa-discovery-submission',e=>e.hidden),true);
   assert.equal(await page.$eval('.miwa-discovery-submission a',e=>e.href),personalDriveSubmissionFolder(first,'internal').url);
   await page.click('[data-discovery-state=all]');
   await page.click('[data-batch-enter]');await page.waitForSelector('[data-batch-controls]:not([hidden])');

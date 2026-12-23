@@ -25,7 +25,7 @@ export function syncWorkspaceRepresentativeImage(root, source) {
 }
 
 // Opt-in collection header: measured content height, no page-specific pixel offsets.
-export function pinBusinessWorkspaceHeader(host,{nodes,signal,collapsible=[]}={}){
+export function pinBusinessWorkspaceHeader(host,{nodes,signal,collapsible=[],expandLabel='展开业务流程与资料文件夹'}={}){
  const header=document.createElement('div');header.className='miwa-business-pinned-header';
  host.prepend(header);for(const node of nodes||[])if(node)header.append(node);
  host.classList.add('miwa-business-pinned-workspace');
@@ -33,13 +33,13 @@ export function pinBusinessWorkspaceHeader(host,{nodes,signal,collapsible=[]}={}
  const observer=new ResizeObserver(measure);observer.observe(header);measure();
  signal?.addEventListener('abort',()=>observer.disconnect(),{once:true});
  if(collapsible.length){
-  const toggle=document.createElement('button');toggle.type='button';toggle.className='miwa-business-flow-toggle';toggle.textContent='展开业务流程与资料文件夹';toggle.hidden=true;toggle.setAttribute('aria-expanded','false');header.append(toggle);
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='miwa-business-flow-toggle';toggle.textContent=expandLabel;toggle.hidden=true;toggle.setAttribute('aria-expanded','false');header.append(toggle);
   const reserve=document.createElement('div');reserve.setAttribute('aria-hidden','true');header.after(reserve);
   let scroller=host.parentElement;while(scroller&& !/(auto|scroll)/.test(window.getComputedStyle(scroller).overflowY))scroller=scroller.parentElement;
   const target=scroller||window,position=()=>scroller?scroller.scrollTop:window.scrollY;
   const origin=position(),areaHeight=()=>collapsible.reduce((n,el)=>n+el.getBoundingClientRect().height+parseFloat(window.getComputedStyle(el).marginTop||0)+parseFloat(window.getComputedStyle(el).marginBottom||0),0);
   let folded=false,manual=false,height=0;
-  const fold=value=>{if(value===folded)return;if(value)height=areaHeight();folded=value;collapsible.forEach(el=>el.hidden=value);reserve.style.height=value?height+'px':'0px';toggle.hidden=!value&&!manual;toggle.textContent=value?'展开业务流程与资料文件夹':'收起业务流程';toggle.setAttribute('aria-expanded',String(!value));measure();};
+  const fold=value=>{if(value===folded)return;if(value)height=areaHeight();folded=value;collapsible.forEach(el=>el.hidden=value);reserve.style.height=value?height+'px':'0px';toggle.hidden=!value&&!manual;toggle.textContent=value?expandLabel:'收起业务流程';toggle.setAttribute('aria-expanded',String(!value));measure();};
   const update=()=>{const distance=position()-origin;if(distance<=8){manual=false;fold(false);toggle.hidden=true;}else if(!manual&&distance>Math.max(height,areaHeight())+100)fold(true);};
   toggle.onclick=()=>{manual=true;fold(!folded);toggle.hidden=false;};
   target.addEventListener('scroll',update,{passive:true});

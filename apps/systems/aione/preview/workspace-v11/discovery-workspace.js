@@ -55,7 +55,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
   const folderUrl=me.submissionFolder?.url;
   if(typeof folderUrl==='string'&&/^https:\/\/drive\.google\.com\/drive\/folders\/[\w-]+$/.test(folderUrl))folder.innerHTML=`<a href="${esc(folderUrl)}" target="_blank" rel="noopener noreferrer">📁 我的资料提交文件夹 · ${esc(me.personId)} ↗</a>`;
   else folder.textContent='我的资料提交文件夹尚未配置，请使用导入提交商品表格。';
-  host.append(folder);
+  folder.hidden=window.AIONE_DISCOVERY_DRIVE_SCAN_ENABLED!==true;host.append(folder);
   const stateBar=document.createElement('nav');stateBar.className='miwa-workspace-tabs miwa-workspace-tabs--underline';stateBar.setAttribute('aria-label','业务状态');
   const status=document.createElement('p');status.setAttribute('role','status');status.hidden=true;host.append(stateBar,status);
   const matches=(r,key)=>!r.archivedAt&&(key==='all'||(key==='mine'?mine(r):key==='available'?canClaim(r):!!r.libraryCompletion));
@@ -130,7 +130,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
       });
     },
   });
-  pinBusinessWorkspaceHeader(host,{nodes:[heading,flow,folder,stateBar],collapsible:[flow,folder],signal:lifetime.signal});
+  pinBusinessWorkspaceHeader(host,{nodes:[heading,flow,folder,stateBar],collapsible:folder.hidden?[flow]:[flow,folder],expandLabel:folder.hidden?'展开业务流程':'展开业务流程与资料文件夹',signal:lifetime.signal});
   mountObjectInteractionHints(root,{signal:lifetime.signal});
   const compactDialog=title=>{const d=modal(title);d.classList.add('miwa-dialog-compact');return d;};
   function drawFlow(){const active=workspace.getState().filters.workflow;renderFlow(flow,flowSteps,{navigation:true,activeKey:active,onSelect:key=>workspace.setFilter(key===active?'':key,'workflow')});}
