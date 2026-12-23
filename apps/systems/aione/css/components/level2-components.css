@@ -580,3 +580,5 @@
 .miwa-toolbar-primary-filter{flex:0 1 140px;min-width:90px;max-width:160px}
 .miwa-business-flow-toggle{margin:var(--space-1) var(--space-2);font-size:var(--font-size-sm);color:var(--text-secondary);background:transparent;border:0;cursor:pointer}
 .miwa-business-pinned-header [hidden]{display:none!important}
+.miwa-toolbar-compact-search[data-density=icons] [data-batch-controls]{gap:var(--space-1,4px)}
+.miwa-toolbar-compact-search[data-density=icons] [data-batch-controls]>button{padding-inline:var(--space-1,4px)}

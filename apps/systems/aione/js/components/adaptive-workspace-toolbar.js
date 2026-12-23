@@ -29,12 +29,12 @@ export function mountAdaptiveWorkspaceToolbar(section,{moreActions=[],primaryFil
   more.querySelector('.miwa-toolbar-label').hidden=true;
   more.lastElementChild.append(section.querySelector('[data-workspace-reset]'));
   for(const action of moreActions){const button=document.createElement('button');button.type='button';if(action.key)button.dataset.workspaceAction=action.key;button.textContent=action.label;button.onclick=()=>{more.open=false;action.onClick();};more.lastElementChild.append(button);}
-  const slots=[sorting,imp,exp].map(node=>{const marker=document.createComment('toolbar-position');node.before(marker);return {node,marker};});
+  const slots=[sorting,imp,exp,...(primaryFilterKey?[filter]:[])].map(node=>{const marker=document.createComment('toolbar-position');node.before(marker);return {node,marker};});
   let lastWidth=-1;
   const update=()=>{
     const width=Math.round(bar.getBoundingClientRect().width);if(width===lastWidth)return;lastWidth=width;
     bar.dataset.density=width<850?'icons':'labels';
-    for(const {node,marker} of slots){if(width<540||(width<640&&node===exp))more.lastElementChild.prepend(node);else marker.after(node);}
+    for(const {node,marker} of slots){if((node===filter?width<500:width<540)||(width<640&&node===exp))more.lastElementChild.prepend(node);else marker.after(node);}
   };
   const observer=new ResizeObserver(update);observer.observe(bar);update();
   const lifetime=new MutationObserver(()=>{if(!section.isConnected){observer.disconnect();lifetime.disconnect();}});lifetime.observe(document.body,{childList:true,subtree:true});

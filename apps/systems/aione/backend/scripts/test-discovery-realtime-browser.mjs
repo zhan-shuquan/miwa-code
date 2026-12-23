@@ -52,7 +52,7 @@ try{
   let record=(await request(0,'/sources/'+id)).body;assert.equal(record.owner,'86000');assert(record.claimedAt);const firstAt=record.claimedAt;
   assert.equal((await request(1,'/sources/'+id+'/command',{action:'claim'})).status,403);
   assert.equal(record.events.filter(e=>e.event_type==='discovery.claim').length,1);
-  start=performance.now();await pages[0].click(selector+' [data-object-action=unclaim]');await Promise.all(pages.map(p=>observe(p,null)));timings.push({operation:'unclaim',milliseconds:Math.round(performance.now()-start)});
+  await pages[0].locator(selector+' summary').click();start=performance.now();await pages[0].locator(selector+' [data-object-action=unclaim]').click();await Promise.all(pages.map(p=>observe(p,null)));timings.push({operation:'unclaim',milliseconds:Math.round(performance.now()-start)});
   await pages[1].click('[data-workspace-view=list]');
   await pages[2].click('[data-batch-enter]');await pages[2].waitForSelector('[data-batch-all]',{visible:true,timeout:3000}).catch(async e=>{console.error(await pages[2].$eval('[data-workspace-batch]',e=>e.outerHTML));throw e;});await pages[2].click('[data-batch-all]');
   assert.equal(await pages[2].$eval('[data-batch-confirm]',b=>b.disabled),false);

@@ -1,3 +1,4 @@
+import {objectActionHtml} from '../../js/components/object-action-controls.js';
 import {pinBusinessWorkspaceHeader} from '../../js/components/business-workspace-header.js';
 import {showActionToast} from '../../js/components/action-toast.js';
 import {renderContributionBenefits} from '../../js/data/contribution-benefits.js';
@@ -76,7 +77,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
     {label:'业务结果',wrap:true,value:progress},
 
   ];
-  const actions=[{key:'claim',label:'认领',primary:true,visible:canClaim},{key:'import',label:r=>importErrors.has(r.id)?'重新导入':'导入商品资料',primary:true,visible:r=>mine(r)&&!!purchase(r)},{key:'selection',label:'进入选品记录',href:selectionHref,visible:r=>!!r.libraryCompletion&&!!r.selectionId},{key:'help',label:'操作流程'},{key:'more',items:[{key:'detail',label:'业务详情与历史'},{key:'unclaim',label:'取消认领',visible:mine},{key:'archive',label:'归档',visible:canArchive},deletion]},{key:'claimed',label:'已被认领',icon:'lock',disabled:true,visible:r=>internal&&pending(r)&&!!r.owner&&r.owner!==me.personId}];
+  const actions=[{key:'claim',label:'认领',primary:true,visible:canClaim},{key:'import',label:r=>importErrors.has(r.id)?'重新导入':'导入商品资料',primary:true,visible:r=>mine(r)&&!!purchase(r)},{key:'help',label:'操作流程'},{key:'more',items:[{key:'detail',label:'业务详情与历史'},{key:'unclaim',label:'取消认领',visible:mine},{key:'archive',label:'归档',visible:canArchive},deletion]},{key:'claimed',label:'已被认领',icon:'lock',disabled:true,visible:r=>internal&&pending(r)&&!!r.owner&&r.owner!==me.personId}];
   const workspace=createObjectWorkspace(host,{
     pageId:'discovery-final:'+me.personId,views:['card','list'],toolbarMode:'adaptive',primaryFilterKey:'workflow',compactSearch:true,moreActions:internal?[{key:'archives',label:'归档记录',onClick:()=>openManaged('archive')},{key:'trash',label:'回收站',onClick:()=>openManaged('trash')}]:[],allowImport:internal,allowExport:!!fetchRecords,
     onImportRequest:()=>openWorkbookIntake({modal,onApplied:reload}),
@@ -109,6 +110,8 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
       if(r.libraryCompletion)card.classList.add('is-complete');
       void relatedSelection(r).then(value=>{
         if(!value||!card.isConnected)return;
+        const helpAction=card.querySelector('[data-object-action=help]');
+        if(helpAction&&!card.querySelector('[data-object-action=selection]'))helpAction.insertAdjacentHTML('beforebegin',objectActionHtml({key:'selection',label:'进入选品记录',href:selectionHref},r));
         mountRelatedObject(card,{id:value.id,label:value.selectionNo,imageUrl:value.sourceFacts?.image,href:'/#/product-home?view=entry&id='+encodeURIComponent(value.id)});
       });
     },

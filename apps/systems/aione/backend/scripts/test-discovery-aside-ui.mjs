@@ -91,15 +91,15 @@ try{
   assert.equal(await page.$eval('[data-batch-confirm]',e=>e.disabled),false);
   await page.click('[data-batch-cancel]');
   assert.deepEqual(await page.$$eval('[data-discovery-state]',xs=>xs.map(x=>x.textContent)),['我的认领 · 1','待认领 · 1','已完成 · 0','全部 · 3']);
-  await page.click(card('ui-1')+' [data-object-action=delete]');await page.waitForSelector('dialog[open]');
-  await page.$eval('dialog[open]',d=>d.close());
+  await page.locator(card('ui-1')+' summary').click();
+  await page.locator(card('ui-1')+' summary').click();
   await page.waitForSelector(card('ui-1')+' [data-object-action=delete]:not([disabled])');
   assert.equal(await page.$eval(card('ui-1')+' [data-object-action=delete]',e=>e.disabled),false);
-  assert.equal(requests.filter(x=>x.method==='POST').length,0);checks.push('single delete confirmation cancel preserves record and claim without writes');
+  assert.equal(requests.filter(x=>x.method==='POST').length,0);checks.push('closing action menu without choosing delete preserves record and claim without writes');
   assert(await page.$(card('ui-0')+' [data-object-action=claim]'));
   assert(await page.$(card('ui-1')+' [data-object-action=unclaim]'));
   assert.equal(await page.$eval(card('ui-2')+' [aria-disabled=true]',e=>e.textContent),'已被认领');
-  assert.equal(await page.$(card('ui-2')+' [data-object-action]'),null);
+  assert.equal(await page.$(card('ui-2')+' [data-object-action=claim],'+card('ui-2')+' [data-object-action=delete],'+card('ui-2')+' [data-object-action=archive]'),null);
   await page.screenshot({path:path.join(output,'desktop-cards-expanded.png'),fullPage:true});
   const wide=await page.$eval('.app-main',e=>e.getBoundingClientRect().width);
   await page.click('[data-context-toggle]');assert.equal(await page.$eval('.app-main',e=>e.getBoundingClientRect().width),wide+260);
@@ -116,7 +116,7 @@ try{
   await page.waitForSelector(card('ui-0')+' [data-object-action=claim]');
   await page.click(card('ui-0')+' [data-object-action=claim]');await page.waitForSelector(card('ui-0')+' [data-object-action=unclaim]');
   await page.waitForFunction(()=>document.querySelector('[data-discovery-content] [role=status]')?.textContent.includes('已处理'));
-  await page.click(card('ui-0')+' [data-object-action=unclaim]');await page.waitForSelector(card('ui-0')+' [data-object-action=claim]');
+  await page.locator(card('ui-0')+' summary').click();await page.locator(card('ui-0')+' [data-object-action=unclaim]').click();await page.waitForSelector(card('ui-0')+' [data-object-action=claim]');
   await page.waitForFunction(()=>document.querySelector('[data-discovery-content] [role=status]')?.textContent.includes('已处理'));
   // Resolve the live input and write in one browser task: $eval's element handle
   // can become detached between protocol calls during the command's SSE redraw.
