@@ -65,6 +65,7 @@ jobs:
           node scripts/test-selection-assignment.mjs
           node scripts/test-discovery-actions.mjs
           CHROME_PATH=$(which google-chrome) node scripts/test-discovery-final-browser.mjs
+          CHROME_PATH=$(which google-chrome) node scripts/test-discovery-feedback-browser.mjs
           node scripts/test-sample-purchase-task.mjs
           node scripts/test-sample-purchase-integration.mjs
           node scripts/test-selection-rejection.mjs

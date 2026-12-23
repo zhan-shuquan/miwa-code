@@ -1,3 +1,4 @@
+import {showOperationFeedback,operationResultSummary} from '../../js/components/action-toast.js';
 import {subscribeBusinessSync} from '../../js/services/realtime-business-sync.js';
 import {mountDiscoveryChannels} from './discovery-channels.js';
 import {mountAsideContent} from '../../js/shell/aside.js';
@@ -176,9 +177,14 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
     form.onsubmit=async e=>{e.preventDefault();button.disabled=true;const text=form.elements.text.value;
       if(text!==last){key=crypto.randomUUID();last=text;}
       try{const result=await api("sources",{method:"POST",headers:{"idempotency-key":key},body:JSON.stringify({text})});
-        if(!result.ok)throw Error(result.results?.map(x=>x.error).filter(Boolean).join("；")||"未保存");
-        status.textContent="已添加";await load();d.close();
-      }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
+        const summary=operationResultSummary(result.results);
+        status.textContent=summary.message;
+        // A definite partial response starts a new attempt; network retries retain the existing idempotency key.
+        if(summary.failed||!result.results?.length){key=crypto.randomUUID();button.textContent='重新提交';}
+        else d.close();
+        showOperationFeedback({results:result.results,onView:ids=>{d.close();return collection.openRecords(ids);},onRetry:()=>form.requestSubmit()});
+        if(summary.created||summary.duplicate)await load();
+      }catch(e){status.textContent=e.message;showOperationFeedback({error:e,onRetry:()=>form.requestSubmit()});}finally{button.disabled=false;}
     };
   }
   async function credentials() {

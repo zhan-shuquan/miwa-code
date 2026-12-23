@@ -63,3 +63,6 @@ CURRENT：docs/product/discovery/current-closeout-20261212.md（增量条款及�
 
 ## 真实渠道链接增量
 卡片及列表共用原sources/channelId和purchaseSource投影：以现有渠道名称替换“原商品”，非1688匹配后原位置并列原商品与1688采购链接，原生1688不重复显示。不增加字段行、CSS布局、数据字段或服务。真实隔离浏览器验证匹配前后地址保持、卡片/列表两链接完全一致、原生1688单链接及原业务回归通过；Type Check、Lint和原选品保护通过。截图source-links-card.png、source-links-list.png保存在既有final证据目录。
+
+### 提交反馈增量验收
+根因：content-intake-service已返回saved、duplicate及按visible过滤的id，添加表单仅检查ok并显示“已添加”后关闭，导致重复反馈丢失。仅修复消费层并扩展现有Action Toast，不修改去重服务/API/数据库。真实代码隔离浏览器验证首次新增、同1688链接重复数量不变、原记录详情、批量新增1/重复1/失败1、模态内错误提示、网络失败保持幂等键后重试成功，以及无权限id为空时无查看按钮。未使用生产记录。

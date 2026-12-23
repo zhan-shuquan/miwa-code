@@ -182,7 +182,11 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
       const b=document.createElement('button');b.dataset.discoveryState=key;b.textContent=text+' · '+scoped.filter(r=>matches(r,key)).length;b.setAttribute('aria-pressed',String(state===key));b.onclick=()=>{workspace.batch?.cancel();state=key;workspace.setItems(rows);};stateBar.append(b);
     }
   }
-  return {dispose(){lifetime.abort();host.before(heading);},setItems(next){
+  return {openRecords(ids){
+    if(ids.length===1)return openInfo({id:ids[0]});
+    const d=compactDialog('已有商品记录'),body=d.querySelector('[data-dialog-body]');
+    for(const id of ids){const r=rows.find(r=>r.id===id),button=document.createElement('button');button.textContent=r?[r.discoveryNo,r.title].filter(Boolean).join(' · '):'查看已有记录';button.onclick=()=>{d.close();void openInfo({id});};const line=document.createElement('p');line.append(button);body.append(line);}
+  },dispose(){lifetime.abort();host.before(heading);},setItems(next){
     const snapshot=JSON.stringify(next);if(snapshot===lastSnapshot)return;lastSnapshot=snapshot;
     const openMenus=new Set([...host.querySelectorAll("[data-object-id] details[open]")].map(el=>el.closest("[data-object-id]")?.dataset.objectId));
     const drafts=[...host.querySelectorAll("[data-purchase-url]")].map(el=>({id:el.closest("[data-object-id]")?.dataset.objectId,value:el.value,focused:el===document.activeElement}));

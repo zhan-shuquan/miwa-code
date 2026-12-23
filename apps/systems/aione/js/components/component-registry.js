@@ -1,5 +1,14 @@
 /* AIONE Component Registry｜唯一UI登记；元数据不代表上线验收。 */
 export const COMPONENT_REGISTRY=Object.freeze({
+  "operationFeedback": {
+    "id":"action-toast", "category":"shared",
+    "responsibility":"统一业务提交结果与可恢复操作反馈",
+    "source":"apps/systems/aione/js/components/action-toast.js",
+    "contract":"showActionToast保留撤销契约并支持可选操作；showOperationFeedback消费既有服务逐条saved/duplicate/error/id结果，分别统计新增重复失败；id仅由业务服务按权限提供，查看时仍重新校验；重试及幂等由业务适配器管理，不推断业务成功",
+    "dependencies":[], "usage":["apps/systems/aione/preview/workspace-v11/intake-client.js","apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
+    "reuse":"REUSE", "implementationStatus":"SOURCE_PRESENT",
+    "acceptance":"test-discovery-feedback-browser.mjs验证真实隔离提交结果、重复数量、批量混合结果、权限入口及幂等重试；原删除撤销由test-discovery-final-browser.mjs保护。"
+  },
   "memberAssignment": {
     "id":"member-assignment-dialog", "category":"shared",
     "responsibility":"业务对象快速选择负责人及可选要求",
