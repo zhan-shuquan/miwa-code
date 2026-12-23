@@ -149,7 +149,7 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
     }
   }
   function draw() {
-    if(!me){host.replaceChildren();collection=null;releaseChannels?.();releaseChannels=null;channelModule?.remove();channelModule=null;return;}
+    if(!me){collection?.dispose?.();host.replaceChildren();collection=null;releaseChannels?.();releaseChannels=null;channelModule?.remove();channelModule=null;return;}
     if(!channelModule){channelModule=document.createElement("div");channelModule.dataset.discoveryChannels="";host.before(channelModule);mountDiscoveryChannels(channelModule,{modal,onAdd:()=>add()});releaseChannels=mountAsideContent({element:channelModule,title:'商品发现渠道',key:'discovery-channels',personId:me.personId});}
     if(!collection) collection=mountDiscoveryWorkspace({root,host,me,modal,command,reload:load,
       submit:(text,key)=>api('sources',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({text})}),

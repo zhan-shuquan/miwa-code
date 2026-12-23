@@ -16,7 +16,7 @@ import {openWorkbookIntake} from '../../js/components/workbook-intake-dialog.js'
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetchRecords,fetchDeleted,fetchDetail}){
-  let rows=[],state='mine',lastSnapshot='';const importErrors=new Map();
+  let rows=[],state='mine',lastSnapshot='';const lifetime=new AbortController();const importErrors=new Map();
   const related=new Map();
   async function relatedSelection(r){
     if(!r.libraryCompletion||!r.selectionId||!r.selectionNo||me.role==='external')return null;
@@ -113,7 +113,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
       });
     },
   });
-  pinBusinessWorkspaceHeader(host,{nodes:[heading,flow,folder,stateBar],collapsible:[flow,folder]});
+  pinBusinessWorkspaceHeader(host,{nodes:[heading,flow,folder,stateBar],collapsible:[flow,folder],signal:lifetime.signal});
   async function openInfo(r,kind){
     const d=modal(kind==='help'?'当前操作流程':'业务详情与历史'),body=d.querySelector('[data-dialog-body]');
     const p=document.createElement('p');p.textContent=kind==='help'?(!r.owner?'先认领并判断经营潜力。':!purchase(r)?'找到1688同款后粘贴链接并保存；无价值可删除。':r.libraryCompletion?'资料已进入选品池，点击进入选品记录继续工作。':'加入1688选品库、导出原始表格，然后点击导入商品资料。手动导入无需等待Drive扫描；成功后不用重复提交。'):'正在读取…';body.append(p);
@@ -148,7 +148,7 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
       const b=document.createElement('button');b.dataset.discoveryState=key;b.textContent=text+' · '+scoped.filter(r=>matches(r,key)).length;b.setAttribute('aria-pressed',String(state===key));b.onclick=()=>{workspace.batch?.cancel();state=key;workspace.setItems(rows);};stateBar.append(b);
     }
   }
-  return {setItems(next){
+  return {dispose(){lifetime.abort();host.before(heading);},setItems(next){
     const snapshot=JSON.stringify(next);if(snapshot===lastSnapshot)return;lastSnapshot=snapshot;
     const openMenus=new Set([...host.querySelectorAll("[data-object-id] details[open]")].map(el=>el.closest("[data-object-id]")?.dataset.objectId));
     const drafts=[...host.querySelectorAll("[data-purchase-url]")].map(el=>({id:el.closest("[data-object-id]")?.dataset.objectId,value:el.value,focused:el===document.activeElement}));
