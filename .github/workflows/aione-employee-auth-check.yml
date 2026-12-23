@@ -63,6 +63,9 @@ jobs:
           node --test scripts/test-work-statistics.mjs
           node scripts/test-work-statistics-postgres.mjs
           node scripts/test-selection-assignment.mjs
+          node scripts/test-discovery-actions.mjs
+          CHROME_PATH=$(which google-chrome) node scripts/test-discovery-final-browser.mjs
+          CHROME_PATH=$(which google-chrome) node scripts/test-discovery-feedback-browser.mjs
           node scripts/test-sample-purchase-task.mjs
           node scripts/test-sample-purchase-integration.mjs
           node scripts/test-selection-rejection.mjs
@@ -77,4 +80,5 @@ jobs:
           path: |
             apps/systems/aione/backend/preflight-output/discovery-realtime.json
             apps/systems/aione/backend/preflight-output/realtime-*.png
+            apps/systems/aione/backend/preflight-output/discovery-actions-final/
           if-no-files-found: warn

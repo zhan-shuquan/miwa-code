@@ -69,6 +69,17 @@ jobs:
       - name: Verify security-patched XLSX compatibility and high-severity dependency gate
         run: npm run check:dependency-security
 
+      - name: Verify contextual discovery intake and reversible operation syntax
+        run: |
+          node --check src/services/selection-collector.js
+          node --check src/services/content-intake-service.mjs
+          node --check src/services/discovery-lifecycle.js
+          node --check scripts/discovery-actions-fixture.mjs
+          node --check scripts/discovery-actions-preview.mjs
+          node --check scripts/test-discovery-actions.mjs
+          node --check scripts/test-discovery-actions-browser.mjs
+          node --check scripts/test-discovery-actions-collaboration.mjs
+
       - name: Verify read-only product cloud receipts
         run: node scripts/test-product-cloud-status.mjs
 

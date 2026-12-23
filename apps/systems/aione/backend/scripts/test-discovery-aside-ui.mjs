@@ -38,7 +38,7 @@ const server=createServer(async(req,res)=>{
     if(p.endsWith('/workspace/me'))return json({personId,name:names[personId],role:'internal',submissionFolder:personalDriveSubmissionFolder(personId,'internal')});
     if(p.endsWith('/workspace/mode'))return json({production:true});
     if(p.endsWith('/workspace/sources')&&req.method==='GET')return json({records:rows.filter(r=>!r.deleted)});
-    if(p.endsWith('/workspace/sources')&&req.method==='POST'){let text='';for await(const c of req)text+=c;const body=JSON.parse(text);rows.push({...rows[0],id:'ui-added',discoveryNo:'FX261217004',owner:null,ownerName:null,claimedAt:null,sources:[{channelId:'1688',url:body.text}]});invalidate();return json({ok:true,results:[{id:'ui-added'}]});}
+    if(p.endsWith('/workspace/sources')&&req.method==='POST'){let text='';for await(const c of req)text+=c;const body=JSON.parse(text);rows.push({...rows[0],id:'ui-added',discoveryNo:'FX261217004',owner:null,ownerName:null,claimedAt:null,sources:[{channelId:'1688',url:body.text}]});invalidate();return json({ok:true,results:[{id:'ui-added',saved:true,duplicate:false}]});}
     if(p.endsWith('/command')){let text='';for await(const c of req)text+=c;const body=JSON.parse(text),r=rows.find(r=>p.includes('/'+r.id+'/'));if(body.action==='claim'){r.owner=personId;r.ownerName=names[personId];r.claimedAt=new Date().toISOString();}else if(body.action==='unclaim'){r.owner=null;r.ownerName=null;r.claimedAt=null;}else if(body.action==='candidate'&&r.owner===personId){if(!/^https:\/\/detail\.1688\.com\/offer\/\d+\.html$/.test(body.url))return json({error:'请粘贴完整1688商品链接'},400);r.purchaseSource={url:body.url};}else if(body.action==='delete'&&r.owner===personId&&!r.libraryCompletion){r.deleted=true;}else if(body.action==='restore'&&r.deleted){r.deleted=false;r.owner=null;r.ownerName=null;r.claimedAt=null;}else return json({error:'此合成记录不允许该操作'},400);invalidate();return json({ok:true});}
     return json({ok:true,records:[],items:[],tasks:[],notices:[],manageInvitations:false});
   }
@@ -77,10 +77,11 @@ try{
   assert.equal(await page.$eval('[data-discovery-state=mine]',e=>e.getAttribute('aria-pressed')),'true');
   assert.equal(await page.$(card('ui-0')),null);
   assert.equal(await page.$$eval('[data-workspace-filter-key=discoverer],[data-discovery-unclaimed]',xs=>xs.length),0);
-  assert.equal(await page.$$eval('.miwa-business-flow__step',xs=>xs.length),6);
-  assert.deepEqual(await page.$$eval('.miwa-flow-responsibilities span',xs=>xs.map(x=>x.textContent)),['员工操作','系统自动']);
+  assert.equal(await page.$$eval('.miwa-flow-node',xs=>xs.length),6);
+  assert.deepEqual(await page.$$eval('.miwa-flow-node',xs=>xs.map(x=>x.dataset.tooltip.split('：')[0])),['员工操作','员工操作','员工操作','员工操作','员工操作','系统自动']);
   assert.equal(await page.$$eval('[data-workspace-filter-key=progress]',xs=>xs.length),0);
-  assert.equal(await page.$$eval('[data-workspace-more] button',xs=>xs.filter(x=>x.textContent.includes('导入')).length),0);
+  assert.equal(await page.$$eval('[data-workspace-more] button',xs=>xs.filter(x=>x.textContent==='导入').length),0);
+  assert.equal(await page.$eval('.miwa-discovery-submission',e=>e.hidden),true);
   assert.equal(await page.$eval('.miwa-discovery-submission a',e=>e.href),personalDriveSubmissionFolder(first,'internal').url);
   await page.click('[data-discovery-state=all]');
   await page.click('[data-batch-enter]');await page.waitForSelector('[data-batch-controls]:not([hidden])');
@@ -91,15 +92,15 @@ try{
   assert.equal(await page.$eval('[data-batch-confirm]',e=>e.disabled),false);
   await page.click('[data-batch-cancel]');
   assert.deepEqual(await page.$$eval('[data-discovery-state]',xs=>xs.map(x=>x.textContent)),['我的认领 · 1','待认领 · 1','已完成 · 0','全部 · 3']);
-  await page.click(card('ui-1')+' [data-object-action=delete]');await page.waitForSelector('dialog[open]');
-  await page.$eval('dialog[open]',d=>d.close());
+  await page.locator(card('ui-1')+' summary').click();
+  await page.locator(card('ui-1')+' summary').click();
   await page.waitForSelector(card('ui-1')+' [data-object-action=delete]:not([disabled])');
   assert.equal(await page.$eval(card('ui-1')+' [data-object-action=delete]',e=>e.disabled),false);
-  assert.equal(requests.filter(x=>x.method==='POST').length,0);checks.push('single delete confirmation cancel preserves record and claim without writes');
+  assert.equal(requests.filter(x=>x.method==='POST').length,0);checks.push('closing action menu without choosing delete preserves record and claim without writes');
   assert(await page.$(card('ui-0')+' [data-object-action=claim]'));
   assert(await page.$(card('ui-1')+' [data-object-action=unclaim]'));
   assert.equal(await page.$eval(card('ui-2')+' [aria-disabled=true]',e=>e.textContent),'已被认领');
-  assert.equal(await page.$(card('ui-2')+' [data-object-action]'),null);
+  assert.equal(await page.$(card('ui-2')+' [data-object-action=claim],'+card('ui-2')+' [data-object-action=delete],'+card('ui-2')+' [data-object-action=archive]'),null);
   await page.screenshot({path:path.join(output,'desktop-cards-expanded.png'),fullPage:true});
   const wide=await page.$eval('.app-main',e=>e.getBoundingClientRect().width);
   await page.click('[data-context-toggle]');assert.equal(await page.$eval('.app-main',e=>e.getBoundingClientRect().width),wide+260);
@@ -116,16 +117,18 @@ try{
   await page.waitForSelector(card('ui-0')+' [data-object-action=claim]');
   await page.click(card('ui-0')+' [data-object-action=claim]');await page.waitForSelector(card('ui-0')+' [data-object-action=unclaim]');
   await page.waitForFunction(()=>document.querySelector('[data-discovery-content] [role=status]')?.textContent.includes('已处理'));
-  await page.click(card('ui-0')+' [data-object-action=unclaim]');await page.waitForSelector(card('ui-0')+' [data-object-action=claim]');
+  await page.locator(card('ui-0')+' summary').click();await page.locator(card('ui-0')+' [data-object-action=unclaim]').click();await page.waitForSelector(card('ui-0')+' [data-object-action=claim]');
   await page.waitForFunction(()=>document.querySelector('[data-discovery-content] [role=status]')?.textContent.includes('已处理'));
   // Resolve the live input and write in one browser task: $eval's element handle
   // can become detached between protocol calls during the command's SSE redraw.
-  await page.evaluate(selector=>{const e=document.querySelector(selector);e.focus();e.value='https://detail.1688.com/offer/9999999999999.html';e.dispatchEvent(new Event('input',{bubbles:true}));},card('ui-1')+' [data-purchase-url]');
+  await page.click(card('ui-1')+' [data-object-action=candidate]');
+  await page.evaluate(selector=>{const e=document.querySelector(selector);e.focus();e.value='https://detail.1688.com/offer/9999999999999.html';e.dispatchEvent(new Event('input',{bubbles:true}));},'dialog[open] [data-purchase-url]');
   rows[0].owner=second;rows[0].ownerName=names[second];rows[0].claimedAt=new Date().toISOString();invalidate();
   await page.waitForSelector(card('ui-0')+' [aria-disabled=true]');
-  assert.equal(await page.$eval(card('ui-1')+' [data-purchase-url]',e=>e.value),'https://detail.1688.com/offer/9999999999999.html');
+  assert.equal(await page.$eval('dialog[open] [data-purchase-url]',e=>e.value),'https://detail.1688.com/offer/9999999999999.html');
   rows[0].owner=null;rows[0].ownerName=null;rows[0].claimedAt=null;invalidate();await page.waitForSelector(card('ui-0')+' [data-object-action=claim]');
   checks.push('existing SSE consumer updates three presentation states and retains unsaved link; synthetic claim/unclaim callbacks unchanged');
+  await page.click('dialog[open] [data-close]');
   await page.click('[data-workspace-view=list]');await page.waitForSelector('tr[data-object-id="ui-2"] [aria-disabled=true]');
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:path.join(output,'desktop-list.png')});
@@ -140,7 +143,7 @@ try{
       const layout=await page.$eval('.miwa-universal-workspace__toolbar',bar=>({width:bar.clientWidth,scroll:bar.scrollWidth,tops:[...bar.children].filter(n=>n.getBoundingClientRect().height>0&&!n.hidden).map(n=>Math.round(n.getBoundingClientRect().top+n.getBoundingClientRect().height/2))}));
       assert(layout.scroll<=layout.width+1,JSON.stringify({width,collapsed,layout}));
       assert(Math.max(...layout.tops)-Math.min(...layout.tops)<4,JSON.stringify({width,collapsed,layout}));
-      const route=await page.$eval('.miwa-business-flow--route',e=>({display:window.getComputedStyle(e).display,width:e.clientWidth,scroll:e.scrollWidth,border:window.getComputedStyle(e.querySelector('li'),'::after').borderTopWidth,clip:window.getComputedStyle(e.querySelector('li')).clipPath}));assert.equal(route.display,'block');assert.equal(route.border,'1px');assert.equal(route.clip,'none');assert(route.scroll<=route.width+1);
+      const route=await page.$eval('.miwa-business-flow--navigation',e=>({display:window.getComputedStyle(e).display,width:e.clientWidth,scroll:e.scrollWidth,border:window.getComputedStyle(e.querySelector('li'),'::after').borderTopWidth,clip:window.getComputedStyle(e.querySelector('li')).clipPath}));assert.equal(route.display,'block');assert.equal(route.border,'0px');assert.equal(route.clip,'none');assert(route.scroll<=route.width+1);
       await page.click('[data-batch-enter]');
       const batch=await page.$eval('[data-batch-controls]',e=>({width:e.clientWidth,scroll:e.scrollWidth,top:e.getBoundingClientRect().top,bar:e.closest('.miwa-universal-workspace__toolbar').getBoundingClientRect().top}));assert(batch.scroll<=batch.width+1,JSON.stringify({width,collapsed,batch}));assert(Math.abs(batch.top-batch.bar)<8);
       if(width===1440&&!collapsed)await page.screenshot({path:path.join(output,'batch-inline.png')});

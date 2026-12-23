@@ -33,6 +33,22 @@ function visualHtml(item, options, title) {
   return String(visual ?? "");
 }
 
+// Existing source fields projected into inline links; shared by card and list.
+export function objectSourceLinksHtml(links=[]) {
+  return '<span class="miwa-object-source-links">'+links.filter(link=>/^https?:\/\//i.test(link.href||'')).map(link=>`<a href="${esc(link.href)}" target="_blank" rel="noopener noreferrer" data-source-role="${esc(link.role||'source')}" data-tooltip="${esc(link.hint||link.label)}">${esc(link.label)} ↗</a>`).join(' · ')+'</span>';
+}
+// Opt-in action presentation of the same object and action renderer.
+function actionCardHtml(item, options={}) {
+  const title=options.title?.(item)||item.id,source=options.sourceHref?.(item),error=options.error?.(item),guidance=String(options.guidance?.(item)||'').trim();
+  return `<article class="miwa-object-card miwa-object-card--action" data-object-id="${esc(item.id)}">
+    <header><h3>${esc(title)}</h3>${(options.headerActions||[]).map(a=>actionHtml(a,item)).join('')}</header>
+    <div class="miwa-object-card__rich-identity">${item.title?`<p class="miwa-action-name">${esc(item.title)}</p>`:''}</div>
+    <div class="miwa-action-context">${objectSourceLinksHtml(options.sourceLinks?.(item)||(source?[{href:source,label:'原商品',hint:'查看原始发现商品'}]:[]))}<span class="miwa-object-card__state">${esc(options.state?.(item)||'')}</span></div>
+    ${error?`<p class="miwa-action-error" role="alert">${esc(error)}</p>`:''}
+    <footer>${(options.actions||[]).map(a=>actionHtml(a,item)).join('')}${options.awaitRelated?.(item)?'<span data-related-primary></span>':''}</footer>
+    ${guidance?`<details class="miwa-action-guide"><summary>操作方法</summary><p>${esc(guidance)}</p></details>`:''}
+  </article>`;
+}
 function renderRichCard(item, options = {}) {
   const fields = Array.isArray(options.fields) ? options.fields : [];
   const metaFields = Array.isArray(options.metaFields) ? options.metaFields : [];
@@ -104,7 +120,7 @@ function standardCardHtml(item, options = {}) {
 export function renderObjectCards(host, items = [], options = {}) {
   if (!host) return;
   const groups = Array.isArray(options.groups) && options.groups.length ? options.groups : null;
-  const renderCard = (item) => options.variant === "product" ? productCardHtml(item, options) : options.variant === "rich-media" ? renderRichCard(item, options) : standardCardHtml(item, options);
+  const renderCard = (item) => options.variant === "action" ? actionCardHtml(item,options) : options.variant === "product" ? productCardHtml(item, options) : options.variant === "rich-media" ? renderRichCard(item, options) : standardCardHtml(item, options);
   if (groups) {
     host.innerHTML = groups.map((group) => `<div class="miwa-object-group-heading"><strong>${esc(group.label || "未分组")}</strong><span>${Number(group.items?.length || 0)}</span></div>${(group.items || []).map(renderCard).join("")}`).join("");
     if(host.querySelectorAll)renderSemanticIcons(host);return;

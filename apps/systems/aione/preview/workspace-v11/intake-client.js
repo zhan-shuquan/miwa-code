@@ -1,3 +1,4 @@
+import {showActionToast,showOperationFeedback,operationResultSummary} from '../../js/components/action-toast.js';
 import {subscribeBusinessSync} from '../../js/services/realtime-business-sync.js';
 import {mountDiscoveryChannels} from './discovery-channels.js';
 import {mountAsideContent} from '../../js/shell/aside.js';
@@ -44,9 +45,10 @@ const api = async (path, options = {}) => {
 export async function mountPersistentDiscovery(root, { scope, modal }) {
 
 
-  let collection, channelModule, releaseChannels, realtime,requestVersion=0,appliedVersion=0;
+  let collection, channelModule, releaseChannels, realtime,syncNotice,syncNoticeTimer,requestVersion=0,appliedVersion=0;
+  const clearSyncNotice=()=>{clearTimeout(syncNoticeTimer);syncNoticeTimer=null;syncNotice?.remove();syncNotice=null;};
   async function readRows(){const version=++requestVersion;const result=await api("sources");if(version>=appliedVersion){appliedVersion=version;rows=result.records;}return result;}
-  const lifetime=new MutationObserver(()=>{if(!root.isConnected){realtime?.close();releaseChannels?.();lifetime.disconnect();}});
+  const lifetime=new MutationObserver(()=>{if(!root.isConnected){clearSyncNotice();realtime?.close();releaseChannels?.();lifetime.disconnect();}});
   lifetime.observe(document.body,{childList:true,subtree:true});
   let me,
     rows = [];
@@ -125,7 +127,14 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
       if(formal&&!realtime&&me.role!=="external")realtime=subscribeBusinessSync({
         url:"/api/v1/discovery/workspace/events",
         reconcile:async()=>{await readRows();if(root.isConnected)draw();},
-        onStatus:state=>{if(state==="unauthorized"){realtime?.close();realtime=null;me=null;rows=[];addButton.disabled=true;draw();}root.dataset.realtime=state;if(state!=="connected"){bar.hidden=false;bar.textContent=state==="unauthorized"?"登录已失效，请重新登录":"实时同步正在重连，状态可能暂时延迟…";}else bar.hidden=mode.production!==false;}
+        onStatus:state=>{
+          root.dataset.realtime=state;
+          if(state==='unauthorized'){clearSyncNotice();realtime?.close();realtime=null;me=null;rows=[];addButton.disabled=true;draw();bar.hidden=false;bar.textContent='登录已失效，请重新登录';return;}
+          if(state==='connected'){clearSyncNotice();return;}
+          // Routine 45-second SSE rotation is not a business failure. A sustained
+          // interruption remains visible without inserting a layout-shifting bar.
+          if(!syncNoticeTimer&&!syncNotice)syncNoticeTimer=setTimeout(()=>{syncNoticeTimer=null;if(root.isConnected&&root.dataset.realtime!=='connected')syncNotice=showActionToast({message:'实时同步正在重连，状态可能暂时延迟…',duration:60000});},1500);
+        }
       });
       await receiveBrowserHandoff({modal,api,command,rows,me,reload:load});
     } catch (e) {
@@ -149,11 +158,13 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
     }
   }
   function draw() {
-    if(!me){host.replaceChildren();collection=null;releaseChannels?.();releaseChannels=null;channelModule?.remove();channelModule=null;return;}
+    if(!me){collection?.dispose?.();host.replaceChildren();collection=null;releaseChannels?.();releaseChannels=null;channelModule?.remove();channelModule=null;return;}
     if(!channelModule){channelModule=document.createElement("div");channelModule.dataset.discoveryChannels="";host.before(channelModule);mountDiscoveryChannels(channelModule,{modal,onAdd:()=>add()});releaseChannels=mountAsideContent({element:channelModule,title:'商品发现渠道',key:'discovery-channels',personId:me.personId});}
     if(!collection) collection=mountDiscoveryWorkspace({root,host,me,modal,command,reload:load,
       submit:(text,key)=>api('sources',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({text})}),
       fetchRecords:async()=>(await api('sources')).records,
+      fetchDeleted:async()=>(await api('sources')).deleted,
+      fetchDetail:id=>api('sources/'+encodeURIComponent(id)),
     });
     collection.setItems(rows,{loaded:appliedVersion>0});
   }
@@ -174,9 +185,14 @@ export async function mountPersistentDiscovery(root, { scope, modal }) {
     form.onsubmit=async e=>{e.preventDefault();button.disabled=true;const text=form.elements.text.value;
       if(text!==last){key=crypto.randomUUID();last=text;}
       try{const result=await api("sources",{method:"POST",headers:{"idempotency-key":key},body:JSON.stringify({text})});
-        if(!result.ok)throw Error(result.results?.map(x=>x.error).filter(Boolean).join("；")||"未保存");
-        status.textContent="已添加";await load();d.close();
-      }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
+        const summary=operationResultSummary(result.results);
+        status.textContent=summary.message;
+        // A definite partial response starts a new attempt; network retries retain the existing idempotency key.
+        if(summary.failed||!result.results?.length){key=crypto.randomUUID();button.textContent='重新提交';}
+        else d.close();
+        showOperationFeedback({results:result.results,onView:ids=>{d.close();return collection.openRecords(ids);},onRetry:()=>form.requestSubmit()});
+        if(summary.created||summary.duplicate)await load();
+      }catch(e){status.textContent=e.message;showOperationFeedback({error:e,onRetry:()=>form.requestSubmit()});}finally{button.disabled=false;}
     };
   }
   async function credentials() {

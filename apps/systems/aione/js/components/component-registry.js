@@ -1,5 +1,14 @@
 /* AIONE Component Registry｜唯一UI登记；元数据不代表上线验收。 */
 export const COMPONENT_REGISTRY=Object.freeze({
+  "operationFeedback": {
+    "id":"action-toast", "category":"shared",
+    "responsibility":"统一业务提交结果与可恢复操作反馈",
+    "source":"apps/systems/aione/js/components/action-toast.js",
+    "contract":"showActionToast保留撤销契约并支持可选操作；showOperationFeedback消费既有服务逐条saved/duplicate/error/id结果，分别统计新增重复失败；id仅由业务服务按权限提供，查看时仍重新校验；重试及幂等由业务适配器管理，不推断业务成功",
+    "dependencies":[], "usage":["apps/systems/aione/preview/workspace-v11/intake-client.js","apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
+    "reuse":"REUSE", "implementationStatus":"SOURCE_PRESENT",
+    "acceptance":"test-discovery-feedback-browser.mjs验证真实隔离提交结果、重复数量、批量混合结果、权限入口及幂等重试；原删除撤销由test-discovery-final-browser.mjs保护。"
+  },
   "memberAssignment": {
     "id":"member-assignment-dialog", "category":"shared",
     "responsibility":"业务对象快速选择负责人及可选要求",
@@ -77,7 +86,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "流程展示",
     "source": "apps/systems/aione/js/components/flow-component.js",
-    "contract": "renderFlow展示声明节点；variant=chevron为连续箭头标准变体，主子层等宽对齐、以颜色高度区分且始终显示，保留高亮/数量/筛选；默认变体及route保持原样；renderBusinessProgress复用同一渲染支持children、展开记忆回调、阶段筛选及sequence/parallel/conditional/dependencies元数据，不执行状态迁移；route说明整体路线而非单对象实时进度",
+    "contract": "renderFlow展示声明节点；navigation为语义图标导航变体，使用既有真实状态映射，不新增状态；variant=chevron为连续箭头标准变体，主子层等宽对齐、以颜色高度区分且始终显示，保留高亮/数量/筛选；默认变体及route保持原样；renderBusinessProgress复用同一渲染支持children、展开记忆回调、阶段筛选及sequence/parallel/conditional/dependencies元数据，不执行状态迁移；route说明整体路线而非单对象实时进度",
     "dependencies": ["apps/systems/aione/js/config/semantic-icons.js"],
     "usage": ["apps/systems/aione/js/pages/business-page-template.js", "apps/systems/aione/preview/workspace-v11/discovery-workspace.js"],
     "reuse": "REUSE",
@@ -105,7 +114,7 @@ export const COMPONENT_REGISTRY=Object.freeze({
     "category": "shared",
     "responsibility": "搜索筛选排序批量及视图容器",
     "source": "apps/systems/aione/js/components/universal-workspace.js",
-    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责；toolbarMode adaptive按Main实宽单行收纳同一控件；setRemoteCount接收受权服务分页总数，不在浏览器复制商品全集",
+    "contract": "保留createUniversalWorkspace参数与回调，保存由业务服务负责；对象action卡片变体与列表共用操作，分组菜单及300ms悬停说明可选启用；toolbarMode adaptive按Main实宽单行收纳同一控件，可选responsiveToolbar实测Flex容器和原控件宽度，toolbarActions配置order/priority/permitted/enabled/placement，同节点收纳恢复；primaryFilterKey/compactSearch保留兼容；setRemoteCount接收受权服务分页总数，不在浏览器复制商品全集",
     "dependencies": [
       "apps/systems/aione/js/components/object-presenter.js",
       "apps/systems/aione/js/components/view-registry.js",

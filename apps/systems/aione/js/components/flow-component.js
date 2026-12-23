@@ -12,8 +12,14 @@ export function renderFlow(host, steps = [], options = {}) {
   host.classList.add("miwa-business-flow");
   host.classList.toggle('miwa-business-flow--compact',options.compact===true);
   host.classList.toggle('miwa-business-flow--route',options.route===true);
+  host.classList.toggle('miwa-business-flow--navigation',options.navigation===true);
   host.classList.toggle('miwa-business-flow--chevron',options.variant==='chevron');
   host.classList.toggle('miwa-business-flow--sublevel',options.level>0);
+  if(options.navigation){
+    host.style.setProperty('--flow-steps',rows.length);
+    host.innerHTML=`<ol class="miwa-flow-navigation">${rows.map(step=>`<li><${step.clickable?'button':'span'} ${step.clickable?`type="button" data-flow-key="${esc(step.key)}" aria-pressed="${activeKey===step.key}"`: 'tabindex="0"'} class="miwa-flow-node${activeKey===step.key?' is-active':''}" data-tooltip="${esc(step.description)}"><i data-icon="${esc(step.icon)}" aria-hidden="true"></i><span>${esc(step.label)}</span></${step.clickable?'button':'span'}></li>`).join('')}</ol>`;
+    renderSemanticIcons(host);host.onclick=e=>{const b=e.target.closest('[data-flow-key]');if(b)options.onSelect?.(b.dataset.flowKey);};return;
+  }
   if(options.route){
     const groups=[];
     rows.forEach((step,index)=>{const previous=groups.at(-1);if(previous?.actor===step.actor)previous.count++;else groups.push({actor:step.actor,start:index,count:1});});
