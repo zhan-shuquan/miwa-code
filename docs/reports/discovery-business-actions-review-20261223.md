@@ -60,3 +60,6 @@ CURRENT：docs/product/discovery/current-closeout-20261212.md（增量条款及�
 原adaptive工具栏增加实际测量模式，商品发现可选启用；20%搜索（120–260px），原节点根据内容宽度及配置优先级进出右侧更多，支持顺序/权限/启用配置。没有第二套Toolbar、Action Handler或业务对象，其他页面不迁移。使用规范进入原平台列表CURRENT及Component Registry。
 
 隔离真实浏览器验证：1100/1280/1440/1920窗口、Aside展开收起、既有Sidebar宽度token变化及125%/150% CSS缩放、单行不溢出、搜索比例、更多右对齐、长文字、配置顺序/优先级、权限/启用切换、相同DOM与单次处理函数、缩窄收纳/放宽恢复、稳定后零重复布局突变。原完整商品发现业务回归继续通过。证据位于原final目录的toolbar.json、toolbar-wide.png、toolbar-narrow.png、toolbar-overflow.png。
+
+## 真实渠道链接增量
+卡片及列表共用原sources/channelId和purchaseSource投影：以现有渠道名称替换“原商品”，非1688匹配后原位置并列原商品与1688采购链接，原生1688不重复显示。不增加字段行、CSS布局、数据字段或服务。真实隔离浏览器验证匹配前后地址保持、卡片/列表两链接完全一致、原生1688单链接及原业务回归通过；Type Check、Lint和原选品保护通过。截图source-links-card.png、source-links-list.png保存在既有final证据目录。

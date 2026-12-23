@@ -6,12 +6,12 @@ import {enhancePageHeader} from '../../js/components/page-header.js';
 import {createObjectWorkspace} from '../../js/components/universal-workspace.js';
 import {openPageHelp} from '../../js/components/page-help.js';
 import {discoveryHelp} from './discovery-help.js';
-import {channels} from './channels.js';
+import {channels,identifyChannel} from './channels.js';
 import {downloadCsv} from '../../js/components/delimited-text.js';
 import {discoveryExportRows} from './discovery-transfer.js';
 import {loadSelectionRuntime} from '../../js/services/selection-runtime.js';
 import {aioneApi} from '../../js/services/aione-api-client.js';
-import {mountRelatedObject} from '../../js/components/object-presenter.js';
+import {mountRelatedObject,objectSourceLinksHtml} from '../../js/components/object-presenter.js';
 import {renderFlow} from '../../js/components/flow-component.js';
 import {openWorkbookIntake} from '../../js/components/workbook-intake-dialog.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -67,6 +67,13 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
   const canClaim=r=>internal&&pending(r)&&!r.owner;
   const canDelete=mine;
   const purchase=r=>r.purchaseSource?.url||(r.sources||[]).find(s=>s.channelId==='1688')?.url||'';
+  const sourceLinks=r=>{
+    const source=r.sources?.[0],channel=source&&(channels.find(c=>c.id===source.channelId)||channels.find(c=>c.id===identifyChannel(source.url)));
+    let label=channel?.name;try{label||=new URL(source?.url).hostname;}catch{label='来源未记录';}
+    const links=source?.url?[{href:source.url,label,role:'original',hint:'打开原始发现商品：'+label}]:[];
+    if(channel?.id!=='1688'&&purchase(r)&&purchase(r)!==source?.url)links.push({href:purchase(r),label:'1688',role:'purchase',hint:'打开已关联的1688采购商品'});
+    return links;
+  };
   const stage=r=>r.libraryCompletion?'completed':importErrors.has(r.id)?'error':!r.owner?'available':purchase(r)?'materials':'source';
   const progress=r=>({completed:'已进入选品池',error:'本次导入失败',available:'待认领',materials:'待提交资料',source:'待筛选 · 找1688同款'})[stage(r)];
   const canArchive=r=>internal&&r.owner===me.personId&&!r.archivedAt;
@@ -98,9 +105,9 @@ export function mountDiscoveryWorkspace({root,host,me,modal,command,reload,fetch
     onVisibleItems:()=>{drawTabs();drawFlow();},
     batch:!internal?null:{canSelect:r=>canClaim(r)||mine(r)||canArchive(r),canConfirm:canClaim,label:'认领',onConfirm:records=>act(records,'claim'),secondaryActions:[{key:'archive',label:'归档',canConfirm:canArchive,onConfirm:records=>act(records,'archive')},{key:'unclaim',label:'取消认领',canConfirm:mine,onConfirm:records=>act(records,'unclaim')},{key:'delete',label:'删除',canConfirm:mine,onConfirm:records=>remove(records,true)}]},
     searchText,searchPlaceholder:'搜索商品机会',
-    card:{variant:'action',title:r=>r.discoveryNo,sourceHref:r=>r.sources[0]?.url,state:progress,headerActions:[menu],actions:coreActions,awaitRelated:r=>!!r.libraryCompletion,guidance,error:r=>importErrors.get(r.id)},
+    card:{variant:'action',title:r=>r.discoveryNo,sourceLinks,state:progress,headerActions:[menu],actions:coreActions,awaitRelated:r=>!!r.libraryCompletion,guidance,error:r=>importErrors.get(r.id)},
     list:{density:'compact',fields:[
-      {label:'商品',width:220,renderHtml:r=>`<strong>${esc(r.discoveryNo)}</strong>${r.title?`<p>${esc(r.title)}</p>`:''}<a href="${esc(r.sources[0]?.url||'')}" target="_blank" rel="noopener noreferrer">原商品 ↗</a>`},
+      {label:'商品',width:220,renderHtml:r=>`<strong>${esc(r.discoveryNo)}</strong>${r.title?`<p>${esc(r.title)}</p>`:''} ${objectSourceLinksHtml(sourceLinks(r))}`},
       {label:'当前状态',width:150,renderHtml:r=>esc(progress(r))+(importErrors.has(r.id)?`<p class="miwa-action-error" role="alert">${esc(importErrors.get(r.id))}</p>`:'')},
       {label:'核心操作',width:180,renderHtml:primaryHtml},
       {label:'更多',width:65,actions:[menu]}
