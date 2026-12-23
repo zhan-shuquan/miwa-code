@@ -638,4 +638,4 @@ button.miwa-flow-node{cursor:pointer}
 .miwa-action-workspace .miwa-object-grouped-menu button:hover,.miwa-action-workspace .miwa-object-grouped-menu button:focus-visible{background:var(--surface-muted);outline-color:var(--miwa-green)}
 
 /* Action-card column preference is an upper bound; keep actions readable at the actual Main width. */
-.miwa-action-workspace .miwa-object-card-grid[data-columns]{gap:var(--space-3,12px);grid-template-columns:repeat(auto-fit,minmax(min(100%,max(180px,calc((100% - (var(--workspace-columns,4) - 1) * var(--space-3,12px)) / var(--workspace-columns,4)))),1fr))}
+.miwa-action-workspace .miwa-object-card-grid[data-columns]{gap:var(--workspace-card-gap,14px);grid-template-columns:repeat(auto-fit,minmax(min(100%,max(180px,calc((100% - (var(--workspace-columns,4) - 1) * var(--workspace-card-gap,14px)) / var(--workspace-columns,4)))),1fr))}
