@@ -1,6 +1,6 @@
 import {renderSemanticIcons} from '../config/semantic-icons.js';
 // Opt-in composition of existing controls, driven by actual Main width.
-export function mountAdaptiveWorkspaceToolbar(section,{moreActions=[]}={}) {
+export function mountAdaptiveWorkspaceToolbar(section,{moreActions=[],primaryFilterKey,compactSearch=false}={}) {
   section.classList.add('miwa-workspace-adaptive');
   section.querySelector('.miwa-level2-block__head').hidden=true;
   const bar=section.querySelector('.miwa-universal-workspace__toolbar');
@@ -14,6 +14,8 @@ export function mountAdaptiveWorkspaceToolbar(section,{moreActions=[]}={}) {
     const summary=document.createElement('summary');decorate(summary,label,icon);
     const panel=document.createElement('div');panel.className='miwa-workspace-popover';el.append(summary,panel);return el;
   };
+  if(compactSearch)bar.classList.add('miwa-toolbar-compact-search');
+  if(primaryFilterKey){const primary=[...section.querySelectorAll('[data-workspace-filter-key]')].find(el=>el.dataset.workspaceFilterKey===primaryFilterKey);if(primary){primary.classList.add('miwa-toolbar-primary-filter');bar.querySelector('.miwa-object-search').after(primary);}}
   const filter=disclosure('筛选','filter','workspaceFilters');
   const group=section.querySelector('[data-workspace-filter-group]');group.before(filter);filter.lastElementChild.append(group);
   group.querySelectorAll('select,input').forEach(select=>{const label=document.createElement('label');label.textContent=select.getAttribute('aria-label');select.before(label);label.append(select);});

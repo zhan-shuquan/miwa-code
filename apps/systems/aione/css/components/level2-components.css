@@ -574,3 +574,9 @@
 .sp .miwa-object-channel-summary:focus-visible { outline:2px solid var(--miwa-green);outline-offset:-2px; }
 .miwa-member-popover [data-channel-groups] { max-height:min(65vh,520px);overflow:auto;overscroll-behavior:contain; }
 .miwa-member-popover [data-channel-groups] section { border-bottom:1px solid var(--border-default);padding-block:var(--space-2,8px);overflow-wrap:anywhere; }
+
+/* Opt-in shared workspace controls; existing pages keep their defaults. */
+.miwa-workspace-adaptive .miwa-toolbar-compact-search .miwa-object-search{flex:0 1 220px;min-width:100px;max-width:240px}
+.miwa-toolbar-primary-filter{flex:0 1 140px;min-width:90px;max-width:160px}
+.miwa-business-flow-toggle{margin:var(--space-1) var(--space-2);font-size:var(--font-size-sm);color:var(--text-secondary);background:transparent;border:0;cursor:pointer}
+.miwa-business-pinned-header [hidden]{display:none!important}

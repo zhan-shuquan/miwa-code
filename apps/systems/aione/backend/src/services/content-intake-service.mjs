@@ -432,7 +432,7 @@ export function createIntakeStore(pool) {
     return (await q("SELECT body FROM discovery_records")).map(x=>JSON.parse(x.body))
       .filter(r=>r.deletedAt && !r.mergedInto && visible(a,r) && (a.role==="manager" || (a.role==="employee" && (r.owner===a.personId || (!r.owner && r.discoverer===a.personId)))))
       .sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt))
-      .map(r=>({id:r.id,title:r.title || "商品机会",deletedAt:r.deletedAt}));
+      .map(r=>({id:r.id,discoveryNo:r.discoveryNo,title:r.title || "商品机会",deletedAt:r.deletedAt,canRestore:r.deletedBy===a.personId}));
   }
   async function list(a) {
     if (a.purpose === "share") fail("分享凭证不能读取列表", 403);
@@ -469,8 +469,13 @@ export function createIntakeStore(pool) {
       if (r.deletedAt && !["restore", "delete"].includes(action)) fail("该商品发现已删除", 409);
       if (["complete-library","pool","confirm","transfer","correct","not-found","reopen"].includes(action)) fail("请认领并关联1688链接，资料入池后由系统确认完成",409);
       if (r.owner && !own && !["restore"].includes(action)) fail("当前记录由其他人员处理",403);
-      if (discoveryCompleted(r) && !["restore"].includes(action)) fail("记录已进入选品池",409);
-      if (action === "delete" || action === "restore") {
+      if (r.archivedAt && !["unarchive","archive"].includes(action)) fail("请先取消归档",409);
+      if (discoveryCompleted(r) && !["restore","archive","unarchive"].includes(action)) fail("记录已进入选品池",409);
+      if (action === 'archive' || action === 'unarchive') {
+        if (!own) fail('仅认领人可管理该记录的归档状态',403);
+        if (action === 'archive') {r.archivedAt ||= at;r.archivedBy ||= a.personId;}
+        else {if (!r.archivedAt) fail('该记录尚未归档',409);delete r.archivedAt;delete r.archivedBy;r.unarchivedAt=at;}
+      } else if (action === "delete" || action === "restore") {
         if (action === 'delete') {
           if(r.selectionId || (await q('SELECT 1 FROM discovery_selection_links WHERE record_id=$1',r.id)).length)fail('已入选品池的商品发现不能删除',409);
           if(!own)fail('请先认领，再删除本人处理的记录',403);
@@ -548,7 +553,7 @@ export function createIntakeStore(pool) {
         await run("UPDATE discovery_merges SET undone=1 WHERE id=$1", m.id);
       } else fail("不支持的操作");
       await put(r);
-      if(["claim","candidate"].includes(action)){await reconcileDiscovery(client(),r);Object.assign(r,await get(id));}
+      if(["claim","candidate","unarchive"].includes(action)){await reconcileDiscovery(client(),r);Object.assign(r,await get(id));}
       await event(a, id, "discovery." + action, {
         ...body,
         fromOwner: own ? a.personId : null,

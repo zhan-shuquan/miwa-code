@@ -1,4 +1,4 @@
-import {recordDiscoveryIntake} from './discovery-lifecycle.js';
+import {recordDiscoveryIntake,discoveryPurchase,discoveryCompleted} from './discovery-lifecycle.js';
 import {randomUUID} from 'node:crypto';
 import {fetchSelectionImage} from './selection-remote-image.js';
 import {get1688RuntimeStatus,fetch1688ProductByUrl} from '../integrations/alibaba1688-client.js';
@@ -61,6 +61,21 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
     }
     return rows;
   }
+  // Optional discovery context tightens the existing collector, never creates another importer.
+  async function checkDiscovery(c, req, rows) {
+    if (!req.body.discoveryId) return null;
+    const record = (await c.query('SELECT body FROM discovery_records WHERE id=$1', [req.body.discoveryId])).rows[0];
+    if (!record) fail('商品发现记录不存在', 404);
+    const r = JSON.parse(record.body);
+    if (r.owner !== person(req)) fail('仅当前认领人可从该商品导入资料', 403);
+    if (r.deletedAt || r.archivedAt || r.mergedInto) fail('该商品已移出日常工作，请恢复后再导入', 409);
+    const source = discoveryPurchase(r);
+    if (!source) fail('请先关联有效1688同款链接', 409);
+    if (!req.body.file) fail('请提交1688原始商品表格');
+    if (rows.some(row => row.error || row.source?.key !== source.key))
+      fail('表格包含与当前商品1688 ID不一致或无法识别的资料。未导入任何记录；请选择对应商品表格，或使用工具栏批量导入。', 409);
+    return r;
+  }
   async function assess(c, row, s) {
     if (row.error) return { state: "invalid", reason: row.error };
     if (!row.source && !row.title && !row.rawShare && !row.images?.length)
@@ -105,6 +120,7 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
         seen = new Set(),
         out = [];
       await tx(async (c) => {
+        await checkDiscovery(c, req, rows);
         for (const row of rows) {
           let a = await assess(c, row, s);
           if (a.keys?.some((k) => seen.has(k)))
@@ -133,6 +149,7 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
       if (!req.body.requestKey) fail("缺少收集请求标识");
       const rows = await candidates(req),
         s = await snapshot();
+      if(req.body.discoveryId)await tx(c=>checkDiscovery(c,req,rows));
       // Decode before opening a transaction, preserving the shared original/preview contract.
       for (const row of rows) {
         if (
@@ -208,6 +225,7 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
       }
       const result = await tx(async (c) => {
         await c.query("SELECT pg_advisory_xact_lock(hashtext('discovery-write'))");
+        await checkDiscovery(c, req, rows);
         const received = await intakeOnce(c, actor(req), req.body.requestKey, req.body, async () => {
           const items = [];
           for (const row of rows) {
@@ -293,6 +311,11 @@ export function createSelectionCollector({pool,tx,actor,person,requireGrant,snap
           if(!item?.id||!['created','updated','duplicate'].includes(item.state)||row.error)continue;
           const evidence=(refreshSourceFacts?row.sourceFacts?.drive:null)||(req.body.file?{filename:req.body.file.filename,hash:fingerprint(Buffer.from(req.body.file.base64,'base64')),line:row.line}:null);
           await recordDiscoveryIntake(c,{selectionId:item.id,row,actor:person(req),evidence});
+        }
+        if (req.body.discoveryId) {
+          const r = await checkDiscovery(c, req, rows);
+          if (!discoveryCompleted(r)) fail('资料尚未准确关联到该商品发现，导入未完成；请核对商品ID和现有选品记录。', 409);
+          return {...received, discovery: {id:r.id, selectionId:r.selectionId, selectionNo:r.selectionNo}};
         }
         return received;
       });

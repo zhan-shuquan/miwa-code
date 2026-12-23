@@ -50,7 +50,7 @@ export async function completeMatchingDiscoveries(c,source,p,receipt,onlyId){
  const all=(await c.query('SELECT body FROM discovery_records')).rows.map(x=>JSON.parse(x.body));
  for(const r of all){
   if(onlyId&&r.id!==onlyId)continue;
-  if(r.deletedAt||r.mergedInto||!r.owner||discoveryCompleted(r)||discoveryPurchase(r)?.key!==source.key)continue;
+  if(r.deletedAt||r.archivedAt||r.mergedInto||!r.owner||discoveryCompleted(r)||discoveryPurchase(r)?.key!==source.key)continue;
   const old=(await c.query('SELECT selection_id FROM discovery_selection_links WHERE record_id=$1',[r.id])).rows[0];
   if(old&&old.selection_id!==p.id)continue;
   const at=new Date().toISOString();
