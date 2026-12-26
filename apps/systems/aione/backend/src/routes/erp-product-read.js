@@ -1,3 +1,5 @@
+import {resolveImageSelection} from "../services/image-production-source.js";
+import {presentProduction} from "../services/image-production.js";
 import {createObjectInteractions} from "./object-interactions.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -224,13 +226,22 @@ export function createErpProductAccess({
 
 export function mountErpProductReader(
   router,
-  { pool, tx, person, config, selectionAccess = async () => new Map() },
+  { pool, tx, person, config, selectionAccess = async () => new Map(), imageProductionEnabled = false },
 ) {
   const { identity, state } = createErpProductAccess({
     pool,
     person,
     config,
   });
+  const productionAssets = async (p, sync) => {
+    if (!imageProductionEnabled) return p.assets;
+    const row=(await pool.query("SELECT * FROM image_production_state WHERE subject_id=$1",[p.itemCode])).rows[0];
+    const production=presentProduction(row,sync);
+    // An existing scan is authoritative for its files; never resurrect removed files from an older snapshot.
+    if (!row?.scan) return p.assets;
+    if (production.readiness.stale) reject("成品扫描已过期，请重新扫描",409);
+    return production.scan.assets;
+  };
   const objectType='erp_item';
   const loadInteraction=async(req,c,id)=>{const member=await identity(req);return authorize(await state(req,c),member,id);};
   router.use('/catalogue/products/:id/interactions',createObjectInteractions({pool,tx,person,objectType,load:loadInteraction,
@@ -243,6 +254,16 @@ export function mountErpProductReader(
   };
   const project = async (p, req) => {
     const result=publicProduct(p,person(req));
+    if (imageProductionEnabled) {
+      const row=(await pool.query("SELECT * FROM image_production_state WHERE subject_id=$1",[p.itemCode])).rows[0];
+      const source=await state(req);
+      const original=source.snapshot.products.find(value=>value.itemCode===p.itemCode);
+      const matches=(await pool.query("SELECT id,selection_no,owner_person_id,selection_workspace FROM product_opportunities WHERE archived_at IS NULL AND (selection_workspace->'data'->>'item_code'=$1 OR id::text=$2)",[p.itemCode,original?.selectionId||null])).rows;
+      let mappingConflict=false;
+      try { resolveImageSelection(matches,original,person(req),req.catalogueManage); }
+      catch(error){if(error.statusCode!==409)throw error;mappingConflict=true;}
+      result.imageProduction=presentProduction(row,{...readState(source),mappingConflict});
+    }
     result.interactions=(await pool.query('SELECT reaction_type,person_id FROM public.object_reactions WHERE object_type=$1 AND object_id=$2 AND removed_at IS NULL',[objectType,p.itemCode])).rows;
     return result;
   };
@@ -275,7 +296,7 @@ export function mountErpProductReader(
       const member = await identity(req, { image: true }),
         s = await state(req),
         p = authorize(s, member, req.params.code, { image: true });
-      const asset = p.assets.find((a) => a.id === req.params.asset);
+      const asset = (await productionAssets(p,readState(s))).find((a) => a.id === req.params.asset);
       if (!asset) reject("记录不存在或无权访问", 404);
       const variant = req.query.variant || "thumbnail";
       if (!["thumbnail", "preview", "original"].includes(variant))
@@ -328,7 +349,7 @@ export function mountErpProductReader(
         image: true,
       });
       if (
-        !latest.assets.some(
+        !(await productionAssets(latest,readState(await state(req)))).some(
           (a) => a.id === asset.id && a.sha256 === asset.sha256,
         )
       )

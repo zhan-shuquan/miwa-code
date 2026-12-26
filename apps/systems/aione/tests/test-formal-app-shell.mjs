@@ -26,7 +26,11 @@ for (const preview of [false, true]) {
   assert.equal(productBusinessRoute('#/product-home?view=entry&scope=pool').scope,'pool');
   assert.equal(productBusinessRoute('#/product-home?view=entry&id=selection%3A123').id,'selection:123');
   assert.equal(productBusinessRoute('#/product-home?center=product-center&view=2').scope,'sku');
-  for(const view of ['images','video','listing','operations'])assert.equal(productBusinessRoute('#/product-home?view='+view).view,'unreleased');
+  for(const view of ['video','listing','operations'])assert.equal(productBusinessRoute('#/product-home?view='+view).view,'unreleased');
+  for(const view of ['images','artwork']){
+    const imageRoute=productBusinessRoute('#/product-home?view='+view+'&scope=finished&item=ERP-1');
+    assert.equal(imageRoute.view,'images');assert.equal(imageRoute.scope,'finished');assert.equal(imageRoute.id,'ERP-1');
+  }
   for(const suffix of ['', '?view=overview','?view=handbook','?view=assets'])assert.equal(productBusinessRoute('#/product-home'+suffix).view,'discovery');
   window.AIONE_MANAGE_INVITATIONS = false;
   assert(!resolveSidebarContext('talent-home').items.some(item => item.route.includes('account-invitations')));

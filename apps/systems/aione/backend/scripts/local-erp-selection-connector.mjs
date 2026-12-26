@@ -174,7 +174,7 @@ async function once() {
 // Opt-in independent read lane. No production setting is changed by this branch.
 let stopProductRead = false;
 if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === 'true') {
-  const cycle=createErpProductReadCycle({erp,api});
+  const cycle=createErpProductReadCycle({erp,api,imageProductionEnabled:process.env.AIONE_IMAGE_PRODUCTION_ENABLED === "true"});
   const readLoop=async()=>{await cycle();if(!stopProductRead)setTimeout(readLoop,10000).unref();};
   void readLoop();
 }
