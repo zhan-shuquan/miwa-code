@@ -4,7 +4,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const actor=()=>window.AIONEPreviewIdentity?.subjectId||window.AIONEPreviewIdentity?.personId||'current';
 const key=(id,form)=>`aione.work.unsynced.v1:${actor()}:${id}:${form}`;
 function read(id,form){try{return JSON.parse(localStorage.getItem(key(id,form))||'null');}catch{return null;}}
-function write(id,form,data){try{if(data)localStorage.setItem(key(id,form),JSON.stringify(data));else localStorage.removeItem(key(id,form));}catch{/* Current textarea remains authoritative until server acknowledges. */}}
+function write(id,form,data){try{if(data)localStorage.setItem(key(id,form),JSON.stringify(data));else localStorage.removeItem(key(id,form));return true;}catch{return false;}}
 function status(form,text){let el=form.querySelector('[data-save-status]');if(!el){el=document.createElement('p');el.dataset.saveStatus='';el.setAttribute('role','status');form.append(el);}el.textContent=text;}
 export const homeOptions=(selected='')=>`<option value="">待补充归属</option>${Object.values(HOME_REGISTRY).map(h=>`<option value="${esc(h.id)}"${h.id===selected?' selected':''}>${esc(h.label)}</option>`).join('')}`;
 export function workPlanHtml(detail){
@@ -32,7 +32,7 @@ function restorePlan(form,data){form.querySelector('[data-step-rows]').innerHTML
 // scoped to the current person, and never presented as cloud-saved data.
 export function bindSavedForm(form,{workId,name,version,path,method='POST',collect,restore,onSaved}){
   if(!form)return;
-  let draft=read(workId,name),pending=draft?.pending||null,busy=false;
+  let draft=read(workId,name),pending=draft?.pending||null,busy=false,localRetained=Boolean(draft);
   if(draft?.data){
     if(name==='plan'){
       const remote=document.createElement('details'),label=document.createElement('summary'),content=document.createElement('pre');
@@ -42,16 +42,16 @@ export function bindSavedForm(form,{workId,name,version,path,method='POST',colle
   }
   const freeze=value=>{for(const el of form.querySelectorAll('input,textarea,select,button[type="button"]'))if(!el.matches('[data-close],[data-work-form-cancel]'))el.disabled=value;};
   if(pending){freeze(true);status(form,'上次保存尚未确认。请点击保存重试原请求；不会重复新增。');}
-  form.addEventListener('input',()=>{if(pending)return;write(workId,name,{data:collect()});status(form,'未保存 · 仅此设备草稿');});
+  form.addEventListener('input',()=>{if(pending)return;localRetained=write(workId,name,{data:collect()});status(form,localRetained?'未保存 · 仅此设备草稿':'未保存 · 本地草稿存储失败，请保留页面或复制原文，关闭后可能丢失。');});
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(busy)return;
-    if(!pending){const data=collect();pending={...data,requestId:crypto.randomUUID(),...(version!==undefined?{recordVersion:version}:{})};write(workId,name,{data,pending});}
+    if(!pending){const data=collect();pending={...data,requestId:crypto.randomUUID(),...(version!==undefined?{recordVersion:version}:{})};localRetained=write(workId,name,{data,pending});}
     busy=true;freeze(true);const submit=form.querySelector('[type="submit"]');if(submit)submit.disabled=true;status(form,'正在保存…');
     try{const result=await aioneApi(path,{method,body:JSON.stringify(pending)});write(workId,name,null);pending=null;status(form,'已同步到服务端');try{await onSaved(result);}catch{status(form,'已保存到服务端，但重新读取失败，请刷新工作查看。');}}
-    catch(error){status(form,`未确认保存：${error.message}。原内容保留，可重试。`);
+    catch(error){status(form,`未确认保存：${error.message}。${localRetained?'原内容保留，可重试。':'本地草稿存储失败，请勿关闭本页面，可重试原请求或复制原文。'}`);
       if(error.status===409 || (error.status>=400&&error.status<500&&error.status!==408)){
-        const data={...pending};delete data.requestId;delete data.recordVersion;write(workId,name,{data});pending=null;freeze(false);
-        if(error.status===409)status(form,'未保存：其他设备或状态已变化。草稿已保留，请关闭并重新打开工作，核对最新内容后再保存。');
+        const data={...pending};delete data.requestId;delete data.recordVersion;localRetained=write(workId,name,{data});pending=null;freeze(false);
+        if(error.status===409)status(form,localRetained?'未保存：其他设备或状态已变化。草稿已保留，请关闭并重新打开工作，核对最新内容后再保存。':'未保存：发生版本冲突且本地草稿存储失败。请先复制输入内容，再重新打开工作核对。');
       }
     }finally{busy=false;if(!pending)freeze(false);if(submit)submit.disabled=false;}
   });

@@ -61,7 +61,13 @@ try{
  const overflow=await mobile.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);assert.equal(overflow,false);
  await mobile.screenshot({path:fileURLToPath(new URL('mobile.png',out)),fullPage:true});
  await desktop.screenshot({path:fileURLToPath(new URL('desktop.png',out)),fullPage:true});
+ await mobile.click('[data-work-detail-close]');await mobile.click('[data-work-manual-create]');
+ await mobile.evaluate(()=>{window.__p0OriginalStorageSet=window.Storage.prototype.setItem;window.Storage.prototype.setItem=()=>{throw new DOMException('quota','QuotaExceededError');};});
+ await mobile.type('dialog[open] [name="content"]','隔离验证本地空间不足');
+ assert(await mobile.$eval('dialog[open] [data-save-status]',e=>e.textContent.includes('本地草稿存储失败')));
+ await mobile.click('dialog[open] [data-close]');
+ await mobile.evaluate(()=>{window.Storage.prototype.setItem=window.__p0OriginalStorageSet;delete window.__p0OriginalStorageSet;});
  assert.equal(aiCalls,0);assert.deepEqual(errors,[]);assert.deepEqual(apiErrors,[]);
- console.log(JSON.stringify({passed:true,url,viewports:['390x844','1440x1000'],isolatedBrowserContexts:2,fullTextCharacters:original.length,lostResponseRetry:'one durable record',completion:'validated',aiCalls,errors,apiErrors,physicalMobile:false,production:false}));
+ console.log(JSON.stringify({passed:true,url,viewports:['390x844','1440x1000'],isolatedBrowserContexts:2,fullTextCharacters:original.length,lostResponseRetry:'one durable record',localQuotaFailure:'explicit warning',completion:'validated',aiCalls,errors,apiErrors,physicalMobile:false,production:false}));
  }
 }finally{await browser.close();}
