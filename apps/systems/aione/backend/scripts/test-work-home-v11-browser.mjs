@@ -10,6 +10,7 @@ const f=await workHomeFixture(),dir=await mkdtemp(join(tmpdir(),'aione-v11-ui-')
 const ticket=randomBytes(32).toString('base64url');
 let origin='';const gateway=await createGateway({upstream:f.base,accounts:[{personId:'p0-isolated-user',ticket}],expiresAt:Date.now()+600000,v11:true,originProvider:()=>[origin]});origin=gateway.base;
 let browser;
+const pageErrors=[];
 const api=async(path,body,method='POST',person)=>{const r=await fetch(f.base+'/api/v1/work-home'+path,{method:body===undefined?'GET':method,headers:{'Content-Type':'application/json',...(person?{'x-test-person':person}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json()};};
 const click=async(frame,text)=>{await frame.waitForFunction(t=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===t&&!b.disabled&&b.getBoundingClientRect().width),{},text);await frame.evaluate(t=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t&&!b.disabled&&b.getBoundingClientRect().width).click(),text);};
 const synced=frame=>frame.waitForFunction(()=>document.querySelector('footer')?.textContent.includes('已同步'),{timeout:30000});
@@ -22,7 +23,7 @@ try{
   browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
   async function session(width,height){
     const c=await browser.createBrowserContext(),p=await c.newPage();await p.setViewport({width,height});
-    p.on('pageerror',e=>console.error('UI error',e.message));
+    p.on('pageerror',e=>{pageErrors.push(e.message);console.error('UI error',e.message);});
     p.on('dialog',d=>{console.error('UI dialog:',d.message());d.dismiss();});
     await p.goto(gateway.base+'/__gate#ticket='+ticket,{waitUntil:'domcontentloaded'});
     const iframe=await p.waitForSelector('#aione-work-v11-frame',{timeout:45000});
@@ -78,6 +79,18 @@ try{
   newDetail=await api('/'+created.id+'/execution');
   assert.equal(newDetail.data.workItem.status,'completed');
   assert(newDetail.data.results.some(x=>x.textValue==='UI closure fact'));
+  const search=await session(1440,900);
+  await click(search.frame,'搜索');
+  const searchInput=await search.frame.waitForSelector('input[aria-label="搜索全部"]');
+  await searchInput.focus();
+  await searchInput.type('新建验收');
+  assert.equal(await searchInput.evaluate(e=>document.activeElement===e&&e.value),'新建验收');
+  assert((await search.frame.$eval('body',e=>e.innerText)).includes('AIONE系统建设 新建验收'));
+  await searchInput.evaluate(e=>{e.focus();e.select();});await searchInput.press('Backspace');await searchInput.type('evidence');
+  assert.equal(await searchInput.evaluate(e=>document.activeElement===e&&e.value),'evidence');
+  assert((await search.frame.$eval('body',e=>e.innerText)).includes('evidence'));
+  assert.deepEqual(pageErrors,[]);
+  console.log('PASS desktop search after server hydration: work and attachment results, retained focus/input, no render errors.');
   console.log('PASS new work through V1.1 UI: business-home, two steps, actual record, result fact and completion.');
   console.log('PASS V1.1 desktop + mobile viewport separate sessions: work record, Drive link, original text/image bytes, unauthorized download denied, pause note, draft and current position, mobile write visible on desktop reload.');
 }catch(e){console.error(e);throw e;}finally{await browser?.close();await gateway.close();await f.close();await rm(dir,{recursive:true,force:true});}

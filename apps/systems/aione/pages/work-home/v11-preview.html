@@ -751,7 +751,7 @@ function loadedWork(d){
     const id=q.clientItemId||e.id;seen.add(id);
     let doc;
     if(q.attachment||e.evidenceUri||q.kind==='外部GPT结果'||q.kind==='资料'){
-      doc={id:e.id,key:e.id,title:q.title||q.attachment?.name||'工作资料',type:q.attachment?.mimeType?.startsWith('image/')?'图片':e.evidenceUri?'链接':'文档',name:q.attachment?.name||'',size:q.attachment?String(q.attachment.size)+' 字节':'',raw:e.summary||'',url:e.evidenceUri||'',home,rel:[],tags:[],know:false,by:'me',at:timeText(e.createdAt),ver:1,prev:'',src:'实际记录',from:'实际记录',access:e.evidenceUri?'待核验':'',workId:row.id,evidenceId:e.id,storedAttachment:q.attachment};
+      doc={id:e.id,key:e.id,title:q.title||q.attachment?.name||'工作资料',type:q.attachment?.mimeType?.startsWith('image/')?'图片':e.evidenceUri?'链接':'文档',name:q.attachment?.name||'',size:q.attachment?String(q.attachment.size)+' 字节':'',raw:e.summary||'',url:e.evidenceUri||'',home,rel:[],tags:[],objs:[],know:false,by:'me',at:timeText(e.createdAt),ver:1,prev:'',src:'实际记录',from:'实际记录',access:e.evidenceUri?'待核验':'',workId:row.id,evidenceId:e.id,storedAttachment:q.attachment};
       if(q.attachment)doc.sum='原文件已保存，可打开下载；内容未自动识别。';
       S.docs.push(doc);
     }
