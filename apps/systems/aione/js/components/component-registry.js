@@ -1,5 +1,15 @@
 /* AIONE Component Registry｜唯一UI登记；元数据不代表上线验收。 */
 export const COMPONENT_REGISTRY=Object.freeze({
+  "workHomeEditor": {
+    "id":"work-home-editor", "category":"business",
+    "responsibility":"现有Work Item的人工创建、步骤编辑与未同步草稿反馈",
+    "source":"apps/systems/aione/js/components/work-home-editor.js",
+    "contract":"复用工作详情、HOME_REGISTRY和aioneApi；服务器确认后显示已保存；按人员及工作隔离本地草稿，同一失败请求幂等重试；非通用任务引擎、不存第二份正式数据",
+    "dependencies":["apps/systems/aione/js/services/aione-api-client.js","apps/systems/aione/js/config/home-registry.js"],
+    "usage":["apps/systems/aione/js/pages/miwa-work-home.js"],
+    "reuse":"IMPROVE", "implementationStatus":"ISOLATED_VALIDATION_ONLY",
+    "acceptance":"backend/scripts/test-work-home-p0.mjs与test-work-home-p0-browser.mjs；真实账号、实体手机及生产验收待完成"
+  },
   "operationFeedback": {
     "id":"action-toast", "category":"shared",
     "responsibility":"统一业务提交结果与可恢复操作反馈",

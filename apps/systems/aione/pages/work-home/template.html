@@ -65,3 +65,30 @@
 @media(max-width:900px){.miwa-work-batch-flow{grid-template-columns:1fr 1fr}.miwa-work-batch-import{grid-template-columns:1fr}.miwa-work-batch-preview__head{align-items:flex-start;flex-direction:column}}
 
 </style>
+
+<style>
+/* P0 business editor: existing work detail and platform tokens. */
+.miwa-work-detail-head{position:sticky;top:0;background:var(--surface);z-index:2}
+.miwa-work-plan{border-top:1px solid var(--border);padding-block:1em}
+.miwa-work-plan p,.miwa-work-evidence p,.miwa-work-detail-head p{white-space:pre-wrap;overflow-wrap:anywhere}
+.miwa-work-step{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.75em;padding:1em;margin-block:.5em;background:var(--surface-soft);border-radius:var(--radius-sm)}
+.miwa-work-step>div,.miwa-work-step>label:last-of-type{grid-column:2}
+.miwa-work-step textarea,.miwa-work-step select,.miwa-work-detail-form select{min-width:0;max-width:100%;padding:.6em;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text)}
+.miwa-work-detail-form [data-save-status]{white-space:pre-wrap;color:var(--text-secondary)}
+.miwa-work-evidence pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.miwa-work-detail-form button:disabled{opacity:.6;cursor:wait}
+@media(max-width:640px){
+ .miwa-work-home{padding:12px;min-width:0}
+ .miwa-work-home .miwa-level2-head,.miwa-work-home .miwa-level2-head__actions{flex-wrap:wrap;min-width:0}
+ .miwa-work-home .miwa-work-card-grid{grid-template-columns:minmax(0,1fr)!important;padding:0 8px 8px}
+ .miwa-work-home .miwa-work-searchbox{min-width:0;width:100%;flex-basis:100%}
+ .miwa-work-detail{box-sizing:border-box;width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:0}
+ .miwa-work-detail-body{padding:16px;min-width:0}
+ .miwa-work-detail-grid{grid-template-columns:minmax(0,1fr)}
+ .miwa-work-detail button,.miwa-work-detail input,.miwa-work-detail select{min-height:var(--touch-min)}
+ .miwa-work-detail input,.miwa-work-detail textarea,.miwa-work-detail select{box-sizing:border-box;font-size:16px;max-width:100%}
+ .miwa-work-detail-head,.miwa-work-detail-actions{flex-wrap:wrap}
+ .miwa-work-step{grid-template-columns:minmax(0,1fr)}
+ .miwa-work-step>div,.miwa-work-step>label:last-of-type{grid-column:1}
+}
+</style>
