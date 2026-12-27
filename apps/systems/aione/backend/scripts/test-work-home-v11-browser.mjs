@@ -50,5 +50,28 @@ try{
   await enter(b.frame,sel,'mobile record verification');await click(b.frame,'工作记录');await synced(b.frame);
   const latest=await api('/'+id+'/execution');assert(latest.data.evidence.some(e=>e.summary==='mobile record verification'),JSON.stringify(latest.data.evidence.map(e=>e.summary)));
   await a.p.reload({waitUntil:'domcontentloaded'});const af=await (await a.p.waitForSelector('#aione-work-v11-frame')).contentFrame();await synced(af);await click(af,'继续工作');await af.waitForFunction(()=>document.body.textContent.includes('mobile record verification'));
+  // New-work entry must create its own canonical record, not just open seeded tasks.
+  const c=await session(1440,900);
+  await click(c.frame,'开展工作');
+  await enter(c.frame,'textarea[aria-label="工作内容"]','AIONE系统建设 新建验收\n1. 核实工作资料\n2. 确认实际成果');
+  await click(c.frame,'开始');
+  await click(c.frame,'确认并开始');await synced(c.frame);
+  const fresh=await api('?scope=related&limit=100');assert.equal(fresh.status,200);
+  const created=fresh.data.items.find(w=>w.title.includes('新建验收'));assert(created,'UI did not create the new canonical work');
+  let newDetail=await api('/'+created.id+'/execution');
+  assert.equal(newDetail.data.workItem.metadata.homeId,'business-home');
+  assert.equal(newDetail.data.workItem.status,'in_progress');
+  assert.deepEqual(newDetail.data.workItem.metadata.workPlan.steps.map(s=>s.text),['核实工作资料','确认实际成果']);
+  await enter(c.frame,'textarea[aria-label="核实工作资料 内容"]','source verified by UI');
+  await click(c.frame,'工作记录');await synced(c.frame);
+  await click(c.frame,'完成这一步');await synced(c.frame);
+  await enter(c.frame,'textarea[aria-label="确认实际成果 内容"]','UI closure fact');
+  await click(c.frame,'业务事实');await synced(c.frame);
+  await click(c.frame,'完成这一步');await synced(c.frame);
+  await click(c.frame,'确认工作完成');await synced(c.frame);
+  newDetail=await api('/'+created.id+'/execution');
+  assert.equal(newDetail.data.workItem.status,'completed');
+  assert(newDetail.data.results.some(x=>x.textValue==='UI closure fact'));
+  console.log('PASS new work through V1.1 UI: business-home, two steps, actual record, result fact and completion.');
   console.log('PASS V1.1 desktop + mobile viewport separate sessions: work record, Drive link, original text/image bytes, unauthorized download denied, pause note, draft and current position, mobile write visible on desktop reload.');
 }catch(e){console.error(e);throw e;}finally{await browser?.close();await f.close();await rm(dir,{recursive:true,force:true});}
