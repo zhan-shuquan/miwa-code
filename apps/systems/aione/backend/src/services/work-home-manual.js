@@ -26,9 +26,10 @@ export async function replayMutation(client,row,context,body,operation){
   if(rows[0].payload?.requestDigest!==digest([operation,body]))throw workError('此请求编号已用于不同内容，请重新打开表单提交',409);
   return rows[0];
 }
-export function requireVersion(row,body,required=false){
+export function requireVersion(row,body,required=Boolean(row.metadata?.manualWork)){
   if(body?.recordVersion===undefined&&!required)return;
   if(!Number.isInteger(body?.recordVersion)||body.recordVersion!==row.record_version)throw workError('其他设备已更新此工作。内容尚未保存，请保留草稿并刷新后核对重试。',409);
+  if(required)requestKey(body,true);
 }
 export function receiptPayload(body,operation,extra={}) {return {...extra,...(requestKey(body)?{requestDigest:digest([operation,body])}:{})};}
 export function normalizedLink(value){

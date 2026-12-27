@@ -23,8 +23,10 @@ async function execute(deployment,path,upstreamStatus=200,request={}){
   const realtimeBoundary=new vm.SourceTextModule(await readFile(new URL('../../api/realtime-acceptance-boundary.js',import.meta.url),'utf8'),{context});
   const bridge=new vm.SourceTextModule(bridgeSource,{context});
   const boundary=new vm.SourceTextModule(boundarySource,{context});
+  const workBoundary=new vm.SourceTextModule(await readFile(new URL('../../api/work-home-preview-boundary.js',import.meta.url),'utf8'),{context});
   await bridge.link(async name=>{
     if(name==='./selection-deployment-boundary.js')return boundary;
+    if(name==='./work-home-preview-boundary.js')return workBoundary;
     if(name==='./realtime-acceptance-boundary.js')return realtimeBoundary;
     if(name==='node:stream/promises')return new vm.SyntheticModule(['pipeline'],function(){this.setExport('pipeline',pipeline);},{context});
     if(name==='node:stream')return new vm.SyntheticModule(['Readable'],function(){this.setExport('Readable',Readable);},{context});
@@ -49,6 +51,14 @@ const forbidden=await execute('preview','v1/selection%2dworkspace/records');asse
 const production=await execute('production','v1/selection-runtime');assert.equal(production.body.mode,'production');assert.equal(production.body.allowFinalization,true);
 assert.equal(production.calls.at(-1).url,'https://aione-backend-current-jjlnxogxta-an.a.run.app/api/v1/selection-runtime');
 console.log('PASS real bridge transport: preview cannot inherit production mode or bypass via headers/encoded paths; upstream auth errors and production runtime preserved');
+
+for(const path of ['v1/work-home','v1/work-home/a/plan','v1/work%2dhome/a/evidence','v1/WORK-HOME/a/complete','v1//work-items/a']){
+ const denied=await execute('preview',path,200,{method:'POST',body:{summary:'isolated test'}});
+ assert.equal(denied.status,409);assert.equal(denied.calls.length,0);
+ const allowed=await execute('production',path,200,{method:'POST',body:{summary:'isolated test'}});
+ assert.equal(allowed.status,200);assert(allowed.calls.at(-1).url.includes('aione-backend-current'));
+}
+console.log('PASS real bridge: work preview mutations rejected before token exchange or production transport; production preserved');
 
 const key='discovery-request-257';
 for(const path of ['v1/discovery/workspace/sources','v1/discovery/workspace/sources/record/command']){

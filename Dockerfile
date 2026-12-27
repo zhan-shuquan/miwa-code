@@ -24,6 +24,9 @@ COPY apps/systems/aione/js/services/sample-lifecycle.js /app/apps/systems/aione/
 COPY apps/systems/aione/js/services/sample-test-links.js /app/apps/systems/aione/js/services/sample-test-links.js
 # Shared parameter bootstrap module required by the backend's Cloud SQL service.
 COPY apps/systems/aione/js/config/shared-parameter-defaults.js /app/apps/systems/aione/js/config/shared-parameter-defaults.js
+# Work creation validates against the same formal home registry as the UI.
+COPY apps/systems/aione/js/config/home-registry.js /app/apps/systems/aione/js/config/home-registry.js
+COPY apps/systems/aione/js/config/product-workspace-navigation.js /app/apps/systems/aione/js/config/product-workspace-navigation.js
 COPY apps/systems/aione/js/services/market-research.js /app/apps/systems/aione/js/services/market-research.js
 COPY apps/systems/aione/js/services/selection-profit-scenario.js /app/apps/systems/aione/js/services/selection-profit-scenario.js
 COPY apps/systems/aione/js/services/erp-product-facts.js /app/apps/systems/aione/js/services/erp-product-facts.js
