@@ -9,7 +9,7 @@ let browser;
 const api=async(path,body,method='POST',person)=>{const r=await fetch(f.base+'/api/v1/work-home'+path,{method:body===undefined?'GET':method,headers:{'Content-Type':'application/json',...(person?{'x-test-person':person}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json()};};
 const click=async(frame,text)=>{await frame.waitForFunction(t=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===t&&!b.disabled&&b.getBoundingClientRect().width),{},text);await frame.evaluate(t=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t&&!b.disabled&&b.getBoundingClientRect().width).click(),text);};
 const synced=frame=>frame.waitForFunction(()=>document.querySelector('footer')?.textContent.includes('已同步'),{timeout:30000});
-const enter=async(frame,sel,text)=>{const el=await frame.waitForSelector(sel,{visible:true});await el.type(text);await el.evaluate(e=>e.blur());};
+const enter=async(frame,sel,text)=>{const el=await frame.waitForSelector(sel,{visible:true});await el.click();await el.press('Control+a');await el.press('Backspace');await el.type(text);await el.evaluate(e=>e.blur());};
 try{
   const r=await api('',{content:'AIONE系统建设 隔离验收记录',homeId:'business-home',requestId:crypto.randomUUID()});
   assert.equal(r.status,201);const id=r.data.workItem.id;
@@ -48,7 +48,7 @@ try{
   }
   const b=await session(390,844);await click(b.frame,'继续工作');await b.frame.waitForFunction(sel=>document.querySelector(sel)?.value==='resume draft from desktop',{},sel);await synced(b.frame);
   await enter(b.frame,sel,'mobile record verification');await click(b.frame,'工作记录');await synced(b.frame);
-  const latest=await api('/'+id+'/execution');assert(latest.data.evidence.some(e=>e.summary==='mobile record verification'));
+  const latest=await api('/'+id+'/execution');assert(latest.data.evidence.some(e=>e.summary==='mobile record verification'),JSON.stringify(latest.data.evidence.map(e=>e.summary)));
   await a.p.reload({waitUntil:'domcontentloaded'});const af=await (await a.p.waitForSelector('#aione-work-v11-frame')).contentFrame();await synced(af);await click(af,'继续工作');await af.waitForFunction(()=>document.body.textContent.includes('mobile record verification'));
   console.log('PASS V1.1 desktop + mobile viewport separate sessions: work record, Drive link, original text/image bytes, unauthorized download denied, pause note, draft and current position, mobile write visible on desktop reload.');
 }catch(e){console.error(e);throw e;}finally{await browser?.close();await f.close();await rm(dir,{recursive:true,force:true});}
