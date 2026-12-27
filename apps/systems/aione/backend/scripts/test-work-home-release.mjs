@@ -33,6 +33,7 @@ try{
   const x=await call('/work-home/'+id+'/'+suffix,{requestId:randomUUID(),recordVersion:e.data.recordVersion,summary:'blocked',resultSummary:'blocked'},method);assert.equal(x.status,503,suffix+JSON.stringify(x));
  }
  assert.equal((await call('/work-home/'+id+'/execution')).status,200);
+ assert.equal((await call('/work-home/'+id+'/evidence',{summary:'unauthorized'},'POST','other-person')).status,403);
  const path='/work-home/'+id+'/attachments/'+e.data.evidence.id;
  const read=await call(path);assert.deepEqual(Buffer.from(read.data.base64,'base64'),bytes);
  assert.equal((await call(path,undefined,'GET','other-person')).status,403);

@@ -14,14 +14,14 @@
 实际bridge传输回归通过；模拟外部Google transport，不冒充真实OIDC云端验收。Python发布控制器故障测试11项通过，包含流量漂移、缺证据、错SHA、旧不安全binary、HTTP错误及语义健康失败。治理22项、发布门禁5项、Shell语法通过。最终CI结果按PR实际SHA更新。
 
 ## 仍需真实环境验证，禁止标记已完成
-1. 专用桶和IAM尚未在云端应用；脚本已经准备，但本轮不部署生产服务。正式环境变量通过未来候选部署注入，不修改当前生产revision。
+1. 2026-12-28 08:28:35 JST已在miwa-aione创建空桶miwa-aione-work-attachments：东京asia-northeast1、Standard、禁止公开访问、统一IAM、软删除7天已回读。没有上传业务文件，没有修改生产revision。运行账号的桶级Creator/Viewer权限尚待单独确认后提交；本机Google ADC缺失，已使用登录中的控制台完成空桶准备。正式环境变量由未来获批候选部署注入。
 2. 新云候选、真实运行身份GCS canary、生产配置Vercel候选以及正式员工身份A/B/权限/原件验证均须候选执行授权后取得证据；不能由本机模拟替代。
 3. 发布窗口数据库备份/PITR、schema版本和恢复演练证据，须在正式切换前完成；本次没有生产DB写入、恢复或迁移。
 4. 原待审批构建442741e3属于旧090331e流水线，仍会自动切流量，**不得批准**。本PR合并不会改写旧构建快照。后续只能审查新SHA构建；旧构建拒绝/取消需明确操作授权。
 
 ## 发布步骤（仅方案，未执行）
 1. Review本PR与CI；经营者另行确认才合并，维持审批及Vercel main:false。
-2. 在授权范围应用SETUP_WORK_ATTACHMENT_STORAGE.sh，核实桶属于miwa-aione、私有/统一控制/软删除以及aione-runtime的create/get；保存回读。不将生产数据库备份桶或商品桶改作私人附件。
+2. 核实已建桶属于miwa-aione、私有/统一控制/软删除；确认并配置aione-runtime的桶级create/get权限后保存回读。SETUP_WORK_ATTACHMENT_STORAGE.sh用于可重复配置，默认plan-only。不将生产数据库备份桶或商品桶改作私人附件。
 3. 单独授权新SHA候选构建（不能批准旧构建）。新流水线检查schema与repo一致，不执行迁移；read-only preflight、真实桶canary全部成功后生成0%安全revision与候选revision，输出release-manifest.json。保存manifest到受控发布记录。
 4. 用同一SHA、正确Vercel team/project及production环境暂存前端，不分配正式域名。仅该deployment设置AIONE_RELEASE_CANDIDATE_SHA=<完整SHA>，保留Vercel认证保护；确认Vercel提供的commit SHA可用，否则fail closed，不伪造平台值。候选域名需明确允许的认证来源，任何权限扩大另行确认。
 5. 完成桌面A/B、私人权限/撤权、附件字节/刷新/失败恢复、旧业务、同版本关闭功能的安全回退模式、备份恢复和schema检查。按控制器CHECKS填写checks=true及实际evidence引用，记录reviewedBy、前端deploymentId/SHA和两份revision。没有证据不能填true。

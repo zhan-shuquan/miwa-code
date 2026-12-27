@@ -111,13 +111,15 @@ async function loadAccessibleWork(client, workItemId, context, lock=true) {
   const result = await client.query("SELECT * FROM public.work_items WHERE id=$1 AND archived_at IS NULL" + (client===pool||!lock?'':' FOR UPDATE'), [workItemId]);
   if (!result.rowCount) return { row:null, access:null };
   const row = result.rows[0];
-  if(client!==pool && lock && row.metadata?.manualWork && !workHomeRelease().enabled)
-    throw Object.assign(new Error('私人工作写入已暂停；原资料和未同步草稿保留。'),{statusCode:503});
   const participantResult = context?.personId ? await client.query(
     "SELECT participant_role FROM public.work_item_participants WHERE work_item_id=$1 AND person_id=$2 AND left_at IS NULL",
     [workItemId, context.personId]
   ) : { rows:[] };
   const access = workAccess(row, context, participantResult.rows.map((item) => item.participant_role));
+  // Preserve the existing forbidden response for unrelated identities; pause
+  // must not reveal that another person's private work exists.
+  if(access.canRead && client!==pool && lock && row.metadata?.manualWork && !workHomeRelease().enabled)
+    throw Object.assign(new Error('私人工作写入已暂停；原资料和未同步草稿保留。'),{statusCode:503});
   return { row, access };
 }
 
