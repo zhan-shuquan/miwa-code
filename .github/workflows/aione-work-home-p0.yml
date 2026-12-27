@@ -1,0 +1,51 @@
+name: AIONE work home P0
+on:
+  pull_request:
+    paths:
+      - 'apps/systems/aione/backend/src/routes/core.js'
+      - 'apps/systems/aione/backend/src/services/work-home-manual.js'
+      - 'apps/systems/aione/backend/src/services/work-home-attachment.js'
+      - 'apps/systems/aione/pages/work-home/v11-preview.html'
+      - 'apps/systems/aione/js/pages/work-home-v11-preview.js'
+      - 'apps/systems/aione/backend/scripts/*work*'
+      - 'apps/systems/aione/js/components/work-home-editor.js'
+      - 'apps/systems/aione/js/pages/miwa-work-home.js'
+      - 'apps/systems/aione/js/services/work-home-v11-service.mjs'
+      - 'apps/systems/aione/api/*'
+      - '.github/workflows/aione-work-home-p0.yml'
+jobs:
+  persisted-work:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: aione_test
+          POSTGRES_PASSWORD: isolated-local-test-only
+          POSTGRES_DB: aione_selection_candidate
+        ports: ['15432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+        working-directory: apps/systems/aione/backend
+      - run: |
+          node --check ../js/components/work-home-editor.js
+          node --check ../js/pages/miwa-work-home.js
+          node scripts/test-work-home-v11-service.mjs
+          node scripts/test-work-home-v11-file-time.mjs
+          node scripts/test-work-home-p0.mjs
+          node scripts/test-work-home-p0-gateway.mjs
+          node scripts/test-work-home-v11-browser.mjs
+          node scripts/test-work-home-v11-recovery.mjs
+          node scripts/test-work-home-preview-boundary.mjs
+          node scripts/test-work-statistics.mjs
+          node scripts/test-work-statistics-postgres.mjs
+        working-directory: apps/systems/aione/backend
