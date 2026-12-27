@@ -55,6 +55,8 @@ try{
   await click(c.frame,'开展工作');
   await enter(c.frame,'textarea[aria-label="工作内容"]','AIONE系统建设 新建验收\n1. 核实工作资料\n2. 确认实际成果');
   await click(c.frame,'开始');
+  await c.frame.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>['确认并开始','不是同一项，单独开展'].includes(b.textContent.trim())));
+  if(await c.frame.evaluate(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='不是同一项，单独开展')))await click(c.frame,'不是同一项，单独开展');
   await click(c.frame,'确认并开始');await synced(c.frame);
   const fresh=await api('?scope=related&limit=100');assert.equal(fresh.status,200);
   const created=fresh.data.items.find(w=>w.title.includes('新建验收'));assert(created,'UI did not create the new canonical work');
