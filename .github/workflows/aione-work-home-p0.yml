@@ -44,6 +44,7 @@ jobs:
           node scripts/test-work-home-p0.mjs
           node scripts/test-work-home-p0-gateway.mjs
           node scripts/test-work-home-v11-browser.mjs
+          node scripts/test-work-home-v11-recovery.mjs
           node scripts/test-work-home-preview-boundary.mjs
           node scripts/test-work-statistics.mjs
           node scripts/test-work-statistics-postgres.mjs

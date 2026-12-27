@@ -45,11 +45,11 @@ export function mountWorkHomeV11(host) {
         const list=await service.list();
         const owned=list.items.filter(w=>w.metadata?.manualWork&&w.ownerPersonId===list.personId&&['pending','in_progress','completed'].includes(w.status));
         const details=await Promise.all(owned.map(w=>service.detail(w.id)));
-        result={homes,details};
+        result={homes,details,personId:list.personId};
       }else if(operations.has(op)){result=await service[op](...args);}
       else throw new Error('不支持此操作');
       send({ok:true,result});
-    }catch(error){send({ok:false,error:error.message||'操作失败'});}
+    }catch(error){send({ok:false,error:error.message||'操作失败',status:error.status||error.statusCode});}
   };
   if(live)window.addEventListener('message',receive);
   host.replaceChildren(frame);
