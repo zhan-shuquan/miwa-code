@@ -4,7 +4,11 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import puppeteer from 'puppeteer-core';
 import {workHomeFixture} from './work-home-p0-fixture.mjs';
+import {createGateway} from './work-home-p0-gateway.mjs';
+import {randomBytes} from 'node:crypto';
 const f=await workHomeFixture(),dir=await mkdtemp(join(tmpdir(),'aione-v11-ui-'));
+const ticket=randomBytes(32).toString('base64url');
+let origin='';const gateway=await createGateway({upstream:f.base,accounts:[{personId:'p0-isolated-user',ticket}],expiresAt:Date.now()+600000,v11:true,originProvider:()=>[origin]});origin=gateway.base;
 let browser;
 const api=async(path,body,method='POST',person)=>{const r=await fetch(f.base+'/api/v1/work-home'+path,{method:body===undefined?'GET':method,headers:{'Content-Type':'application/json',...(person?{'x-test-person':person}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json()};};
 const click=async(frame,text)=>{await frame.waitForFunction(t=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===t&&!b.disabled&&b.getBoundingClientRect().width),{},text);await frame.evaluate(t=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t&&!b.disabled&&b.getBoundingClientRect().width).click(),text);};
@@ -20,7 +24,7 @@ try{
     const c=await browser.createBrowserContext(),p=await c.newPage();await p.setViewport({width,height});
     p.on('pageerror',e=>console.error('UI error',e.message));
     p.on('dialog',d=>{console.error('UI dialog:',d.message());d.dismiss();});
-    await p.goto(f.base+'/?workHomeV11=1#/work-mine',{waitUntil:'domcontentloaded'});
+    await p.goto(gateway.base+'/__gate#ticket='+ticket,{waitUntil:'domcontentloaded'});
     const iframe=await p.waitForSelector('#aione-work-v11-frame',{timeout:45000});
     const frame=await iframe.contentFrame();await synced(frame);return {p,frame,c};
   }
@@ -76,4 +80,4 @@ try{
   assert(newDetail.data.results.some(x=>x.textValue==='UI closure fact'));
   console.log('PASS new work through V1.1 UI: business-home, two steps, actual record, result fact and completion.');
   console.log('PASS V1.1 desktop + mobile viewport separate sessions: work record, Drive link, original text/image bytes, unauthorized download denied, pause note, draft and current position, mobile write visible on desktop reload.');
-}catch(e){console.error(e);throw e;}finally{await browser?.close();await f.close();await rm(dir,{recursive:true,force:true});}
+}catch(e){console.error(e);throw e;}finally{await browser?.close();await gateway.close();await f.close();await rm(dir,{recursive:true,force:true});}
