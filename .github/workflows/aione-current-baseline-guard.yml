@@ -29,6 +29,7 @@ jobs:
         run: |
           node --test tools/aione-release-checks/verify-governance.test.mjs
           node tools/aione-release-checks/verify-governance.mjs
+          node --test tools/aione-release-checks/verify-release-gates.test.mjs
 
       - name: Verify deployment Python in the actual Cloud SDK image
         shell: bash
@@ -60,7 +61,7 @@ jobs:
           test "$AIONE_MIGRATION_JOB" = "aione-db-migrate-current"
           test "$AIONE_DEPLOY_TRIGGER_NAME" = "aione-current-deploy"
 
-      - name: Verify fully automated deployment assets exist
+      - name: Verify approval-gated deployment assets exist
         shell: bash
         run: |
           set -euo pipefail
