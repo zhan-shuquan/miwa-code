@@ -37,6 +37,7 @@ export function createWorkHomeV11Service(api) {
   }
   return Object.freeze({
     list, detail,
+    download(id,evidenceId){return api(workPath(id)+"/attachments/"+encodeURIComponent(evidenceId));},
     async create({content,homeId,sourceWorkId,requestId}) {
       if(!requestId)throw new Error('缺少创建请求编号');
       return api(path,body('POST',{content,homeId,sourceWorkId,requestId}));
@@ -47,3 +48,4 @@ export function createWorkHomeV11Service(api) {
     complete(id,data,version,requestId){return api(workPath(id)+'/complete',body('POST',versioned(data,version,requestId)));},
   });
 }
+

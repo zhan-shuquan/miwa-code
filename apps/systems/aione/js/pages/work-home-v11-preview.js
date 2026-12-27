@@ -1,3 +1,6 @@
+import {aioneApi} from '../services/aione-api-client.js';
+import {createWorkHomeV11Service} from '../services/work-home-v11-service.mjs';
+import {HOME_REGISTRY} from '../config/home-registry.js';
 // Phase 1 UI acceptance only. Keep the existing shell and work services intact.
 const frameId = "aione-work-v11-frame";
 const styleId = "aione-work-v11-shell-style";
@@ -24,7 +27,31 @@ export function mountWorkHomeV11(host) {
   frame.id = frameId;
   frame.title = "AIONE 个人工作之家 V1.1 交互预览";
   frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox");
-  frame.src = new URL("../../pages/work-home/v11-preview.html", import.meta.url).href;
+  const live=window.AIONE_WORK_HOME_LIVE_ENABLED===true;
+  const url=new URL("../../pages/work-home/v11-preview.html", import.meta.url);
+  if(live)url.searchParams.set('workHomeLive','1');
+  frame.src=url.href;
+  const service=createWorkHomeV11Service(aioneApi);
+  const homes=Object.fromEntries(Object.values(HOME_REGISTRY).map(h=>[h.label,h.id]));
+  const operations=new Set(['create','start','savePlan','saveEvidence','complete','download']);
+  const receive=async e=>{
+    if(!live||!frame.isConnected||e.source!==frame.contentWindow||e.origin!==url.origin||e.data?.channel!=='aione-work-v11')return;
+    const {id,op,args}=e.data;
+    if(typeof id!=='string'||!Array.isArray(args))return;
+    const send=data=>frame.contentWindow?.postMessage({channel:'aione-work-v11-result',id,...data},url.origin);
+    try{
+      let result;
+      if(op==='load'){
+        const list=await service.list();
+        const owned=list.items.filter(w=>w.metadata?.manualWork&&w.ownerPersonId===list.personId&&['pending','in_progress','completed'].includes(w.status));
+        const details=await Promise.all(owned.map(w=>service.detail(w.id)));
+        result={homes,details};
+      }else if(operations.has(op)){result=await service[op](...args);}
+      else throw new Error('不支持此操作');
+      send({ok:true,result});
+    }catch(error){send({ok:false,error:error.message||'操作失败'});}
+  };
+  if(live)window.addEventListener('message',receive);
   host.replaceChildren(frame);
   const fit = () => {
     if (!frame.isConnected) return;
@@ -44,6 +71,7 @@ export function mountWorkHomeV11(host) {
   const cleanup = new MutationObserver(() => {
     if (frame.isConnected) return;
     resize.disconnect();
+    window.removeEventListener("message",receive);
     window.removeEventListener("resize", fit);
     window.visualViewport?.removeEventListener("resize", fit);
     cleanup.disconnect();
@@ -51,3 +79,4 @@ export function mountWorkHomeV11(host) {
   cleanup.observe(host, {childList: true});
   requestAnimationFrame(fit);
 }
+

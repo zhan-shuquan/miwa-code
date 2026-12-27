@@ -115,7 +115,7 @@ const pad = n => String(n).padStart(2, '0');
 const stamp = (ago = 0) => { const d = new Date(Date.now() - ago * 60000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const clone = o => JSON.parse(JSON.stringify(o));
 let S; // 全部数据只有这一份；所有视图都从这里读取
-const uid = p => p + (++S.seq);
+const uid = p => LIVE ? p + uuid().replaceAll("-","") : p + (++S.seq);
 
 /* ---------- 归属匹配 ---------- */
 /* 业务归属和工作方法分别匹配：归属看“是什么业务”，方法看“具体怎么做” */
@@ -237,7 +237,7 @@ function intake(x, w) {
   const d = { id: uid('DOC-'), key, at: stamp(), raw: x.raw || '', name: x.name || '', size: x.size || '', img: x.img || '', url: x.url || '', loc: x.loc || '', drv: x.drv || '', part: x.part || 0, note: x.note || '', sim: !!x.sim, ver: 1, prev: '', from: x.from || '体验数据', by: who(), access: x.url || x.drv ? '待核验' : '', ...o };
   const v = S.docs.find(y => !S.docs.some(z => z.prev === y.id) && y.type === d.type && !d.sim && !y.sim && (d.raw && y.raw ? like(y.title, d.title) >= .75 && near(y.raw, d.raw) >= .35 || near(y.raw, d.raw) >= .7 : d.name && y.name && d.name.replace(/[\s_-]*(v?\d+(\.\d+)*|副本|最终|\(\d+\))?(?=\.\w+$)/i, '') === y.name.replace(/[\s_-]*(v?\d+(\.\d+)*|副本|最终|\(\d+\))?(?=\.\w+$)/i, ''))); if (v) d.vask = v.id;
   if (w) { if (d.home && d.home !== w.home) d.rel = [...new Set([d.home, ...d.rel])]; d.home = w.home; d.rel = d.rel.filter(h => h !== w.home); d.why = '继承来源工作'; if (w.project) d.project = w.project; }
-  S.docs.push(d); return { d, dup: false };
+  if(LIVE&&x.attachment){d.attachment=x.attachment;d.part=0;d.note="原文件等待后台保存";d.raw="";} S.docs.push(d); return { d, dup: false };
 }
 /* 独立资料：只有一个明显对应的工作才自动关联 */
 function suggest(d) {
@@ -374,7 +374,7 @@ function analyzeNew(text, mats) {
     skills: S.objs.filter(o => o.home === 'AI之家').filter(o => o.st === '候选' && (o.scene === scene || o.biz === m.home) && (!o.plat || o.plat === plat)).map(o => o.t + (o.st === '候选' ? '（候选）' : '')), ...extra(t, { title, scene, plat, kind, home: m.home, steps, me, own }) };
 }
 function createWork(a, raw, mats, go, fresh) {
-  const w = { id: uid('w'), title: a.title.trim(), goal: a.goal, home: a.home, why: a.why, scene: a.scene, project: a.project || '', owner: a.owner || who(), plan: { ...(a.plan || {}) }, accept: a.accept || '', per: a.per || '', base: a.base || '', spent: 0, plat: a.plat || '', arch: [], mid: a.mid, mv: a.mv, pri: a.pri || '中', links: [], steps: a.steps.map(s => mkStep(s)), started: false, paused: false, cur: '', log: [], at: stamp(), born: stamp(), src: '体验数据' };
+  const w = { id: uid('w'), title: a.title.trim(), goal: a.goal, home: a.home, why: a.why, scene: a.scene, project: LIVE ? '' : a.project || '', owner: a.owner || who(), plan: { ...(a.plan || {}) }, accept: a.accept || '', per: a.per || '', base: a.base || '', spent: 0, plat: a.plat || '', arch: [], mid: a.mid, mv: a.mv, pri: a.pri || '中', links: [], steps: a.steps.map(s => mkStep(s)), started: false, paused: false, cur: '', log: [], at: stamp(), born: stamp(), src: LIVE?'实际记录':'体验数据' };
   if (a.mid) { const ks = new Set(flat(verOf(methodOf(a.mid), a.mv).steps).map(x => x.k)); walk(w.steps, s => { if (!ks.has(s.k)) s.tmp = true; }); }
   w.links = outOf(w).map(o => o[0]).filter(h => h !== w.home); w.cur = nextLeaf(w).id; const f = find(w.steps, w.cur).s;
   log(w, '状态变化', `创建工作，主要业务归属：${w.home}（${a.why}）`); log(w, '状态变化', a.mid ? `使用工作方法「${methodOf(a.mid).name}」v${a.mv}` : '没有套用工作方法，使用候选清单'); if (raw.trim()) { f.items.push({ id: uid('i'), at: stamp(), kind: '原始输入', text: raw.trim() }); log(w, '原始输入', raw.trim().slice(0, 80), f); }
@@ -684,7 +684,124 @@ if (typeof module !== 'undefined') module.exports = { common, repData, makeRep, 
 const { useState, useRef, useEffect, createContext, useContext } = React;
 const KEY = "aione.work-home-v11.preview.v1", Ctx = createContext(null), use = () => useContext(Ctx);
 let canStore = true, flushers = /* @__PURE__ */ new Set();
+// P0 live mode: only parent shell may grant the authenticated isolated bridge.
+// The original standalone preview and its seeded data remain untouched.
+const LIVE = parent !== window && new URLSearchParams(location.search).get('workHomeLive') === '1';
+let liveState = '正在读取工作', liveReady=false, liveFailed=false, livePending=0, liveQueue=Promise.resolve(), liveTick=()=>{};
+const liveRows=new Map(), liveCalls=new Map();
+let liveHomes={};
+const uuid=()=>crypto.randomUUID();
+if(LIVE) document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const t=b.textContent.trim();
+  if(/模拟|填入示例|保存为能力候选|移出清单|本次跳过|^移除$|终止工作|取消工作|确认项目|生成.*报告|恢复初始预览|保存为方法|^点赞$|^关注$|^收藏$|^分享$|^评论$/.test(t)){
+    e.preventDefault();e.stopImmediatePropagation();alert('该功能尚未接入后台。本阶段仅保存真实工作、清单、记录、资料及恢复位置。');
+  }
+},true);
+if(LIVE) addEventListener('message',e=>{
+  if(e.source!==parent||e.origin!==location.origin||e.data?.channel!=='aione-work-v11-result')return;
+  const c=liveCalls.get(e.data.id);if(!c)return;
+  clearTimeout(c.timer);liveCalls.delete(e.data.id);
+  e.data.ok?c.resolve(e.data.result):c.reject(new Error(e.data.error||'保存失败'));
+});
+const rpc=(op,...args)=>new Promise((resolve,reject)=>{
+  const id=uuid(),timer=setTimeout(()=>{liveCalls.delete(id);reject(new Error('保存结果未知，请保留当前内容，不要重复创建'));},30000);
+  liveCalls.set(id,{resolve,reject,timer});
+  parent.postMessage({channel:'aione-work-v11',id,op,args},location.origin);
+});
+const liveEmpty=()=>({v:5,seq:100,works:[],docs:[],methods:[],objs:[],aiLog:[],projects:[],cyc:[],no:[],soc:[],seen:[],reps:[],fold:{},read:{},cd:{},who:'me',tz:'Asia/Tokyo'});
+const timeText=x=>x?String(x).replace('T',' ').slice(0,16):stamp();
+const planOf=w=>{
+  const steps=[],drafts={};
+  walk(w.steps,(s,p)=>{steps.push({id:s.id,parentId:p?.id||null,text:s.t,done:isDone(s)});if(s.draft)drafts[s.id]=s.draft;});
+  return {homeId:liveHomes[w.home]||null,steps,currentStepId:w.cur||null,nextAction:nextTip(w),resume:{paused:!!w.paused,pauseNote:w.pauseNote||'',drafts}};
+};
+const liveItems=(w,docs)=>{
+  const a=[];walk(w.steps,s=>s.items.forEach(i=>{
+    if(i.rm||i.sim||i.kind==='AI建议')return;
+    const d=i.doc&&docs.find(x=>x.id===i.doc);
+    if(d?.sim)return;
+    const item={stepId:s.id,clientItemId:i.id,kind:i.kind,summary:d?(d.attachment?'':d.raw||''):i.text||'',title:d?.title||'',evidenceUri:d?.url||undefined};
+    if(d?.attachment)item.attachment=d.attachment;
+    if(item.summary||item.evidenceUri||item.attachment)a.push(item);
+  }));return a;
+};
+function loadedWork(d){
+  const row=d.workItem,m=row.metadata||{},p=m.workPlan||{},r=m.resume||{},home=Object.keys(liveHomes).find(k=>liveHomes[k]===m.homeId)||'';
+  const nodes=new Map(),steps=[];
+  for(const x of p.steps||[])nodes.set(x.id,mkStep({t:x.text,how:['人','传','贴','确']},{id:x.id,k:x.id,st:x.done?'done':'todo',draft:r.drafts?.[x.id]||'',kids:[]}));
+  for(const x of p.steps||[]){const n=nodes.get(x.id);if(nodes.has(x.parentId))nodes.get(x.parentId).kids.push(n);else steps.push(n);}
+  const w={id:row.id,title:row.title,goal:row.description||'',home,why:'正式工作记录',scene:'',project:m.projectName||'',owner:'me',plan:{},accept:'',per:'',spent:0,plat:'',arch:[],mid:'',mv:'',pri:'中',links:[],steps,started:row.status!=='pending',paused:!!r.paused,pauseNote:r.pauseNote||'',cur:p.currentStepId||leaves(steps)[0]?.id||'',log:[],at:timeText(row.updatedAt),born:timeText(row.createdAt),src:'实际记录',doneAt:row.status==='completed'?timeText(row.completedAt):'',end:row.status==='completed'?'ok':''};
+  if(!steps.length){const n=mkStep({t:'记录工作过程',how:['人','传','贴','确']});steps.push(n);w.cur=n.id;}
+  if(!nodes.has(w.cur)&&!find(steps,w.cur))w.cur=leaves(steps)[0].id;
+  reveal(w,w.cur);
+  const seen=new Set();
+  for(const e of [...d.evidence].reverse()){
+    const q=e.payload||{};
+    w.log.push({id:e.id,at:timeText(e.happenedAt||e.createdAt),kind:q.kind||'工作记录',text:e.summary||q.title||e.evidenceUri||'',s:nodes.get(q.stepId)?.t||'',sid:q.stepId||'',who:'工作记录'});
+    if(e.actionCode!=='work_execution')continue;
+    const step=nodes.get(q.stepId)||find(steps,w.cur)?.s;if(!step)continue;
+    const id=q.clientItemId||e.id;seen.add(id);
+    let doc;
+    if(q.attachment||e.evidenceUri||q.kind==='外部GPT结果'||q.kind==='资料'){
+      doc={id:e.id,key:e.id,title:q.title||q.attachment?.name||'工作资料',type:q.attachment?.mimeType?.startsWith('image/')?'图片':e.evidenceUri?'链接':'文档',name:q.attachment?.name||'',size:q.attachment?String(q.attachment.size)+' 字节':'',raw:e.summary||'',url:e.evidenceUri||'',home,rel:[],tags:[],know:false,by:'me',at:timeText(e.createdAt),ver:1,prev:'',src:'实际记录',from:'实际记录',access:e.evidenceUri?'待核验':'',workId:row.id,evidenceId:e.id,storedAttachment:q.attachment};
+      S.docs.push(doc);
+    }
+    step.items.push({id,at:timeText(e.createdAt),kind:q.kind||'人工操作',text:e.summary||'',...(doc?{doc:doc.id}:{})});
+  }
+  liveRows.set(w.id,{id:row.id,version:row.recordVersion,started:w.started,completed:!!w.doneAt,plan:JSON.stringify(planOf(w)),seen});
+  return w;
+}
+async function loadLive(){
+  try{
+    const r=await rpc('load');liveHomes=r.homes;
+    const next=liveEmpty();setS(next);liveRows.clear();
+    S.works=r.details.map(loadedWork);
+    liveReady=true;liveState='已连接隔离后台 · 已同步';
+  }catch(e){liveFailed=true;liveState='读取失败：'+e.message;}
+  liveTick();
+}
+function liveDownload(d){
+  if(!d.storedAttachment)return;
+  rpc('download',d.workId,d.evidenceId).then(a=>{
+    const bytes=Uint8Array.from(atob(a.base64),x=>x.charCodeAt(0));
+    const u=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'})),el=document.createElement('a');
+    el.href=u;el.download=a.name;el.click();setTimeout(()=>URL.revokeObjectURL(u),5000);
+  }).catch(e=>alert(e.message));
+}
+function saveLive(){
+  if(!liveReady||liveFailed)return;
+  const work=JSON.parse(JSON.stringify(S.works)),docs=JSON.parse(JSON.stringify(S.docs));
+  livePending++;liveState='正在保存，请勿关闭';liveTick();
+  liveQueue=liveQueue.then(async()=>{
+    if(liveFailed)return;
+    for(const w of work){
+      let a=liveRows.get(w.id);
+      if(!a){
+        const created=await rpc('create',{content:w.title+'\n'+(w.goal||''),homeId:liveHomes[w.home]||null,requestId:uuid()});
+        const row=created.workItem;a={id:row.id,version:row.recordVersion,started:false,completed:false,plan:'',seen:new Set()};liveRows.set(w.id,a);
+      }
+      if(a.completed)continue;
+      if(w.started&&!a.started){const x=await rpc('start',a.id,a.version,uuid());a.version=x.workItem.recordVersion;a.started=true;}
+      const p=planOf(w),f=JSON.stringify(p);
+      if(f!==a.plan){const x=await rpc('savePlan',a.id,p,a.version,uuid());a.version=x.workItem.recordVersion;a.plan=f;}
+      for(const i of liveItems(w,docs)){
+        if(a.seen.has(i.clientItemId))continue;
+        const x=await rpc('saveEvidence',a.id,i,a.version,uuid());a.version=x.recordVersion;a.seen.add(i.clientItemId);
+        const local=S.docs.find(d=>d.id===find(w.steps,i.stepId)?.s.items.find(q=>q.id===i.clientItemId)?.doc);
+        if(local&&x.evidence?.payload?.attachment){local.note="原始文件已保存";local.storedAttachment=x.evidence.payload.attachment;local.workId=a.id;local.evidenceId=x.evidence.id;}
+      }
+      if(w.doneAt&&w.end==='ok'){
+        const result=liveItems(w,docs).filter(x=>x.kind==='业务事实').map(x=>x.summary).join('\n');
+        if(!result)throw new Error('尚无实际业务成果，未提交完成');
+        const x=await rpc('complete',a.id,{resultSummary:result},a.version,uuid());a.version=x.workItem.recordVersion;a.completed=true;
+      }
+    }
+  }).catch(e=>{liveFailed=true;liveState='尚未保存：'+e.message;}).finally(()=>{livePending--;if(!liveFailed)liveState=livePending?'正在保存，请勿关闭':'已连接隔离后台 · 已同步';liveTick();});
+}
+
 const boot = () => {
+  if(LIVE){setS(liveEmpty());PEOPLE.splice(0,PEOPLE.length,{id:'me',n:'本人',mgr:false,region:''});return {p:'home'};}
   try {
     const x = JSON.parse(localStorage.getItem(KEY));
     if (x?.s?.works && [1, 2, 3, 4, 5].includes(x.s.v)) {
@@ -735,10 +852,12 @@ function Draft({ v, save, area, ...r }) {
   return area ? /* @__PURE__ */ React.createElement("textarea", { value: t, onChange: ch, onBlur: flush, ...r }) : /* @__PURE__ */ React.createElement("input", { value: t, onChange: ch, onBlur: flush, ...r });
 }
 async function readFile(f) {
+  if(LIVE&&f.size>1048576)throw new Error("原文件超过1 MiB，请使用Google Drive原始链接");
   const buf = new Uint8Array(await f.arrayBuffer());
   let h = 5381;
   for (let i = 0; i < buf.length; i++) h = (h * 33 ^ buf[i]) >>> 0;
   const o = { fp: h.toString(36) + "-" + f.size, name: f.name, size: f.size > 1e6 ? (f.size / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(f.size / 1024)) + " KB" };
+  if(LIVE){let raw="";for(let i=0;i<buf.length;i+=8192)raw+=String.fromCharCode(...buf.subarray(i,i+8192));o.attachment={name:f.name,mimeType:f.type,base64:btoa(raw)};}
   if (/^image\//.test(f.type)) {
     const u = URL.createObjectURL(f);
     try {
@@ -768,7 +887,7 @@ async function readFile(f) {
 const Files = ({ on, children, ...r }) => /* @__PURE__ */ React.createElement("label", { className: "fl" }, children, /* @__PURE__ */ React.createElement("input", { type: "file", multiple: true, onChange: async (e) => {
   const l = [...e.target.files];
   e.target.value = "";
-  if (l.length) on(await Promise.all(l.map(readFile)));
+  if (l.length) {try{on(await Promise.all(l.map(readFile)));}catch(e){alert(e.message);}}
 }, ...r }));
 const setNw = (o) => {
   const n = S.nw;
@@ -806,6 +925,7 @@ const addStep = (w) => {
   log(w, "步骤调整", "增加步骤", n);
 };
 const addAI = (w, s) => {
+  if(LIVE)return alert("AI接口尚未连接");
   const a = aiService("步骤建议", s.t, w.title, () => aiFor({ ...s, items: s.items.map(full) }));
   s.items.push({ id: uid("i"), at: stamp(), kind: "AI建议", ...a, ans: "" });
   s.mode = "";
@@ -816,7 +936,9 @@ function App() {
   if (!first.current) first.current = boot();
   const [, tick] = useState(0), [r, setR] = useState(first.current), [toast, setToast] = useState(null), [dr, setDr0] = useState(first.current.dr || null), rr = useRef(r), undo = useRef(null), tm = useRef();
   rr.current = r;
+  useEffect(()=>{if(LIVE){liveTick=()=>tick(n=>n+1);loadLive();const guard=e=>{if(livePending||liveFailed){e.preventDefault();e.returnValue="";}};addEventListener("beforeunload",guard);return()=>removeEventListener("beforeunload",guard);}},[]);
   const store = () => {
+    if(LIVE)return;
     try {
       localStorage.setItem(KEY, JSON.stringify({ s: S, r: rr.current }));
       canStore = true;
@@ -834,6 +956,7 @@ function App() {
     store();
   };
   const say = (t, u) => {
+    if(LIVE && /^(已保存|工作已开始|已同步)/.test(t))t=liveState;
     undo.current = u || null;
     clearTimeout(tm.current);
     setToast({ t, u: !!u });
@@ -845,10 +968,12 @@ function App() {
       setToast(null);
     }
     const old = back ? JSON.stringify(S) : "";
+    if(LIVE&&(!liveReady||liveFailed))return say(liveState);
     const x = f(S);
+    if(LIVE)saveLive();
     store();
     tick((n) => n + 1);
-    if (msg) say(msg, old && (() => {
+    if (msg&&!LIVE) say(msg, old && (() => {
       setS(JSON.parse(old));
       store();
       tick((n) => n + 1);
@@ -928,14 +1053,14 @@ function App() {
     });
     go({ p: "home" });
     say(can() ? "经营者授权：可以安排工作、确认项目和周期" : `${meName()}：只显示自己负责的工作，没有安排权限`);
-  } }, PEOPLE.filter((p) => !p.ai).map((p) => /* @__PURE__ */ React.createElement("option", { key: p.id, value: p.id }, p.n, "（预览身份）"))), w && /* @__PURE__ */ React.createElement("button", { className: "mo", onClick: () => setDr("aside") }, "资料与记录"), (page !== "home" || r.home || r.f) && page !== "new" && /* @__PURE__ */ React.createElement("button", { className: "p" + (w ? " dk" : ""), onClick: () => {
+  } }, PEOPLE.filter((p) => !p.ai).map((p) => /* @__PURE__ */ React.createElement("option", { key: p.id, value: p.id }, p.n, LIVE?"（当前登录）":"（预览身份）"))), w && /* @__PURE__ */ React.createElement("button", { className: "mo", onClick: () => setDr("aside") }, "资料与记录"), (page !== "home" || r.home || r.f) && page !== "new" && /* @__PURE__ */ React.createElement("button", { className: "p" + (w ? " dk" : ""), onClick: () => {
     mut(() => {
       if (S.nw?.assign) setNw(null);
     });
     go({ p: "new" });
-  } }, "开展工作")), /* @__PURE__ */ React.createElement("nav", { "aria-label": w && wide ? "工作清单" : "业务分类" }, w && wide ? /* @__PURE__ */ React.createElement(StepNav, { w }) : /* @__PURE__ */ React.createElement(Homes, { w })), /* @__PURE__ */ React.createElement("main", null, w ? /* @__PURE__ */ React.createElement(Work, { key: w.id, w, back: r.back }) : page === "new" ? /* @__PURE__ */ React.createElement(NewWork, null) : page === "find" ? /* @__PURE__ */ React.createElement(Find, null) : page === "cal" ? /* @__PURE__ */ React.createElement(Cal, null) : page === "proj" ? r.id && projOf(r.id) ? /* @__PURE__ */ React.createElement(Proj, { key: r.id, p: projOf(r.id) }) : /* @__PURE__ */ React.createElement(Projs, null) : r.f ? /* @__PURE__ */ React.createElement(Listed, { f: r.f }) : /* @__PURE__ */ React.createElement(Home, { home: r.home })), /* @__PURE__ */ React.createElement("aside", null, w ? /* @__PURE__ */ React.createElement(Side, { w }) : /* @__PURE__ */ React.createElement(HomeSide, { home: r.home })), /* @__PURE__ */ React.createElement("footer", null, /* @__PURE__ */ React.createElement("span", null, "产品预览 V1.1"), /* @__PURE__ */ React.createElement("span", null, "Google Drive、Google Calendar、AI服务：都没有连接"), /* @__PURE__ */ React.createElement("span", null, canStore ? "内容保存在这台设备的浏览器里" : "这个环境不能长期保存，关闭页面后内容会丢失"), /* @__PURE__ */ React.createElement("button", { className: "t x", style: { minHeight: 0, padding: 0, fontSize: 12 }, onClick: () => setDr("info") }, "预览说明"))), dr && /* @__PURE__ */ React.createElement(Drawer, { close: () => setDr(null) }, dr === "add" ? /* @__PURE__ */ React.createElement(AddPage, null) : dr.doc ? /* @__PURE__ */ React.createElement(DocView, { key: dr.doc, id: dr.doc }) : dr.o ? /* @__PURE__ */ React.createElement(ObjView, { id: dr.o }) : dr.g ? /* @__PURE__ */ React.createElement(Good, { n: dr.g }) : dr === "aside" ? /* @__PURE__ */ React.createElement(Side, { w }) : dr === "info" ? /* @__PURE__ */ React.createElement(Info, { reset: () => {
+  } }, "开展工作")), /* @__PURE__ */ React.createElement("nav", { "aria-label": w && wide ? "工作清单" : "业务分类" }, w && wide ? /* @__PURE__ */ React.createElement(StepNav, { w }) : /* @__PURE__ */ React.createElement(Homes, { w })), /* @__PURE__ */ React.createElement("main", null, w ? /* @__PURE__ */ React.createElement(Work, { key: w.id, w, back: r.back }) : page === "new" ? /* @__PURE__ */ React.createElement(NewWork, null) : page === "find" ? /* @__PURE__ */ React.createElement(Find, null) : page === "cal" ? /* @__PURE__ */ React.createElement(Cal, null) : page === "proj" ? r.id && projOf(r.id) ? /* @__PURE__ */ React.createElement(Proj, { key: r.id, p: projOf(r.id) }) : /* @__PURE__ */ React.createElement(Projs, null) : r.f ? /* @__PURE__ */ React.createElement(Listed, { f: r.f }) : /* @__PURE__ */ React.createElement(Home, { home: r.home })), /* @__PURE__ */ React.createElement("aside", null, w ? /* @__PURE__ */ React.createElement(Side, { w }) : /* @__PURE__ */ React.createElement(HomeSide, { home: r.home })), /* @__PURE__ */ React.createElement("footer", null, /* @__PURE__ */ React.createElement("span", null, LIVE ? "V1.1 隔离实际记录" : "产品预览 V1.1"), /* @__PURE__ */ React.createElement("span", null, "Google Drive、Google Calendar、AI服务：都没有连接"), /* @__PURE__ */ React.createElement("span", null, canStore ? LIVE ? liveState : "内容保存在这台设备的浏览器里" : "这个环境不能长期保存，关闭页面后内容会丢失"), /* @__PURE__ */ React.createElement("button", { className: "t x", style: { minHeight: 0, padding: 0, fontSize: 12 }, onClick: () => setDr("info") }, "预览说明"))), dr && /* @__PURE__ */ React.createElement(Drawer, { close: () => setDr(null) }, dr === "add" ? /* @__PURE__ */ React.createElement(AddPage, null) : dr.doc ? /* @__PURE__ */ React.createElement(DocView, { key: dr.doc, id: dr.doc }) : dr.o ? /* @__PURE__ */ React.createElement(ObjView, { id: dr.o }) : dr.g ? /* @__PURE__ */ React.createElement(Good, { n: dr.g }) : dr === "aside" ? /* @__PURE__ */ React.createElement(Side, { w }) : dr === "info" ? /* @__PURE__ */ React.createElement(Info, { reset: () => {
     flushers.clear();
-    mut(() => seed());
+    if(!LIVE)mut(() => seed());
     go({ p: "home" });
     say("已恢复初始预览数据");
   } }) : dr.m ? /* @__PURE__ */ React.createElement(Method, { id: dr.m, w: dr.w && S.works.find((x) => x.id === dr.w), cid: dr.c }) : null), toast && /* @__PURE__ */ React.createElement("div", { className: "toast", role: "status" }, toast.t, toast.u && /* @__PURE__ */ React.createElement("button", { onClick: () => {
@@ -989,6 +1114,7 @@ const settle = (q) => {
   if (!q.dup) suggest(q.d);
 };
 function AddPage() {
+  if(LIVE)return React.createElement("p",null,"请从正在执行的工作步骤添加资料，本阶段先保证原文及附件与工作同步。");
   const { mut, setDr } = use(), a = S.ad || {}, last = (a.last || []).map(docOf).filter(Boolean);
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("h1", null, "添加资料"), /* @__PURE__ */ React.createElement("p", { className: "m" }, "粘贴或上传后保存就可以。标题、分类和关联由系统整理（规则模拟），原文不会被改动。"), /* @__PURE__ */ React.createElement(AddDoc, { get: () => S.ad?.t, put: (t) => {
     S.ad = { ...S.ad || {}, t };
@@ -1039,7 +1165,7 @@ function DocView({ id }) {
   const u = useOf(id), old = d.prev && docOf(d.prev), nw = newer(d), W = visW().filter((w) => !w.doneAt && w.home && !u.some((x) => x.w.id === w.id)), url = /^https?:\/\//.test(d.url) ? d.url : "";
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("small", null, d.id, " · 只保存一份，其他地方都是引用"), /* @__PURE__ */ React.createElement(Soc, { r: "d:" + d.id }), /* @__PURE__ */ React.createElement("label", { className: "lab", style: { marginTop: 4 } }, /* @__PURE__ */ React.createElement("span", null, "标题"), /* @__PURE__ */ React.createElement(Draft, { v: d.title, save: (v) => has(v) && mut(() => {
     v !== d.title && (/标题待补充/.test(d.title) ? retitle(d, v.trim()) : d.title = v.trim());
-  }) })), /* @__PURE__ */ React.createElement(Pv, { x: { src: d.from } }), /* @__PURE__ */ React.createElement(DocAsk, { d }), url && /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, "打开原始资料")), (url || d.drv) && /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement("b", null, d.sim ? "模拟关联，没有真实文件" : d.access === "待核验" ? "链接待核验" : d.access), /* @__PURE__ */ React.createElement("p", { className: "m" }, d.sim ? `Google Drive（模拟）/${d.loc}` : "系统没有读取链接内容，也不知道文件的版本。"), url && d.access === "待核验" && /* @__PURE__ */ React.createElement("button", { onClick: () => mut(() => {
+  }) })), /* @__PURE__ */ React.createElement(Pv, { x: { src: d.from } }), /* @__PURE__ */ React.createElement(DocAsk, { d }), LIVE&&d.storedAttachment&&/* @__PURE__ */ React.createElement("button",{onClick:()=>liveDownload(d)},"打开原始文件"), url && /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, "打开原始资料")), (url || d.drv) && /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement("b", null, d.sim ? "模拟关联，没有真实文件" : d.access === "待核验" ? "链接待核验" : d.access), /* @__PURE__ */ React.createElement("p", { className: "m" }, d.sim ? `Google Drive（模拟）/${d.loc}` : "系统没有读取链接内容，也不知道文件的版本。"), url && d.access === "待核验" && /* @__PURE__ */ React.createElement("button", { onClick: () => mut(() => {
     d.access = `你已核对（${stamp().slice(5)}）`;
   }) }, "我已打开核对")), /* @__PURE__ */ React.createElement("h2", { style: { marginTop: 18 } }, "系统整理 ", /* @__PURE__ */ React.createElement("span", { className: "k ai" }, "规则模拟")), /* @__PURE__ */ React.createElement("label", { className: "lab" }, /* @__PURE__ */ React.createElement("span", null, "摘要", d.sumBy ? "（你已修改）" : "（从原文摘取）"), /* @__PURE__ */ React.createElement(Draft, { area: true, v: d.sum, save: (v) => mut(() => {
     d.sum = v;
@@ -1840,18 +1966,19 @@ function Close({ w }) {
     }, "已保存为业务事实");
   };
   const end = (good) => {
+    if(LIVE&&!good)return say("此阶段暂不支持终止，请保留原始记录");
     flushers.forEach((f) => f());
     mut(() => {
       tickTime(w);
       w.issue = "";
       w.doneAt = stamp();
       w.end = good ? "ok" : "none";
-      w.review = aiService("完成后分析", w.title, w.home, () => review(w));
+      w.review = LIVE ? [] : aiService("完成后分析", w.title, w.home, () => review(w));
       log(w, "状态变化", good ? "确认工作完成" : `终止工作，成果未完成：${O.filter((o) => o.core && !o.ok).map((o) => o.t).join("、")}`);
-      placeOut(w);
+      if(!LIVE)placeOut(w);
       const n = S.objs.filter((o) => o.wid === w.id && ["已确认", "示例"].includes(o.st));
       if (good) log(w, "实际成果", `归到${[...new Set(n.map((o) => o.home))].join("、")}${w.src === "预览数据" ? "（示例）" : ""}`, null, "系统");
-      if (items(w).length) log(w, "AI建议", "生成下次改善建议（模拟）", null, "AI（模拟）");
+      if (!LIVE&&items(w).length) log(w, "AI建议", "生成下次改善建议（模拟）", null, "AI（模拟）");
     }, good ? "工作已完成，成果已归位" : "工作已终止，没有生成业务成果", true);
   };
   return /* @__PURE__ */ React.createElement("div", { className: "note w" }, /* @__PURE__ */ React.createElement("h2", null, all ? "步骤全部跳过了" : "步骤已处理完，确认成果"), /* @__PURE__ */ React.createElement("p", { className: "m" }, "完成步骤不等于有成果。有实际内容作依据的才会归位。"), O.filter((o) => o.ok).map((o) => /* @__PURE__ */ React.createElement("div", { className: "it", key: o.kind }, /* @__PURE__ */ React.createElement("span", { className: "grn" }, "✓"), "　", /* @__PURE__ */ React.createElement("span", { className: "home" }, o.home), "　", o.t, o.kind === "skill" ? "（候选）" : "", o.src.length > 0 && /* @__PURE__ */ React.createElement(From, { w, l: srcOf(o.src) }))), O.filter((o) => !o.ok && o.core).map((o) => /* @__PURE__ */ React.createElement("div", { className: "it", key: o.kind }, /* @__PURE__ */ React.createElement("b", null, "未完成"), "　", /* @__PURE__ */ React.createElement("span", { className: "home" }, o.home), "　", o.t, /* @__PURE__ */ React.createElement("br", null), /* @__PURE__ */ React.createElement("small", null, o.need), /* @__PURE__ */ React.createElement(Draft, { area: true, v: w.fill?.[o.kind], placeholder: o.kind === "channel" ? "例如：商品编号、页面链接、上架日期" : "写下实际得到的结果", "aria-label": o.t + " 实际结果", save: (v) => mut(() => {
@@ -2107,7 +2234,7 @@ function Item({ it, w, s, ro }) {
   return /* @__PURE__ */ React.createElement("div", { className: "it" }, /* @__PURE__ */ React.createElement("div", { className: "row bt" }, /* @__PURE__ */ React.createElement("span", { className: "row" }, /* @__PURE__ */ React.createElement("span", { className: "k" + (KC[it.kind] || "") }, it.kind === "AI建议" ? "AI建议（模拟）" : it.kind === "决定" ? "我的决定" : disp(d)), /* @__PURE__ */ React.createElement("small", null, it.at.slice(5))), !ro && up && /* @__PURE__ */ React.createElement("button", { className: "t x", onClick: () => mut(() => {
     s.items.find((x) => x.id === it.id).rm = stamp();
     log(w, "人工操作", `移除一条${it.kind}，原内容保留`, s);
-  }, "已移除，可在「资料」里恢复", true) }, "移除")), dc ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("button", { className: "t", style: { padding: 0, fontWeight: 600, textAlign: "left" }, onClick: () => setDr({ doc: dc.id }) }, dc.title), /* @__PURE__ */ React.createElement("small", null, matState(dc), dc.access === "待核验" ? " · 链接待核验" : "", newer(dc) ? " · 有新版本" : "")), !c && /* @__PURE__ */ React.createElement("small", null, dc.sum), dc.img && /* @__PURE__ */ React.createElement("img", { className: "th", src: dc.img, alt: dc.title }), dc.url && /* @__PURE__ */ React.createElement("p", { className: "txt" }, /* @__PURE__ */ React.createElement("a", { href: linkOK(dc.url) ? dc.url : void 0, target: "_blank", rel: "noopener noreferrer" }, "打开原始资料")), dc.raw && /* @__PURE__ */ React.createElement("details", null, /* @__PURE__ */ React.createElement("summary", null, "查看原文（", dc.raw.length, " 字）"), /* @__PURE__ */ React.createElement("pre", null, dc.raw))) : it.pts ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("small", null, it.base), /* @__PURE__ */ React.createElement("ul", null, it.pts.map((p) => /* @__PURE__ */ React.createElement("li", { key: p }, p))), it.ans ? /* @__PURE__ */ React.createElement("small", null, "你的判断：", it.ans) : !ro && /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("button", { onClick: () => ans("采纳") }, "采纳"), /* @__PURE__ */ React.createElement("button", { onClick: () => ans("不采纳") }, "不采纳"))) : /* @__PURE__ */ React.createElement("p", { className: "txt" }, it.text), c && /* @__PURE__ */ React.createElement("div", { className: "note", style: { marginBottom: 0 } }, /* @__PURE__ */ React.createElement("b", null, c.use), " ", /* @__PURE__ */ React.createElement("small", null, "按本页规则检查，不是AI判断"), /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("small", null, "固定模板"), "　", c.fixed.join("、")), c.vars.length > 0 && /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("small", null, "商品变量"), "　", c.vars.map((v) => `${v[0]}：${v[1]}`).join("；")), c.checks.map((k) => /* @__PURE__ */ React.createElement("div", { key: k.t, className: k.ok ? "" : "red" }, k.ok ? "✓" : "需处理", "　", k.ok ? k.t : k.t.replace(/^没有/, "发现").replace("都写了", "没有写全"), !k.ok && k.x ? `（${k.x}）` : "")), /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("small", null, "下次复用"), "　", c.reuse[0]), it.cap ? /* @__PURE__ */ React.createElement("small", null, "已保存为能力候选") : !ro && /* @__PURE__ */ React.createElement("button", { onClick: cap }, "保存为能力候选")));
+  }, "已移除，可在「资料」里恢复", true) }, "移除")), dc ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("button", { className: "t", style: { padding: 0, fontWeight: 600, textAlign: "left" }, onClick: () => setDr({ doc: dc.id }) }, dc.title), /* @__PURE__ */ React.createElement("small", null, matState(dc), dc.access === "待核验" ? " · 链接待核验" : "", newer(dc) ? " · 有新版本" : "")), !c && /* @__PURE__ */ React.createElement("small", null, dc.sum), LIVE&&dc.storedAttachment&&/* @__PURE__ */ React.createElement("button",{onClick:()=>liveDownload(dc)},"打开原始文件"), dc.img && /* @__PURE__ */ React.createElement("img", { className: "th", src: dc.img, alt: dc.title }), dc.url && /* @__PURE__ */ React.createElement("p", { className: "txt" }, /* @__PURE__ */ React.createElement("a", { href: linkOK(dc.url) ? dc.url : void 0, target: "_blank", rel: "noopener noreferrer" }, "打开原始资料")), dc.raw && /* @__PURE__ */ React.createElement("details", null, /* @__PURE__ */ React.createElement("summary", null, "查看原文（", dc.raw.length, " 字）"), /* @__PURE__ */ React.createElement("pre", null, dc.raw))) : it.pts ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("small", null, it.base), /* @__PURE__ */ React.createElement("ul", null, it.pts.map((p) => /* @__PURE__ */ React.createElement("li", { key: p }, p))), it.ans ? /* @__PURE__ */ React.createElement("small", null, "你的判断：", it.ans) : !ro && /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("button", { onClick: () => ans("采纳") }, "采纳"), /* @__PURE__ */ React.createElement("button", { onClick: () => ans("不采纳") }, "不采纳"))) : /* @__PURE__ */ React.createElement("p", { className: "txt" }, it.text), c && /* @__PURE__ */ React.createElement("div", { className: "note", style: { marginBottom: 0 } }, /* @__PURE__ */ React.createElement("b", null, c.use), " ", /* @__PURE__ */ React.createElement("small", null, "按本页规则检查，不是AI判断"), /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("small", null, "固定模板"), "　", c.fixed.join("、")), c.vars.length > 0 && /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("small", null, "商品变量"), "　", c.vars.map((v) => `${v[0]}：${v[1]}`).join("；")), c.checks.map((k) => /* @__PURE__ */ React.createElement("div", { key: k.t, className: k.ok ? "" : "red" }, k.ok ? "✓" : "需处理", "　", k.ok ? k.t : k.t.replace(/^没有/, "发现").replace("都写了", "没有写全"), !k.ok && k.x ? `（${k.x}）` : "")), /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("small", null, "下次复用"), "　", c.reuse[0]), it.cap ? /* @__PURE__ */ React.createElement("small", null, "已保存为能力候选") : !ro && /* @__PURE__ */ React.createElement("button", { onClick: cap }, "保存为能力候选")));
 }
 function SideAI({ w }) {
   const { mut, goStep } = use(), x = find(w.steps, w.cur), s = x?.s, [busy, setBusy] = useState(false);
