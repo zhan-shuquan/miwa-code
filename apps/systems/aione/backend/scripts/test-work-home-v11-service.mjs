@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {createWorkHomeV11Service} from '../../js/services/work-home-v11-service.mjs';
+const calls=[];
+const client=createWorkHomeV11Service(async (path,options)=>{
+  calls.push({path,options});
+  if(path.includes('?scope=')) return path.endsWith('offset=0')?{personId:'test',items:[{id:'work'}],nextOffset:1}:{personId:'test',items:[],nextOffset:null};
+  if(path.endsWith('/execution'))return {workItem:{id:'work',recordVersion:3},evidence:[{id:'a'}],evidenceNextOffset:1};
+  if(path.includes('/evidence?'))return {items:[{id:'b'}],nextOffset:null};
+  return {ok:true};
+});
+assert.deepEqual(await client.list(),{personId:'test',items:[{id:'work'}]});
+assert.deepEqual((await client.detail('work')).evidence,[{id:'a'},{id:'b'}]);
+await client.savePlan('work',{steps:[],resume:{paused:true,pauseNote:'留言',drafts:{}}},3,'stable-request-id');
+assert.deepEqual(JSON.parse(calls.at(-1).options.body),{steps:[],resume:{paused:true,pauseNote:'留言',drafts:{}},recordVersion:3,requestId:'stable-request-id'});
+await client.saveEvidence('work',{summary:'原文\n段落',stepId:'step-1'},4,'stable-evidence-id');
+assert.equal(JSON.parse(calls.at(-1).options.body).summary,'原文\n段落');
+await client.create({content:'隔离业务',homeId:'business-home',requestId:'stable-create-id'});
+assert.equal(JSON.parse(calls.at(-1).options.body).homeId,'business-home');
+await client.start('work',1,'stable-start-id');
+assert.equal(calls.at(-1).path,'/api/v1/work-home/work/start');
+await client.complete('work',{resultSummary:'实际记录'},5,'stable-complete-id');
+assert.equal(calls.at(-1).path,'/api/v1/work-home/work/complete');
+assert.throws(()=>client.savePlan('work',{},null,'stable-request-id'));
+const conflict=Object.assign(new Error('其他设备更新'),{status:409});
+const rejecting=createWorkHomeV11Service(async()=>{throw conflict;});
+await assert.rejects(()=>rejecting.savePlan('work',{},3,'stable-request-id'),e=>e===conflict);
+console.log('V1.1 adapter contract passed: pagination, exact text, version/request IDs, conflict propagation');

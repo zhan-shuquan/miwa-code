@@ -58,7 +58,25 @@ export function validatePlan(body){
   }
   const currentStepId=body.currentStepId||null;
   if(currentStepId&&!ids.has(currentStepId))throw workError('当前步骤不存在');
-  return {workPlan:{steps,currentStepId},nextAction:fullText(body.nextAction,12000)};
+  const plan={workPlan:{steps,currentStepId},nextAction:fullText(body.nextAction,12000)};
+  // Optional V1.1 recovery fields live on the existing Work Item, not a new object.
+  if(body.resume!==undefined){
+    const r=body.resume;
+    if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.paused!=='boolean')throw workError('恢复状态无效');
+    const drafts=r.drafts;
+    if(!drafts||typeof drafts!=='object'||Array.isArray(drafts))throw workError('草稿结构无效');
+    const clean=Object.create(null);
+    let bytes=0;
+    for(const [id,value] of Object.entries(drafts)){
+      if(!ids.has(id))throw workError('草稿关联步骤不存在');
+      const text=fullText(value);
+      bytes+=Buffer.byteLength(text);
+      if(bytes>1024*1024)throw workError('草稿总量超过保存上限，尚未保存',413);
+      if(text)clean[id]=text;
+    }
+    plan.resume={paused:r.paused,pauseNote:fullText(r.pauseNote,12000),drafts:clean};
+  }
+  return plan;
 }
 
 export async function createManualWork(client,body,context,loadAccessibleWork){
@@ -106,7 +124,7 @@ export async function savePlan(client,row,context,body,loadAccessibleWork){
   const evidenceId=receiptId(row.id,context.personId,body.requestId);
   await client.query(`INSERT INTO public.work_evidence(id,work_item_id,person_id,business_id,related_object_type,related_object_id,evidence_type,action_code,summary,payload,source_system)
     VALUES($1,$2,$3,$4,$5,$6,'execution_note','work_plan_saved','保存工作清单及恢复位置',$7::jsonb,$8)`,
-    [evidenceId,row.id,context.personId,row.business_id,row.related_object_type,row.related_object_id,JSON.stringify(receiptPayload(body,'plan',{previousPlan:row.metadata?.workPlan||null,...plan,homeId,projectId:metadata.projectId||null,association,previousAssociation:{businessId:row.business_id,relatedObjectType:row.related_object_type,relatedObjectId:row.related_object_id}})),context.sourceSystem]);
+    [evidenceId,row.id,context.personId,row.business_id,row.related_object_type,row.related_object_id,JSON.stringify(receiptPayload(body,'plan',{previousPlan:row.metadata?.workPlan||null,workPlan:plan.workPlan,nextAction:plan.nextAction,...(plan.resume?{resume:{paused:plan.resume.paused,draftStepIds:Object.keys(plan.resume.drafts)}}:{}),homeId,projectId:metadata.projectId||null,association,previousAssociation:{businessId:row.business_id,relatedObjectType:row.related_object_type,relatedObjectId:row.related_object_id}})),context.sourceSystem]);
   const {rows}=await client.query(`UPDATE public.work_items SET metadata=$2::jsonb,updated_at=NOW(),updated_by_person_id=$3,record_version=record_version+1,business_id=$4,related_object_type=$5,related_object_id=$6 WHERE id=$1 RETURNING *`,[row.id,JSON.stringify(metadata),context.personId,association.businessId,association.relatedObjectType,association.relatedObjectId]);
   await recordBusinessEvent(client,{eventType:'work.plan_saved',objectType:'work_item',objectId:row.id,context,payload:{evidenceId}});
   return rows[0];

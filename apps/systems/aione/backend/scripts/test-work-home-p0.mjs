@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {workHomeFixture} from './work-home-p0-fixture.mjs';
+import {createWorkHomeV11Service} from '../../js/services/work-home-v11-service.mjs';
 const f=await workHomeFixture();let checks=0;
 async function api(path,{body,method,actor='86000',status=200}={}){const r=await fetch(f.base+'/api/v1'+path,{method:method||(body?'POST':'GET'),headers:{'content-type':'application/json','x-test-person':actor},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();assert.equal(r.status,status,JSON.stringify(data));checks++;return data;}
 const key=()=>randomUUID();
@@ -20,6 +21,13 @@ try{
   await api(base+'/plan',{method:'PATCH',body:plan});await api(base+'/plan',{method:'PATCH',body:plan});
   await api(base+'/plan',{method:'PATCH',body:{...plan,requestId:key(),nextAction:'旧设备覆盖'},status:409});
   detail=await api(base+'/execution');assert.equal(detail.workItem.metadata.nextAction,'继续验证');
+  const recovery={...plan,recordVersion:detail.workItem.recordVersion,requestId:key(),resume:{paused:true,pauseNote:'隔离验收：电脑继续',drafts:{'step-b':'手机暂存\\n原文'}}};
+  await api(base+'/plan',{method:'PATCH',body:recovery});
+  await api(base+'/plan',{method:'PATCH',body:recovery});
+  detail=await api(base+'/execution');
+  assert.deepEqual(detail.workItem.metadata.resume,recovery.resume);
+  await api(base+'/plan',{method:'PATCH',body:{...recovery,requestId:key(),recordVersion:detail.workItem.recordVersion,resume:{paused:false,drafts:{missing:'禁止无效关联'}}},status:400});
+  detail=await api(base+'/execution');
   const text='GPT完整成果\n第二段<内容>&\n'.repeat(600),note={summary:text,title:'完整讨论原文',stepId:'step-b',recordVersion:detail.workItem.recordVersion,requestId:key()};
   await api(base+'/evidence',{body:note,status:201});await api(base+'/evidence',{body:note,status:201});
   detail=await api(base+'/execution');assert.equal(detail.evidence.filter(x=>x.summary===text).length,1);assert.equal(detail.evidence.find(x=>x.summary===text).personId,'86000');
@@ -68,5 +76,31 @@ try{
   const approval={recordVersion:submit.workItem.recordVersion,requestId:key()};await api('/work-home/p0-review/approve',{actor:'86001',body:approval,status:403});
   await api('/work-home/p0-review/approve',{body:approval});await api('/work-home/p0-review/approve',{body:approval});
   assert.equal((await api('/work-home/p0-review/execution')).workItem.status,'completed');
+  // Two independent clients use the same real isolated database, never localStorage.
+  const device=()=>createWorkHomeV11Service(async(path,options={})=>{
+    const r=await fetch(f.base+path,{...options,headers:{'content-type':'application/json','x-test-person':'86000'}});
+    const data=await r.json();
+    if(!r.ok)throw Object.assign(new Error(data.message||data.error),{status:r.status});
+    return data;
+  });
+  const phone=device(),desktop=device();
+  const fresh=await phone.create({content:'[非业务验收] V1.1设备同步',homeId:'business-home',requestId:key()});
+  const vId=fresh.workItem.id;
+  await phone.start(vId,fresh.workItem.recordVersion,key());
+  let currentV=(await phone.detail(vId)).workItem;
+  const step={id:'v11-step',text:'隔离工作',parentId:null,done:false};
+  const recoveryV={steps:[step],currentStepId:step.id,nextAction:'保存原文',resume:{paused:true,pauseNote:'电脑继续',drafts:{[step.id]:'手机草稿'}}};
+  await phone.savePlan(vId,recoveryV,currentV.recordVersion,key());
+  currentV=(await desktop.detail(vId)).workItem;
+  assert.deepEqual(currentV.metadata.resume,recoveryV.resume);
+  const record={summary:'电脑保存的完整工作记录\\n第二段',title:'隔离验收',stepId:step.id};
+  await desktop.saveEvidence(vId,record,currentV.recordVersion,key());
+  const onPhone=await phone.detail(vId);
+  assert(onPhone.evidence.some(e=>e.summary===record.summary));
+  await assert.rejects(()=>phone.savePlan(vId,recoveryV,currentV.recordVersion,key()),e=>e.status===409);
+  await phone.savePlan(vId,{...recoveryV,steps:[{...step,done:true}],resume:{paused:false,pauseNote:'',drafts:{}}},onPhone.workItem.recordVersion,key());
+  currentV=(await desktop.detail(vId)).workItem;
+  await desktop.complete(vId,{resultSummary:'[非业务验收] 两设备闭环'},currentV.recordVersion,key());
+  assert.equal((await phone.detail(vId)).workItem.status,'completed');
   console.log(JSON.stringify({passed:true,apiAssertions:checks,concurrency:'row locking + version conflict verified',database:'isolated local PostgreSQL',production:false,physicalMobile:false}));
 }finally{await f.close();}
