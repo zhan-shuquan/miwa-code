@@ -9,7 +9,7 @@ let browser;
 const api=async(path,body,method='POST',person)=>{const r=await fetch(f.base+'/api/v1/work-home'+path,{method:body===undefined?'GET':method,headers:{'Content-Type':'application/json',...(person?{'x-test-person':person}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json()};};
 const click=async(frame,text)=>{await frame.waitForFunction(t=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===t&&!b.disabled&&b.getBoundingClientRect().width),{},text);await frame.evaluate(t=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t&&!b.disabled&&b.getBoundingClientRect().width).click(),text);};
 const synced=frame=>frame.waitForFunction(()=>document.querySelector('footer')?.textContent.includes('已同步'),{timeout:30000});
-const enter=async(frame,sel,text)=>{const el=await frame.waitForSelector(sel,{visible:true});await el.click();await el.press('Control+a');await el.press('Backspace');await el.type(text);await el.evaluate(e=>e.blur());};
+const enter=async(frame,sel,text)=>{const el=await frame.waitForSelector(sel,{visible:true});await el.evaluate(e=>{e.focus();e.select();});await el.press('Backspace');await el.type(text);await el.evaluate(e=>e.blur());};
 try{
   const r=await api('',{content:'AIONE系统建设 隔离验收记录',homeId:'business-home',requestId:crypto.randomUUID()});
   assert.equal(r.status,201);const id=r.data.workItem.id;
