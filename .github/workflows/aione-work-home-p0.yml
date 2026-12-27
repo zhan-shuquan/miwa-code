@@ -7,6 +7,7 @@ on:
       - 'apps/systems/aione/backend/scripts/*work*'
       - 'apps/systems/aione/js/components/work-home-editor.js'
       - 'apps/systems/aione/js/pages/miwa-work-home.js'
+      - 'apps/systems/aione/api/*'
       - '.github/workflows/aione-work-home-p0.yml'
 jobs:
   persisted-work:
@@ -35,6 +36,7 @@ jobs:
           node --check ../js/components/work-home-editor.js
           node --check ../js/pages/miwa-work-home.js
           node scripts/test-work-home-p0.mjs
+          node scripts/test-work-home-preview-boundary.mjs
           node scripts/test-work-statistics.mjs
           node scripts/test-work-statistics-postgres.mjs
         working-directory: apps/systems/aione/backend

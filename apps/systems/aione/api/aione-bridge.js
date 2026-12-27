@@ -3,6 +3,7 @@ import { pipeline } from "node:stream/promises";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { realtimeAcceptanceBoundary } from './realtime-acceptance-boundary.js';
 import { previewSelectionBoundary } from './selection-deployment-boundary.js';
+import { workHomePreviewBoundary } from './work-home-preview-boundary.js';
 
 const STS_URL = "https://sts.googleapis.com/v1/token";
 const IAM_CREDENTIALS_BASE = "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts";
@@ -227,6 +228,8 @@ export default async function handler(req, res) {
     if(realtime&&!realtime.allowed)return sendJson(res,403,{error:'realtime_acceptance_route_only'});
     const boundary = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV);
     if (boundary) return sendJson(res, boundary.status, boundary.body);
+    const workBoundary=workHomePreviewBoundary(rawPath,process.env.VERCEL_ENV,req.method);
+    if(workBoundary)return sendJson(res,workBoundary.status,workBoundary.body);
 
     const body = await readBody(req);
     const query = requestUrl.searchParams.toString();
