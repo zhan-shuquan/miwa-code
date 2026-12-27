@@ -4,9 +4,13 @@ on:
     paths:
       - 'apps/systems/aione/backend/src/routes/core.js'
       - 'apps/systems/aione/backend/src/services/work-home-manual.js'
+      - 'apps/systems/aione/backend/src/services/work-home-attachment.js'
+      - 'apps/systems/aione/pages/work-home/v11-preview.html'
+      - 'apps/systems/aione/js/pages/work-home-v11-preview.js'
       - 'apps/systems/aione/backend/scripts/*work*'
       - 'apps/systems/aione/js/components/work-home-editor.js'
       - 'apps/systems/aione/js/pages/miwa-work-home.js'
+      - 'apps/systems/aione/js/services/work-home-v11-service.mjs'
       - 'apps/systems/aione/api/*'
       - '.github/workflows/aione-work-home-p0.yml'
 jobs:
@@ -35,8 +39,10 @@ jobs:
       - run: |
           node --check ../js/components/work-home-editor.js
           node --check ../js/pages/miwa-work-home.js
+          node scripts/test-work-home-v11-service.mjs
           node scripts/test-work-home-p0.mjs
           node scripts/test-work-home-p0-gateway.mjs
+          node scripts/test-work-home-v11-browser.mjs
           node scripts/test-work-home-preview-boundary.mjs
           node scripts/test-work-statistics.mjs
           node scripts/test-work-statistics-postgres.mjs

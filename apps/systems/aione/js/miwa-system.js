@@ -227,6 +227,12 @@ async function renderCurrentRoute() {
   }
 
   if (WORK_HOME_ROUTES.has(routeId) || routeId === "work-assigned" || routeId === "work-team") {
+    // V1.1 phase 1: isolated UI acceptance, without initializing live work services.
+    if (new URLSearchParams(location.search).get("workHomeV11") === "1") {
+      const { mountWorkHomeV11 } = await import("./pages/work-home-v11-preview.js");
+      mountWorkHomeV11(document.getElementById("app-main-host"));
+      return;
+    }
     await loadComponents([["app-main-host", route.page || ROUTE_REGISTRY.work.page]]);
     await initMiwaWorkHome();
     return;

@@ -6,6 +6,7 @@ import { makeId, recordBusinessEvent } from "../services/event-service.js";
 import { readWorkStatistics } from "../services/work-statistics-reader.js";
 import {createManualWork,savePlan,fullText,normalizedLink,requestKey,receiptId,receiptPayload,replayMutation,requireVersion} from '../services/work-home-manual.js';
 
+import {parseAttachment,saveAttachment,loadAttachment} from "../services/work-home-attachment.js";
 const router = Router();
 
 const FACT_TIME_COLUMNS = Object.freeze({
@@ -796,41 +797,57 @@ router.post("/work-home/:id/start", requireWriteActor, async (req, res, next) =>
 
 router.post("/work-home/:id/evidence", requireWriteActor, async (req, res, next) => {
   try {
+  const attachment=parseAttachment(req.body?.attachment);
   const summary = fullText(req.body?.summary);
   const {uri:evidenceUri,driveFileId}=normalizedLink(req.body?.evidenceUri);
   const evidenceType = evidenceUri?'link':'execution_note';
   const title=fullText(req.body?.title,2000);
-  if (!summary.trim() && !evidenceUri) return badRequest(res, "请填写执行记录或证据链接。");
+  if (!summary.trim() && !evidenceUri && !attachment) return badRequest(res, "请填写执行记录或证据链接。");
     const context = req.aioneContext || getRequestContext(req);
     const output = await withTransaction(async (client) => {
       const { row, access } = await loadAccessibleWork(client, req.params.id, context);
       if (!row) return { notFound:true };
       if (!access.canExecute) return { forbidden:true };
       const replay=await replayMutation(client,row,context,req.body||{},'evidence');
-      if(replay)return {evidence:replay};
-      if(driveFileId&&!summary.trim()){
+      if(replay)return {evidence:replay,recordVersion:row.record_version};
+      if(driveFileId&&!summary.trim()&&!attachment){
         const duplicate=await client.query("SELECT * FROM public.work_evidence WHERE work_item_id=$1 AND payload->>'driveFileId'=$2 ORDER BY created_at LIMIT 1",[row.id,driveFileId]);
-        if(duplicate.rows.length)return {evidence:duplicate.rows[0]};
+        if(duplicate.rows.length)return {evidence:duplicate.rows[0],recordVersion:row.record_version};
       }
       requireVersion(row,req.body||{});
       if (["completed","cancelled","archived"].includes(row.status)) return { conflict:true, status:row.status };
       const stepId=req.body?.stepId||null;
       if(stepId&&!row.metadata?.workPlan?.steps?.some(s=>s.id===stepId))return {conflict:true,status:'步骤不存在'};
       const evidenceId = requestKey(req.body)?receiptId(row.id,context.personId,req.body.requestId):makeId("evi");
+      const savedAttachment=await saveAttachment(row.id,evidenceId,attachment);
       const evidence = await client.query(
         `INSERT INTO public.work_evidence (id,work_item_id,person_id,assignment_id,business_id,related_object_type,related_object_id,evidence_type,action_code,summary,evidence_uri,source_system,payload)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'work_execution',$9,$10,$11,$12::jsonb) RETURNING *`,
-        [evidenceId,row.id,context.personId,context.assignmentId || null,row.business_id,row.related_object_type,row.related_object_id,evidenceType,summary || null,evidenceUri || null,context.sourceSystem || "aione",JSON.stringify(receiptPayload(req.body||{},'evidence',{statusAtEvidence:row.status,title,driveFileId,stepId,homeId:row.metadata?.homeId||null,projectId:row.metadata?.projectId||null,source:'manual'}))]
+        [evidenceId,row.id,context.personId,context.assignmentId || null,row.business_id,row.related_object_type,row.related_object_id,evidenceType,summary || null,evidenceUri || null,context.sourceSystem || "aione",JSON.stringify(receiptPayload(req.body||{},'evidence',{statusAtEvidence:row.status,title,driveFileId,stepId,attachment:savedAttachment,clientItemId:fullText(req.body?.clientItemId,100),kind:fullText(req.body?.kind,100),homeId:row.metadata?.homeId||null,projectId:row.metadata?.projectId||null,source:'manual'}))]
       );
       await client.query("UPDATE public.work_items SET updated_at=NOW(), updated_by_person_id=$2, record_version=record_version+1 WHERE id=$1", [row.id,context.personId]);
       await recordBusinessEvent(client, { eventType:"work.evidence_added", objectType:"work_item", objectId:row.id, context, payload:{ evidenceId,evidenceType,hasUri:Boolean(evidenceUri) } });
-      return { evidence:evidence.rows[0] };
+      return { evidence:evidence.rows[0],recordVersion:row.record_version+1 };
     });
     if (output.notFound) return res.status(404).json({ error:"not_found" });
     if (output.forbidden) return workPermissionDenied(res);
     if (output.conflict) return res.status(409).json({ error:"work_status_conflict", message:`当前状态为 ${output.status}，不能继续添加执行记录。` });
-    return res.status(201).json({ evidence:snakeToCamel(output.evidence) });
+    return res.status(201).json({ evidence:snakeToCamel(output.evidence),recordVersion:output.recordVersion });
   } catch (error) { next(error); }
+});
+
+router.get("/work-home/:id/attachments/:evidenceId", async (req,res,next)=>{
+  try{
+    const context=getRequestContext(req);
+    if(!context.personId)return res.status(401).json({message:"请先登录"});
+    const {row,access}=await loadAccessibleWork(pool,req.params.id,context);
+    if(!row)return res.status(404).json({message:"工作不存在"});
+    if(!access.canRead)return workPermissionDenied(res);
+    const {rows}=await pool.query("SELECT payload FROM public.work_evidence WHERE id=$1 AND work_item_id=$2",[req.params.evidenceId,row.id]);
+    const attachment=await loadAttachment(row.id,req.params.evidenceId,rows[0]?.payload?.attachment);
+    res.set("Cache-Control","private, no-store");
+    return res.json(attachment);
+  }catch(error){next(error);}
 });
 
 router.post("/work-home/:id/complete", requireWriteActor, async (req, res, next) => {
@@ -956,3 +973,4 @@ router.get("/people/:personId/work-summary", async (req, res, next) => {
 });
 
 export default router;
+
