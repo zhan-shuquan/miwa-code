@@ -9,6 +9,11 @@ const files=html.slice(html.indexOf('async function readFile(f)'),html.indexOf('
 const context=vm.createContext({Intl,Date,TextDecoder,Uint8Array,btoa,Promise,LIVE:true,React:{createElement:(type,props,...children)=>({type,props,children})},alert:message=>{context.lastAlert=message}});
 vm.runInContext(`${clock}\n${hydrate}\n${files}\nglobalThis.api={recordTime,timeText,stamp,readFile,Files};`,context);
 const {api}=context;
+Object.assign(context,{uid:()=> 'record-test',log:()=>{},NAT:{}});
+vm.runInContext(html.slice(html.indexOf('function addText('),html.indexOf('const hintOf ='))+'\nglobalThis.saveText=addText;',context);
+const original='\n  原文首尾空白必须保留\n\n第二段\t\n';
+const step={items:[],draft:original};context.saveText(step,{},'文字');
+assert.equal(step.items[0].text,original);assert.equal(step.draft,'');
 vm.runInContext(html.match(/const matState =.*;/)[0]+'\nglobalThis.materialState=matState;',context);
 assert.equal(context.materialState({attachment:{}}),'原文件待保存');
 assert.equal(context.materialState({storedAttachment:{},img:'thumbnail'}),'原文件已保存');

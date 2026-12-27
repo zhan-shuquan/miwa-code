@@ -2146,7 +2146,7 @@ function Name({ s, on, keep }) {
 }
 const NAT = { 文字: "人工操作", 决定: "正式决定", 业务事实: "实际成果" };
 function addText(s, w, kind) {
-  s.items.push({ id: uid("i"), at: stamp(), kind, text: s.draft.trim() });
+  s.items.push({ id: uid("i"), at: stamp(), kind, text: s.draft });
   log(w, NAT[kind], s.draft.trim().slice(0, 100), s);
   s.draft = "";
 }

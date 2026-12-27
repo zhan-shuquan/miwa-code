@@ -30,7 +30,7 @@ try{
   }
   const a=await session(1440,900);await click(a.frame,'继续工作');await synced(a.frame);
   const sel='textarea[aria-label="验证工作记录 内容"]';
-  await enter(a.frame,sel,'desktop record verification');await click(a.frame,'工作记录');await synced(a.frame);
+  await enter(a.frame,sel,'\n  desktop record verification\n\n');await click(a.frame,'工作记录');await synced(a.frame);
   await click(a.frame,'添加内容');
   await enter(a.frame,'textarea[aria-label="添加资料"]','https://drive.google.com/file/d/isolated_test_original/view');await click(a.frame,'保存资料');await synced(a.frame);
   await click(a.frame,'添加内容');
@@ -43,7 +43,7 @@ try{
   const detail=await api('/'+id+'/execution');assert.equal(detail.status,200);
   assert.equal(detail.data.workItem.metadata.resume.paused,true);assert.equal(detail.data.workItem.metadata.resume.drafts['step-ui-test'],'resume draft from desktop');
   assert.equal(detail.data.workItem.metadata.resume.pauseNote,'continue from mobile');
-  assert(detail.data.evidence.some(e=>e.summary==='desktop record verification'));
+  assert(detail.data.evidence.some(e=>e.summary==='\n  desktop record verification\n\n'));
   assert(detail.data.evidence.some(e=>e.evidenceUri==='https://drive.google.com/file/d/isolated_test_original/view'));
   for(const [name,bytes] of [['evidence.txt',Buffer.from('real attachment bytes')],['evidence.png',pngBytes]]){
     const ev=detail.data.evidence.find(e=>e.payload?.attachment?.name===name);assert(ev,name);
