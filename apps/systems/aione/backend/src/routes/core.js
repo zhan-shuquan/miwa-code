@@ -7,7 +7,12 @@ import { readWorkStatistics } from "../services/work-statistics-reader.js";
 import {createManualWork,savePlan,fullText,normalizedLink,requestKey,receiptId,receiptPayload,replayMutation,requireVersion} from '../services/work-home-manual.js';
 
 import {parseAttachment,saveAttachment,loadAttachment} from "../services/work-home-attachment.js";
+import {workHomeRelease,requireManualWorkEnabled} from '../services/work-home-release.js';
 const router = Router();
+router.get('/work-home/runtime',(req,res)=>{
+  if(!getRequestContext(req).personId)return res.status(401).json({error:'login_required'});
+  res.set('Cache-Control','private, no-store').json(workHomeRelease());
+});
 
 const FACT_TIME_COLUMNS = Object.freeze({
   "object-relations": "created_at",
@@ -106,6 +111,8 @@ async function loadAccessibleWork(client, workItemId, context, lock=true) {
   const result = await client.query("SELECT * FROM public.work_items WHERE id=$1 AND archived_at IS NULL" + (client===pool||!lock?'':' FOR UPDATE'), [workItemId]);
   if (!result.rowCount) return { row:null, access:null };
   const row = result.rows[0];
+  if(client!==pool && lock && row.metadata?.manualWork && !workHomeRelease().enabled)
+    throw Object.assign(new Error('私人工作写入已暂停；原资料和未同步草稿保留。'),{statusCode:503});
   const participantResult = context?.personId ? await client.query(
     "SELECT participant_role FROM public.work_item_participants WHERE work_item_id=$1 AND person_id=$2 AND left_at IS NULL",
     [workItemId, context.personId]
@@ -709,7 +716,7 @@ router.get("/work-home/notices", async (req, res, next) => {
 });
 
 router.post('/work-home',requireWriteActor,async(req,res,next)=>{
-  try {const context=req.aioneContext;const row=await withTransaction(c=>createManualWork(c,req.body||{},context,loadAccessibleWork));res.status(201).json({workItem:snakeToCamel(row)});}catch(e){next(e);}
+  try {if(!requireManualWorkEnabled(res))return;const context=req.aioneContext;const row=await withTransaction(c=>createManualWork(c,req.body||{},context,loadAccessibleWork));res.status(201).json({workItem:snakeToCamel(row)});}catch(e){next(e);}
 });
 router.patch('/work-home/:id/plan',requireWriteActor,async(req,res,next)=>{
   try {const context=req.aioneContext;const output=await withTransaction(async c=>{

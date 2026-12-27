@@ -5,6 +5,8 @@ on:
       - 'apps/systems/aione/backend/src/routes/core.js'
       - 'apps/systems/aione/backend/src/services/work-home-manual.js'
       - 'apps/systems/aione/backend/src/services/work-home-attachment.js'
+      - 'apps/systems/aione/backend/src/services/work-home-release.js'
+      - 'apps/systems/aione/js/miwa-system.js'
       - 'apps/systems/aione/pages/work-home/v11-preview.html'
       - 'apps/systems/aione/js/pages/work-home-v11-preview.js'
       - 'apps/systems/aione/backend/scripts/*work*'
@@ -40,6 +42,8 @@ jobs:
           node --check ../js/components/work-home-editor.js
           node --check ../js/pages/miwa-work-home.js
           node scripts/test-work-home-v11-service.mjs
+          node scripts/test-work-home-release.mjs
+          node scripts/test-work-home-release-browser.mjs
           node scripts/test-work-home-v11-file-time.mjs
           node scripts/test-work-home-p0.mjs
           node scripts/test-work-home-p0-gateway.mjs

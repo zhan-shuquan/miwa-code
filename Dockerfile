@@ -1,4 +1,6 @@
 FROM node:24-bookworm-slim
+ARG AIONE_BUILD_COMMIT=unversioned
+ENV AIONE_BUILD_COMMIT=$AIONE_BUILD_COMMIT
 
 ENV NODE_ENV=production
 WORKDIR /app/apps/systems/aione/backend

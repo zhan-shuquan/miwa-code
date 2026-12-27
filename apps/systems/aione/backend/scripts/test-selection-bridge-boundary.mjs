@@ -27,6 +27,7 @@ async function execute(deployment,path,upstreamStatus=200,request={}){
   await bridge.link(async name=>{
     if(name==='./selection-deployment-boundary.js')return boundary;
     if(name==='./work-home-preview-boundary.js')return workBoundary;
+    if(name==='./work-home-release-target.js')return new vm.SourceTextModule(await readFile(new URL('../../api/work-home-release-target.js',import.meta.url),'utf8'),{context});
     if(name==='./realtime-acceptance-boundary.js')return realtimeBoundary;
     if(name==='node:stream/promises')return new vm.SyntheticModule(['pipeline'],function(){this.setExport('pipeline',pipeline);},{context});
     if(name==='node:stream')return new vm.SyntheticModule(['Readable'],function(){this.setExport('Readable',Readable);},{context});

@@ -4,6 +4,7 @@ import { getVercelOidcToken } from "@vercel/oidc";
 import { realtimeAcceptanceBoundary } from './realtime-acceptance-boundary.js';
 import { previewSelectionBoundary } from './selection-deployment-boundary.js';
 import { workHomePreviewBoundary } from './work-home-preview-boundary.js';
+import { workHomeReleaseTarget } from './work-home-release-target.js';
 
 const STS_URL = "https://sts.googleapis.com/v1/token";
 const IAM_CREDENTIALS_BASE = "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts";
@@ -238,7 +239,8 @@ export default async function handler(req, res) {
     const previewRuntime = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV, 200)?.body.mode === 'candidate';
     const routedPath = realtime ? realtime.path : previewRuntime ? 'v1/selection-candidate/mode' : rawPath;
     const candidatePath = /^v1\/selection-candidate(?:-connector)?(?:\/|$)/.test(routedPath);
-    const upstreamBase = realtime ? realtime.backend : candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : env.backendUrl;
+    const releaseTarget=workHomeReleaseTarget(process.env);
+    const upstreamBase = realtime ? realtime.backend : candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : releaseTarget?.url || env.backendUrl;
     const legacyCandidate='https://selection-acceptance---aione-backend-current-jjlnxogxta-an.a.run.app';
     const dedicatedCandidate='https://aione-acceptance-api-jjlnxogxta-an.a.run.app';
     if(candidatePath && ![legacyCandidate,dedicatedCandidate].includes(upstreamBase))throw Error('Selection candidate is not enabled');

@@ -7,6 +7,7 @@ import {workStatisticsFixture} from './work-statistics-fixture.mjs';
 
 export async function workHomeFixture({port=0}={}){
   const fixture=await workStatisticsFixture();
+  process.env.AIONE_WORK_HOME_V11_ENABLED='true';
   const migration=await readFile(new URL('../../../../../data-code/migrations/0030_events_knowledge_ai.sql',import.meta.url),'utf8');
   await fixture.pool.query(migration.slice(migration.indexOf('CREATE TABLE'),migration.indexOf('CREATE TABLE IF NOT EXISTS public.knowledge_routes')));
   await fixture.pool.query("ALTER TABLE public.object_reactions ADD COLUMN metadata jsonb DEFAULT '{}',ADD COLUMN created_at timestamptz DEFAULT now();");
@@ -28,7 +29,7 @@ export async function workHomeFixture({port=0}={}){
     if(/^\/(work-home|work-items|work-evidence|work-sessions|results|people)(?:[/?]|$)/.test(req.path))return core(req,res,next);
     res.status(403).json({message:'此隔离验收只开放工作之家，不连接生产或AI服务'});
   });
-  app.get('/',async(_req,res)=>res.type('html').send((await readFile(root+'index.html','utf8')).replace('<head>','<head><script>window.AIONE_SELECTION_PREVIEW=true;window.AIONE_WORK_HOME_LIVE_ENABLED=true;</script>')));
+  app.get('/',async(_req,res)=>res.type('html').send((await readFile(root+'index.html','utf8')).replace('<head>','<head><script>window.AIONE_SELECTION_PREVIEW=true;</script>')));
   for(const dir of ['js','css','components','pages','assets','fonts','images'])app.use('/'+dir,express.static(root+dir));
   app.use((e,_req,res,_next)=>res.status(e.statusCode||e.status||500).json({message:e.message}));
   const server=await new Promise(resolve=>{const s=app.listen(port,'127.0.0.1',()=>resolve(s));});

@@ -1,4 +1,5 @@
 import {installRequestBodyParsers} from './src/http/request-body.js';
+import {workHomeRelease} from './src/services/work-home-release.js';
 import express from "express";
 import pool from "./db.js";
 import coreRouter from "./src/routes/core.js";
@@ -57,6 +58,7 @@ app.get("/health", async (req, res) => {
       service: "aione-backend",
       apiVersion: "v1",
       database: "connected",
+      release: {...workHomeRelease(),revision:process.env.K_REVISION||null},
       databaseTime: dbResult.rows[0].database_time,
       latestMigration: migrationResult.rows[0] || null
     });
