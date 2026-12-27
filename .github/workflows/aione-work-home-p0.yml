@@ -40,6 +40,7 @@ jobs:
           node --check ../js/components/work-home-editor.js
           node --check ../js/pages/miwa-work-home.js
           node scripts/test-work-home-v11-service.mjs
+          node scripts/test-work-home-v11-file-time.mjs
           node scripts/test-work-home-p0.mjs
           node scripts/test-work-home-p0-gateway.mjs
           node scripts/test-work-home-v11-browser.mjs

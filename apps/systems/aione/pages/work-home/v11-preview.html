@@ -112,7 +112,14 @@ Error generating stack: `+a.message+`
 const HOMES = ['美和之家','事业之家','工作之家','人才之家','AI之家','商品之家','往来之家','渠道之家','财务之家','分析之家','知识之家','共享之家'];
 const ENTRY = '工作之家';
 const pad = n => String(n).padStart(2, '0');
-const stamp = (ago = 0) => { const d = new Date(Date.now() - ago * 60000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+// Work records use the same business timezone before and after server hydration.
+const recordTime = value => {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '时间无效';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date).map(x=>[x.type,x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+};
+const stamp = (ago = 0) => recordTime(Date.now() - ago * 60000);
 const clone = o => JSON.parse(JSON.stringify(o));
 let S; // 全部数据只有这一份；所有视图都从这里读取
 const uid = p => LIVE ? p + uuid().replaceAll("-","") : p + (++S.seq);
@@ -248,7 +255,7 @@ function attach(w, s, d, auto) {
   if (s.items.some(i => i.doc === d.id && !i.rm)) return false; const i = { id: uid('i'), at: stamp(), kind: d.url ? '链接' : d.raw && !d.name ? '外部GPT结果' : '资料', doc: d.id }; if (d.raw && !d.name) i.chk = inspect(d.raw, s); s.items.push(i); if (!d.home) { d.home = w.home; d.why = '继承来源工作'; } delete d.wask;
   log(w, i.kind === '外部GPT结果' ? '外部GPT结果' : '上传资料', `${auto ? '自动关联资料' : '添加资料'}「${d.title}」（${matState(full(i))}）`, s, auto ? '系统' : '经营者'); return true;
 }
-const full = i => { if (!i.doc) return i; const d = docOf(i.doc); return d ? { ...i, name: d.name || d.title, title: d.title, text: d.raw || d.url, url: d.url, img: d.img, size: d.size, note: d.note, part: d.part, loc: d.loc, drv: d.drv, sim: d.sim, src: d.src } : i; };
+const full = i => { if (!i.doc) return i; const d = docOf(i.doc); return d ? { ...i, name: d.name || d.title, title: d.title, text: d.raw || d.url, url: d.url, img: d.img, size: d.size, note: d.note, part: d.part, loc: d.loc, drv: d.drv, sim: d.sim, src: d.src, attachment:d.attachment, storedAttachment:d.storedAttachment } : i; };
 const docIn = (h, d) => h === ENTRY ? useOf(d.id).length > 0 : h === '共享之家' ? true : h === '知识之家' ? !!d.know : d.home === h || d.rel.includes(h) || useOf(d.id).some(u => u.w.home === h);
 const docAsk = d => !d.home || !!d.vask || !!d.wask?.length;
 const newer = d => S.docs.find(x => x.prev === d.id);
@@ -421,7 +428,7 @@ function review(w) {
     ['哪些步骤可以程序化？', prog.length ? `「${nm(prog)}」规则明确，适合先做成程序检查` : '还没有足够稳定的规则'], ['哪些能力适合形成Skill？', sk.length ? `「${nm(sk)}」反复使用相同做法，适合作为候选` : '暂时没有明显候选'], ['下次怎样减少人工操作？', I.some(i => i.kind === '资料') ? '开始时一次放齐资料，后面的步骤直接引用，不重复上传' : '开始时先放入原始资料，减少中途补充']];
 }
 /* 资料保存到什么程度 */
-const matState = i => i.sim ? '模拟资料' : i.url || i.kind === '链接' ? '仅链接' : i.text || i.raw ? (i.part ? '只保存一部分' : '原文已保存') : i.img ? '仅缩小图' : '仅文件信息';
+const matState = i => i.sim ? '模拟资料' : i.storedAttachment ? '原文件已保存' : i.attachment ? '原文件待保存' : i.url || i.kind === '链接' ? '仅链接' : i.text || i.raw ? (i.part ? '只保存一部分' : '原文已保存') : i.img ? '仅缩小图' : '仅文件信息';
 const saved = i => !i.sim && i.kind !== '链接' && (i.kind !== '资料' || !!i.text);
 /* 每项成果都要有真实内容作依据；完成按钮和跳过都不算依据 */
 const CORE = w => w.scene === 'raku' || w.scene === 'ship' ? ['main', 'channel'] : ['main'];
@@ -710,7 +717,7 @@ const rpc=(op,...args)=>new Promise((resolve,reject)=>{
   parent.postMessage({channel:'aione-work-v11',id,op,args},location.origin);
 });
 const liveEmpty=()=>({v:5,seq:100,works:[],docs:[],methods:[],objs:[],aiLog:[],projects:[],cyc:[],no:[],soc:[],seen:[],reps:[],fold:{},read:{},cd:{},who:'me',tz:'Asia/Tokyo'});
-const timeText=x=>x?String(x).replace('T',' ').slice(0,16):stamp();
+const timeText=x=>!x?stamp():/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(String(x))?String(x):recordTime(x);
 const planOf=w=>{
   const steps=[],drafts={};
   walk(w.steps,(s,p)=>{steps.push({id:s.id,parentId:p?.id||null,text:s.t,done:isDone(s)});if(s.draft)drafts[s.id]=s.draft;});
@@ -745,6 +752,7 @@ function loadedWork(d){
     let doc;
     if(q.attachment||e.evidenceUri||q.kind==='外部GPT结果'||q.kind==='资料'){
       doc={id:e.id,key:e.id,title:q.title||q.attachment?.name||'工作资料',type:q.attachment?.mimeType?.startsWith('image/')?'图片':e.evidenceUri?'链接':'文档',name:q.attachment?.name||'',size:q.attachment?String(q.attachment.size)+' 字节':'',raw:e.summary||'',url:e.evidenceUri||'',home,rel:[],tags:[],know:false,by:'me',at:timeText(e.createdAt),ver:1,prev:'',src:'实际记录',from:'实际记录',access:e.evidenceUri?'待核验':'',workId:row.id,evidenceId:e.id,storedAttachment:q.attachment};
+      if(q.attachment)doc.sum='原文件已保存，可打开下载；内容未自动识别。';
       S.docs.push(doc);
     }
     step.items.push({id,at:timeText(e.createdAt),kind:q.kind||'人工操作',text:e.summary||'',...(doc?{doc:doc.id}:{})});
@@ -789,7 +797,7 @@ function saveLive(){
         if(a.seen.has(i.clientItemId))continue;
         const x=await rpc('saveEvidence',a.id,i,a.version,uuid());a.version=x.recordVersion;a.seen.add(i.clientItemId);
         const local=S.docs.find(d=>d.id===find(w.steps,i.stepId)?.s.items.find(q=>q.id===i.clientItemId)?.doc);
-        if(local&&x.evidence?.payload?.attachment){local.note="原始文件已保存";local.storedAttachment=x.evidence.payload.attachment;local.workId=a.id;local.evidenceId=x.evidence.id;}
+        if(local&&x.evidence?.payload?.attachment){local.note="原始文件已保存";local.sum="原文件已保存，可打开下载；内容未自动识别。";local.storedAttachment=x.evidence.payload.attachment;local.workId=a.id;local.evidenceId=x.evidence.id;}
       }
       if(w.doneAt&&w.end==='ok'){
         const result=liveItems(w,docs).filter(x=>x.kind==='业务事实').map(x=>x.summary).join('\n');
@@ -878,16 +886,20 @@ async function readFile(f) {
       URL.revokeObjectURL(u);
     }
   } else if (/^text|json|csv|html/.test(f.type) || /\.(txt|md|csv|html?|json)$/i.test(f.name)) {
-    const t = await f.text();
+      // Decode the bytes already read; do not reopen a browser file handle.
+      const t = new TextDecoder().decode(buf);
     o.raw = t.slice(0, 6e4);
     if (t.length > 6e4) o.part = 1, o.note = "文件较长，只保存了前6万字";
   } else o.note = "没有保存文件内容，请自行保管原文件";
   return o;
 }
 const Files = ({ on, children, ...r }) => /* @__PURE__ */ React.createElement("label", { className: "fl" }, children, /* @__PURE__ */ React.createElement("input", { type: "file", multiple: true, onChange: async (e) => {
-  const l = [...e.target.files];
-  e.target.value = "";
-  if (l.length) {try{on(await Promise.all(l.map(readFile)));}catch(e){alert(e.message);}}
+  const input = e.currentTarget, l = [...input.files];
+  if (!l.length) return;
+  input.disabled = true;
+  try { await on(await Promise.all(l.map(readFile))); }
+  catch (error) { alert(`附件未保存：${error.message}。请重新选择本机可读取的文件；也可以添加原始 Drive 链接。`); }
+  finally { input.value = ""; input.disabled = false; }
 }, ...r }));
 const setNw = (o) => {
   const n = S.nw;
@@ -1178,7 +1190,7 @@ function DocView({ id }) {
     mut(() => attach(w, stepFor(w, d), d));
     setLw(false);
     say(`已关联到「${w.title}」`);
-  } }, w.title)) : W.length > 0 && /* @__PURE__ */ React.createElement("button", { onClick: () => setLw(true) }, "关联到工作")), /* @__PURE__ */ React.createElement("h2", { style: { marginTop: 18 } }, "原始内容"), d.raw ? /* @__PURE__ */ React.createElement(React.Fragment, null, d.part ? /* @__PURE__ */ React.createElement("p", { className: "m" }, d.note) : null, /* @__PURE__ */ React.createElement("pre", { style: { maxHeight: 420 } }, d.raw)) : d.img ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("img", { className: "th", style: { maxWidth: "100%", maxHeight: 280 }, src: d.img, alt: d.title }), /* @__PURE__ */ React.createElement("p", { className: "m" }, "只保存了缩小图，请保留原图。")) : /* @__PURE__ */ React.createElement("p", { className: "m" }, url ? "原始资料留在原来的位置，没有复制。" : d.sim ? "没有真实文件。" : `只保存了文件名「${d.name}」和大小 ${d.size}，请保留原文件。`), /* @__PURE__ */ React.createElement("h2", { style: { marginTop: 18 } }, "知识"), d.know === "正式" ? /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("b", { className: "grn" }, "你已确认为正式知识"), "　", /* @__PURE__ */ React.createElement("small", null, d.knowAt), " ", /* @__PURE__ */ React.createElement("button", { className: "t", onClick: () => mut(() => {
+  } }, w.title)) : W.length > 0 && /* @__PURE__ */ React.createElement("button", { onClick: () => setLw(true) }, "关联到工作")), /* @__PURE__ */ React.createElement("h2", { style: { marginTop: 18 } }, "原始内容"), LIVE && d.storedAttachment ? React.createElement("button", {onClick:()=>liveDownload(d)}, "打开原始文件") : d.raw ? /* @__PURE__ */ React.createElement(React.Fragment, null, d.part ? /* @__PURE__ */ React.createElement("p", { className: "m" }, d.note) : null, /* @__PURE__ */ React.createElement("pre", { style: { maxHeight: 420 } }, d.raw)) : d.img ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("img", { className: "th", style: { maxWidth: "100%", maxHeight: 280 }, src: d.img, alt: d.title }), /* @__PURE__ */ React.createElement("p", { className: "m" }, "只保存了缩小图，请保留原图。")) : /* @__PURE__ */ React.createElement("p", { className: "m" }, url ? "原始资料留在原来的位置，没有复制。" : d.sim ? "没有真实文件。" : `只保存了文件名「${d.name}」和大小 ${d.size}，请保留原文件。`), /* @__PURE__ */ React.createElement("h2", { style: { marginTop: 18 } }, "知识"), d.know === "正式" ? /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("b", { className: "grn" }, "你已确认为正式知识"), "　", /* @__PURE__ */ React.createElement("small", null, d.knowAt), " ", /* @__PURE__ */ React.createElement("button", { className: "t", onClick: () => mut(() => {
     d.know = "候选";
   }) }, "退回候选")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "m" }, d.know ? "目前是知识候选，不是正式规则。" : "只是资料，不作为知识使用。"), /* @__PURE__ */ React.createElement("div", { className: "row" }, !d.know && /* @__PURE__ */ React.createElement("button", { onClick: () => mut(() => {
     d.know = "候选";
@@ -2259,7 +2271,7 @@ function Side({ w }) {
     const y = x.doc && mat.find((z) => z.doc === x.doc);
     y ? y.at2.push(x) : mat.push({ ...x, at2: [x] });
   });
-  const G = [["原文已保存", ["原文已保存", "只保存一部分"]], ["只有链接、文件信息或缩小图", ["仅链接", "仅文件信息", "仅缩小图"]], ["模拟资料", ["模拟资料"]]].map(([n, k]) => [n, mat.filter((x) => k.includes(matState(x)))]), lg = w.log.filter((l) => !f || l.kind === f).slice().reverse();
+  const G = [["原文件", ["原文件已保存", "原文件待保存"]], ["原文已保存", ["原文已保存", "只保存一部分"]], ["只有链接、文件信息或缩小图", ["仅链接", "仅文件信息", "仅缩小图"]], ["模拟资料", ["模拟资料"]]].map(([n, k]) => [n, mat.filter((x) => k.includes(matState(x)))]), lg = w.log.filter((l) => !f || l.kind === f).slice().reverse();
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "seg", style: { width: "100%", marginBottom: 14 } }, ["资料", "记录", "成果", "AI", "方法"].map((x) => /* @__PURE__ */ React.createElement("button", { key: x, style: { flex: 1, padding: "5px 4px" }, className: t === x ? "on" : "", onClick: () => set(x) }, x))), t === "AI" && /* @__PURE__ */ React.createElement(SideAI, { w }), t === "资料" && /* @__PURE__ */ React.createElement(React.Fragment, null, !mat.length && /* @__PURE__ */ React.createElement("p", { className: "m" }, "在步骤里上传或粘贴的内容会汇总在这里。"), G.filter((g) => g[1].length).map(([n, l]) => /* @__PURE__ */ React.createElement("section", { key: n, style: { marginBottom: 18 } }, /* @__PURE__ */ React.createElement("h3", null, n, " ", /* @__PURE__ */ React.createElement("small", null, l.length)), l.map((x) => /* @__PURE__ */ React.createElement("div", { className: "it", key: x.id }, /* @__PURE__ */ React.createElement("span", { className: "k" }, x.doc ? matState(x) : disp(x)), x.doc ? /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "t", style: { padding: 0, textAlign: "left" }, onClick: () => setDr({ doc: x.doc }) }, x.title)) : /* @__PURE__ */ React.createElement("div", { className: "txt" }, x.text.slice(0, 90)), x.img && /* @__PURE__ */ React.createElement("img", { className: "th", src: x.img, alt: x.name }), /* @__PURE__ */ React.createElement(From, { w, l: srcOf(x.at2) }))))), ((w.arch || []).length > 0 || gone.some((x) => x.rm)) && /* @__PURE__ */ React.createElement("details", null, /* @__PURE__ */ React.createElement("summary", null, "已移出的内容（", (w.arch || []).length + gone.filter((x) => x.rm).length, "）"), (w.arch || []).map((a) => /* @__PURE__ */ React.createElement("div", { className: "it", key: a.id }, /* @__PURE__ */ React.createElement("b", null, a.no, " ", a.s.t), /* @__PURE__ */ React.createElement("br", null), /* @__PURE__ */ React.createElement("small", null, a.at.slice(5), " 移出 · 保留 ", gone.filter((x) => x.arch === a).length, " 条内容"), gone.filter((x) => x.arch === a).map((x) => /* @__PURE__ */ React.createElement("div", { className: "txt", key: x.id }, /* @__PURE__ */ React.createElement("small", null, disp(x)), "　", x.name || x.text?.slice(0, 60) || x.pts?.[0])), !w.doneAt && /* @__PURE__ */ React.createElement("button", { className: "t", style: { paddingLeft: 0 }, onClick: () => mut(() => restoreStep(w, a.id), "步骤已恢复") }, "恢复到清单"))), gone.filter((x) => x.rm && !x.arch).map((x) => /* @__PURE__ */ React.createElement("div", { className: "it", key: x.id }, /* @__PURE__ */ React.createElement("span", { className: "k" }, disp(x)), " ", /* @__PURE__ */ React.createElement("small", null, x.no, " ", x.step.t), /* @__PURE__ */ React.createElement("div", { className: "txt" }, x.name || x.text?.slice(0, 60) || x.pts?.[0]), !w.doneAt && /* @__PURE__ */ React.createElement("button", { className: "t", style: { paddingLeft: 0 }, onClick: () => mut(() => {
     delete find(w.steps, x.step.id).s.items.find((y) => y.id === x.id).rm;
     log(w, "人工操作", `恢复一条${x.kind}`, x.step);
