@@ -75,16 +75,19 @@ export function standInErp({autoPublish=true}={}){
   return {items,calls,add,work,bridge};
 }
 
-export async function listingFixture({port=0,erp=standInErp()}={}){
+const SAMPLES=[1,2,3].map(n=>({row:'assignment-test-'+n,code:'TEST000'+n}));
+/** `erp` answers bridge calls; `products` are the records placed at the picture step. */
+export async function listingFixture({port=0,erp=standInErp(),products=SAMPLES}={}){
   Object.assign(process.env,{AIONE_LISTING_FLOW_ENABLED:'true',AIONE_WORK_HOME_V11_ENABLED:'true'});
   const {selectionAssignmentFixture}=await import('./selection-assignment-fixture.mjs');
   const connectorToken='isolated-listing-connector',f=await selectionAssignmentFixture({connectorToken,richPreview:true});
   await f.pool.query((await readFile(new URL('../../../../../data-code/migrations/0219_listing_flow.sql',import.meta.url),'utf8')));
-  for(const [n,code] of [[1,'TEST0001'],[2,'TEST0002'],[3,'TEST0003']]){
-    const id='assignment-test-'+n;
-    await f.pool.query(`UPDATE product_opportunities SET owner_person_id='86001',selection_workspace=selection_workspace||$2::jsonb||jsonb_build_object('data',selection_workspace->'data'||jsonb_build_object('item_code',$3::text,'custom_单个采购价',18.5,'custom_实际售价',1980)) WHERE id=$1`,
-      [id,JSON.stringify({status:'submitted',pool:{origin:'public',state:'claimed'},erpResult:{stage:'item_created',itemCode:code,selectionId:id}}),code]);
-    erp.add(code,id);
+  for(const {row,code,id=row,title=null} of products){
+    await f.pool.query(`UPDATE product_opportunities SET owner_person_id='86001',title=COALESCE($4,title),selection_workspace=selection_workspace||$2::jsonb||jsonb_build_object('data',selection_workspace->'data'||jsonb_build_object('item_code',$3::text)||$5::jsonb) WHERE id=$1`,
+      [row,JSON.stringify({status:'submitted',pool:{origin:'public',state:'claimed'},erpResult:{stage:'item_created',itemCode:code,selectionId:id}}),code,title,JSON.stringify(title?{item_name:title,sourceUrl:''}:{'custom_单个采购价':18.5,'custom_实际售价':1980})]);
+    // A real record keeps its own identity: ERP refuses commands from any other selection.
+    if(id!==row){await f.pool.query('DELETE FROM selection_workspace_assets WHERE selection_id=$1',[row]);await f.pool.query('UPDATE product_opportunities SET id=$2 WHERE id=$1',[row,id]);}
+    erp.add?.(code,id);
   }
   const root=fileURLToPath(new URL('../../',import.meta.url)),app=express();
   app.get('/__preview/identity',(_q,res)=>res.json({personId:'86001',subjectId:'86001',subjectType:'person',displayName:'合成员工86001',canonicalIdentitySource:'isolated_test'}));
@@ -104,7 +107,7 @@ export async function listingFixture({port=0,erp=standInErp()}={}){
   return {...f,erp,base,person,connectorApi:api,cycle:createListingFlowCycle({erp:(...a)=>erp.bridge(...a),api}),
     close:async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));await f.close();}};
 }
-if(process.argv.includes('--preview')){
+if(process.argv[1]===fileURLToPath(import.meta.url)&&process.argv.includes('--preview')){
   const f=await listingFixture({port:8790});
   console.log(`ISOLATED preview ${f.base}/#/work?listing= ; synthetic products and a stand-in ERP, no AI or Rakuten connection`);
   const lane=setInterval(()=>void f.cycle(),1500),workers=setInterval(()=>void f.erp.work(),9000);

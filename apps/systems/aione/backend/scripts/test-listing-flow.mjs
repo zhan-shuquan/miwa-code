@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
-import {listingFixture} from './listing-flow-fixture.mjs';
+import {listingFixture,standInErp} from './listing-flow-fixture.mjs';
 // Bridges travel as one docker argument; Windows allows 32,767 characters per command line.
 for(const name of (await readdir(new URL('.',import.meta.url))).filter(n=>/^erp-.*\.py$/.test(n)))
   assert.ok(gzipSync(await readFile(new URL(name,import.meta.url))).toString('base64').length<30000,name+' exceeds the Windows command line');
@@ -89,5 +89,19 @@ try{
   const board=(await me('/listing-flow/board')).body;
   assert.equal(board.items.find(x=>x.id===id).stage.state,'ok');
   assert.ok(board.items.every(x=>x.owner==='86001'));
+  // The supervised acceptance runner reaches ERP for its one approved product only.
+  const {acceptance,guard}=await import('./listing-flow-acceptance.mjs'),scope={itemCode:'REAL1',selectionId:'sel-1'},sent=[];
+  assert.equal(guard({action:'command',kind:'design_start',itemCode:'REAL2',selectionId:'sel-1'},scope),false);
+  assert.equal(guard({action:'command',kind:'publish',...scope},scope),false);
+  assert.equal(guard({action:'command',kind:'publish',...scope},{...scope,publishItem:'REAL1'}),true);
+  const stand=standInErp();stand.add('REAL1','sel-1');
+  const g=await acceptance({...scope,title:'验收',port:0,bridge:(s,i)=>{sent.push(i);return stand.bridge(s,i);}}),as=g.person('86001');
+  await g.cycle();
+  assert.equal((await as('/listing-flow/board')).body.items.length,1);
+  assert.equal((await as('/listing-flow/records/sel-1/commands','POST',{kind:'design_start',payload:{},requestKey:randomUUID()})).status,202);
+  await g.cycle();assert.equal(sent.filter(i=>i.kind==='design_start').length,1);
+  await as('/listing-flow/records/sel-1/commands','POST',{kind:'publish',payload:{store:'test-store'},requestKey:randomUUID()});
+  await g.cycle();assert.equal(sent.some(i=>i.kind==='publish'),false);
+  await g.close();
   console.log('listing flow: access, idempotence, pictures, confirmation, publish, write-back and lost replies passed');
 }finally{await f.close();process.exit(process.exitCode||0);}
