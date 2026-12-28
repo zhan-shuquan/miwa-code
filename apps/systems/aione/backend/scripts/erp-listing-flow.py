@@ -77,6 +77,24 @@ def listing_view(code, item, handoff):
     return out
 
 
+def planned_skus(code, kids):
+    """Slot -> (variant, Japanese option name) from ERP's own design plan. Picture numbers do
+    not follow variant numbers, so the plan's SKU code is the only valid link."""
+    import frappe
+    from miwa_ai.autodesign import flow
+    owners = {}
+    for child in kids:
+        for key in (child.name, str(child.get('custom_miwa_supplier_sku_id') or '')):
+            if key:
+                owners.setdefault(key, set()).add(child.name)
+    out = {}
+    for row in json.loads(frappe.db.get_value(flow.DT, code, 'plan') or '{}').get('images') or []:
+        found = owners.get(str(row.get('sku_code') or ''), set())
+        if row.get('shot') == 'sku' and len(found) == 1:
+            out[row['slot']] = (next(iter(found)), str(row.get('copy') or ''))
+    return out
+
+
 def project(code):
     import frappe
     from miwa_ai.automation import COPY
@@ -86,22 +104,31 @@ def project(code):
     item = parent(code)
     p = library._product(code)
     flow = p.get('flow') or None
-    skus = [dict(name=c.name, label=label_for(c), price=float(c.get('custom_sku独立售价jpy') or item.get('custom_实际售价') or 0),
+    kids = children(item)
+    planned = planned_skus(code, kids) if flow else {}
+    labels = dict(planned.values())
+    skus = [dict(name=c.name, label=label_for(c) or labels.get(c.name, ''), price=float(c.get('custom_sku独立售价jpy') or item.get('custom_实际售价') or 0),
                  modified=str(c.modified), supplierSku=c.get('custom_miwa_supplier_sku_id') or '',
                  size=c.get('custom_日本发货尺寸') or item.get('custom_日本发货尺寸') or '',
-                 attributes={a.attribute: a.attribute_value for a in c.attributes}) for c in children(item)]
+                 attributes={a.attribute: a.attribute_value for a in c.attributes}) for c in kids]
     cards = []
     for c in p['cards']:
         a = c['selected']
         cards.append(dict(slot=c['slot'], type=c['image_type'], subtype=c.get('subtype') or '', topic=c.get('topic') or '', filename=c['filename'],
             asset=a.name, sha256=a.sha256, review=a.review_status, approved=bool(a.approved), current=bool(a.current), manual=bool(a.manual_version),
-            sku=a.get('sku') or None, versions=[dict(asset=v.name, sha256=v.sha256, at=str(v.creation)) for v in c['versions'][:8]]))
+            sku=a.get('sku') or (planned.get(c['slot']) or (None,))[0], versions=[dict(asset=v.name, sha256=v.sha256, at=str(v.creation)) for v in c['versions'][:8]]))
     design = None
     if flow:
         design = dict(status=flow['status'], message=flow.get('message') or '', missing=flow.get('missing') or [], warnings=flow.get('warnings') or [],
             planned=flow.get('planned') or 0, materials=flow.get('materials'), supplement=flow.get('supplement') or '',
             images=[dict(slot=r['slot'], shot=r['shot'], state=r['state'], reason=r.get('reason') or '') for r in flow.get('image_status') or []])
-    return dict(itemCode=code, itemName=item.item_name, group=item.item_group or '', hasVariants=bool(item.has_variants), modified=str(item.modified),
+    absent = []
+    if not flow:
+        if not item.get('custom_miwa_source_folder'):
+            absent.append('ERP没有登记商品资料文件夹')
+        if any(not k['supplierSku'] for k in skus):
+            absent.append('部分规格没有供应商SKU编号')
+    return dict(materialsAbsent=absent, itemCode=code, itemName=item.item_name, group=item.item_group or '', hasVariants=bool(item.has_variants), modified=str(item.modified),
         sourceUrl=item.get('custom_采购链接url') or '', folder=item.get('custom_miwa_source_folder') or '',
         design=design, designReady=blockers(), cards=cards, pending=p['pending'],
         failures=[dict(slot=f.get('slot'), message=f.get('message') or '') for f in p['failures']][:20], detailTypes=p['detail_standard_types'],
