@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import {candidateAccess} from '../../api/work-candidate-access.js';
 import proxy from '../../proxy.js';
-import {assertWorkCandidateConfig,assertWorkCandidateDatabase,workCandidateBoundary} from '../src/services/work-candidate-isolation.js';
+import {assertWorkCandidateConfig,assertWorkCandidateDatabase,createWorkCandidatePool,workCandidateBoundary} from '../src/services/work-candidate-isolation.js';
 const token='synthetic-test-only-'.repeat(3),sha='a'.repeat(40);
 const front={AIONE_WORK_CANDIDATE:'true',AIONE_RELEASE_CANDIDATE_SHA:sha,VERCEL_GIT_COMMIT_SHA:sha,VERCEL_ENV:'production',AIONE_CANDIDATE_ACCESS_TOKEN:token,AIONE_CANDIDATE_ACCESS_EXPIRES:new Date(Date.now()+3600000).toISOString()};
 const headers={authorization:'Basic '+Buffer.from('candidate:'+token).toString('base64')};
@@ -17,10 +17,23 @@ try{
   const allowed=proxy(new Request('https://candidate.example'+path,{headers}));assert.equal(allowed.headers.get('x-middleware-next'),'1');assert.equal(allowed.headers.get('cache-control'),'private, no-store');
  }
 }finally{for(const k of Object.keys(front)){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}}
-const env={...front,K_SERVICE:'aione-work-candidate',DB_NAME:'aione_work_candidate',DB_USER:'aione_work_candidate',INSTANCE_UNIX_SOCKET:'/cloudsql/miwa-aione:asia-northeast1:aione-work-candidate',AIONE_WORK_ATTACHMENT_BUCKET:'miwa-aione-work-candidate-attachments',AIONE_EMPLOYEE_AUTH_ENABLED:'true',AIONE_ALLOW_PREVIEW_ACTOR:'false',AIONE_ALLOW_SYSTEM_WRITES:'false'};
+const env={...front,K_SERVICE:'aione-work-candidate',DB_NAME:'aione_work_candidate',DB_USER:'aione_work_candidate',AIONE_CANDIDATE_SQL_CONNECTION:'miwa-aione:asia-northeast1:aione-work-candidate',AIONE_WORK_ATTACHMENT_BUCKET:'miwa-aione-work-candidate-attachments',AIONE_EMPLOYEE_AUTH_ENABLED:'true',AIONE_ALLOW_PREVIEW_ACTOR:'false',AIONE_ALLOW_SYSTEM_WRITES:'false'};
 assertWorkCandidateDatabase({database:'aione_work_candidate',db_user:'aione_work_candidate'},env);
 for(const ctx of [{database:'aione',db_user:'aione_work_candidate'},{database:'aione_work_candidate',db_user:'aione_app'}])assert.throws(()=>assertWorkCandidateDatabase(ctx,env));
 assert.equal(assertWorkCandidateConfig(env),true);assert.equal(assertWorkCandidateConfig({}),false);
+let connectorOptions,closed=0,created=0;
+class FakeConnector {async getOptions(options){connectorOptions=options;return {stream:'encrypted-private-stream'};}close(){closed++;}}
+class FakePool {constructor(options){this.options=options;created++;}async end(){}}
+const candidatePool=await createWorkCandidatePool(FakePool,env,async()=>({Connector:FakeConnector}));
+assert.deepEqual(connectorOptions,{instanceConnectionName:'miwa-aione:asia-northeast1:aione-work-candidate',ipType:'PRIVATE'});
+assert.equal(candidatePool.options.stream,'encrypted-private-stream');assert.equal(candidatePool.options.max,2);
+assert.equal(candidatePool.options.host,undefined);assert.equal(candidatePool.options.database,'aione_work_candidate');
+await candidatePool.end();assert.equal(closed,1);
+class FailingConnector extends FakeConnector {async getOptions(){throw Error('private path unavailable');}}
+await assert.rejects(()=>createWorkCandidatePool(FakePool,env,async()=>({Connector:FailingConnector})),/private path unavailable/);
+assert.equal(created,1);assert.equal(closed,2);
+assert.equal(await createWorkCandidatePool(FakePool,{},()=>{throw Error('production must not load connector');}),null);
+for(const bad of [{AIONE_CANDIDATE_SQL_CONNECTION:'miwa-aione:asia-northeast1:aione-pg-dev'},{INSTANCE_UNIX_SOCKET:'/cloudsql/miwa-aione:asia-northeast1:aione-work-candidate'},{DB_PORT:'5432'}])await assert.rejects(()=>createWorkCandidatePool(FakePool,{...env,...bad},()=>{throw Error('must reject before connector');}),/Invalid isolated/);
 for(const bad of [{DB_NAME:'aione'},{DATABASE_URL:'postgres://production'},{DB_HOST:'localhost'},{INSTANCE_UNIX_SOCKET:'/cloudsql/miwa-aione:asia-northeast1:aione-pg-dev'},{AIONE_WORK_CANDIDATE:''},{AIONE_CONNECTOR_TOKEN:'production'},{AIONE_WORK_ATTACHMENT_BUCKET:'miwa-aione-work-attachments'}])assert.throws(()=>assertWorkCandidateConfig({...env,...bad}));
 const app=express();let reached=0;app.use((req,res,next)=>workCandidateBoundary(req,res,next,env));app.use((_req,res)=>{reached++;res.json({ok:true});});
 const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});const base='http://127.0.0.1:'+server.address().port;

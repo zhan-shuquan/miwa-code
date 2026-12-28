@@ -35,6 +35,7 @@
     "check:dependency-security": "node scripts/test-excel-dependency-compatibility.mjs && node scripts/test-unzipper-security.mjs && npm audit --omit=dev --audit-level=high"
   },
   "dependencies": {
+    "@google-cloud/cloud-sql-connector": "1.13.2",
     "exceljs": "4.4.0",
     "express": "5.1.0",
     "google-auth-library": "11.0.2",

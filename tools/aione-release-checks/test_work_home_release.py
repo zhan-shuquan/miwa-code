@@ -102,7 +102,7 @@ class ReleaseTests(unittest.TestCase):
             if args[:2]==('run','deploy'):
                 current_tag=next(a.split('=',1)[1] for a in args if a.startswith('--tag='));enabled=current_tag.startswith('candidate-')
             if args[:3]==('run','services','describe'):return json.dumps(dict(status=dict(url='https://aione-work-candidate-jjlnxogxta-an.a.run.app',traffic=[dict(tag=current_tag,revisionName='aione-work-candidate-001')]) ))
-            if args[:3]==('run','revisions','describe'):return json.dumps(dict(status=dict(imageDigest=MANIFEST['image']),spec=dict(serviceAccountName='aione-work-candidate@miwa-aione.iam.gserviceaccount.com',containers=[dict(env=[dict(name='DB_NAME',value='aione_work_candidate'),dict(name='INSTANCE_UNIX_SOCKET',value='/cloudsql/miwa-aione:asia-northeast1:aione-work-candidate'),dict(name='DB_PASS',valueFrom=dict(secretKeyRef=dict(name='aione-work-candidate-db-password')))])])))
+            if args[:3]==('run','revisions','describe'):return json.dumps(dict(status=dict(imageDigest=MANIFEST['image']),spec=dict(serviceAccountName='aione-work-candidate@miwa-aione.iam.gserviceaccount.com',containers=[dict(env=[dict(name='DB_NAME',value='aione_work_candidate'),dict(name='AIONE_CANDIDATE_SQL_CONNECTION',value='miwa-aione:asia-northeast1:aione-work-candidate'),dict(name='DB_PASS',valueFrom=dict(secretKeyRef=dict(name='aione-work-candidate-db-password')))])])))
             return ''
         def health(*args,**kwargs):
             h=healthy(enabled);h['release'].update(isolation='work-candidate-v1',revision='aione-work-candidate-001');h['latestMigration']=dict(version=version);return h
@@ -121,6 +121,8 @@ class ReleaseTests(unittest.TestCase):
         for args in deploys+jobs:
             for flag in ['--network=aione-work-candidate-vpc','--subnet=aione-work-candidate-subnet','--vpc-egress=private-ranges-only','--cpu=1','--memory=512Mi']:self.assertIn(flag,args)
         for args in deploys:
+            self.assertIn('--clear-cloudsql-instances',args)
+            self.assertNotIn('INSTANCE_UNIX_SOCKET',' '.join(args))
             for flag in ['--min=0','--max=1','--max-instances=1','--concurrency=4','--cpu-throttling','--no-cpu-boost']:self.assertIn(flag,args)
         for args in jobs:
             for flag in ['--tasks=1','--parallelism=1','--max-retries=0']:self.assertIn(flag,args)

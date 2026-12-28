@@ -49,7 +49,7 @@ def prepare(r, sha, image, output, config):
         raise ValueError('Candidate service must require IAM')
     connection='miwa-aione:asia-northeast1:'+INSTANCE
     env=('NODE_ENV=production,AIONE_WORK_CANDIDATE=true,DB_USER='+DB+',DB_NAME='+DB+
-         ',INSTANCE_UNIX_SOCKET=/cloudsql/'+connection+',AIONE_EMPLOYEE_AUTH_ENABLED=true'+
+         ',AIONE_CANDIDATE_SQL_CONNECTION='+connection+',AIONE_EMPLOYEE_AUTH_ENABLED=true'+
          ',AIONE_ALLOW_PREVIEW_ACTOR=false,AIONE_ALLOW_SYSTEM_WRITES=false,AIONE_WORK_ATTACHMENT_BUCKET='+BUCKET+
          ',AIONE_RELEASE_COMMIT='+sha+',AIONE_CANDIDATE_ACCESS_EXPIRES='+config['expires']+
          ',AIONE_AUTH_ORIGINS='+config['origin']+',AIONE_CORS_ORIGINS='+config['origin'])
@@ -57,7 +57,7 @@ def prepare(r, sha, image, output, config):
     # Separate job name and identity; never mutate the CURRENT preflight job.
     r.gcloud('run','jobs','deploy','aione-work-candidate-preflight','--region='+r.REGION,'--image='+image,
              *PRIVATE_NETWORK_ARGS,*JOB_LIMITS,
-             '--service-account='+SA,'--set-cloudsql-instances='+connection,'--set-env-vars='+env,
+             '--service-account='+SA,'--clear-cloudsql-instances','--set-env-vars='+env,
              '--set-secrets='+secrets,'--command=npm','--args=run,db:preflight,--,--strict','--tasks=1','--max-retries=0','--task-timeout=10m','--quiet')
     r.gcloud('run','jobs','execute','aione-work-candidate-preflight','--region='+r.REGION,'--wait')
     r.gcloud('run','jobs','deploy','aione-work-candidate-storage-probe','--region='+r.REGION,'--image='+image,
@@ -72,7 +72,7 @@ def prepare(r, sha, image, output, config):
         tag=('candidate-' if enabled else 'safe-')+sha[:12]
         r.gcloud('run','deploy',SERVICE,'--region='+r.REGION,'--image='+image,'--service-account='+SA,
                  *PRIVATE_NETWORK_ARGS,*SERVICE_LIMITS,
-                 '--no-allow-unauthenticated','--no-traffic','--tag='+tag,'--set-cloudsql-instances='+connection,
+                 '--no-allow-unauthenticated','--no-traffic','--tag='+tag,'--clear-cloudsql-instances',
                  '--set-env-vars='+env+',AIONE_WORK_HOME_V11_ENABLED='+str(enabled).lower(),'--set-secrets='+secrets,'--quiet')
         state=json.loads(r.gcloud('run','services','describe',SERVICE,'--region='+r.REGION,'--format=json'))
         revision=next(t['revisionName'] for t in state['status']['traffic'] if t.get('tag')==tag)
@@ -80,9 +80,9 @@ def prepare(r, sha, image, output, config):
         container=rev['spec']['containers'][0]
         values={e['name']:e for e in container.get('env',[])}
         if (rev.get('status',{}).get('imageDigest')!=image or rev['spec'].get('serviceAccountName')!=SA
-            or values.get('DB_NAME',{}).get('value')!=DB or values.get('INSTANCE_UNIX_SOCKET',{}).get('value')!='/cloudsql/'+connection
+            or values.get('DB_NAME',{}).get('value')!=DB or values.get('AIONE_CANDIDATE_SQL_CONNECTION',{}).get('value')!=connection
             or values.get('DB_PASS',{}).get('valueFrom',{}).get('secretKeyRef',{}).get('name')!='aione-work-candidate-db-password'
-            or 'DATABASE_URL' in values or 'DB_HOST' in values):
+            or any(k in values for k in ('DATABASE_URL','DB_HOST','INSTANCE_UNIX_SOCKET','DB_PORT'))):
             raise ValueError('Candidate revision database/identity mismatch')
         url=API.replace('https://','https://'+tag+'---')
         h=r.health(url,audience=API)
