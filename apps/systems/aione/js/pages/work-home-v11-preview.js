@@ -5,7 +5,7 @@ import {HOME_REGISTRY} from '../config/home-registry.js';
 const frameId = "aione-work-v11-frame";
 const styleId = "aione-work-v11-shell-style";
 
-export function mountWorkHomeV11(host) {
+export function mountWorkHomeV11(host,{live=false}={}) {
   if (!host) throw new Error("Work Home host missing");
   if (!document.getElementById(styleId)) {
     const sheet = document.createElement("style");
@@ -25,11 +25,12 @@ export function mountWorkHomeV11(host) {
   }
   const frame = document.createElement("iframe");
   frame.id = frameId;
-  frame.title = "AIONE 个人工作之家 V1.1 交互预览";
-  frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox");
-  const live=window.AIONE_WORK_HOME_LIVE_ENABLED===true;
+  frame.title = live ? "AIONE 我的工作" : "AIONE 个人工作之家 V1.1 交互预览";
+  frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox");
   const url=new URL("../../pages/work-home/v11-preview.html", import.meta.url);
   if(live)url.searchParams.set('workHomeLive','1');
+  const listing=new URLSearchParams(location.hash.split('?')[1]).get('listing');
+  if(live&&listing!==null)url.searchParams.set('listing',listing);
   frame.src=url.href;
   const service=createWorkHomeV11Service(aioneApi);
   const homes=Object.fromEntries(Object.values(HOME_REGISTRY).map(h=>[h.label,h.id]));

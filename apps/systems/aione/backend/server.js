@@ -1,4 +1,6 @@
 import {installRequestBodyParsers} from './src/http/request-body.js';
+import {workHomeRelease} from './src/services/work-home-release.js';
+import {workCandidateBoundary,assertWorkCandidateDatabase} from './src/services/work-candidate-isolation.js';
 import express from "express";
 import pool from "./db.js";
 import coreRouter from "./src/routes/core.js";
@@ -29,6 +31,7 @@ import {createEmployeeAuthAdminRouter} from './src/routes/employee-auth-admin.js
 const app = express();
 
 app.disable("x-powered-by");
+app.use(workCandidateBoundary);
 installRequestBodyParsers(app);
 
 // Local Preview may run the static frontend on :5500 and Backend on :8080.
@@ -49,14 +52,16 @@ app.use((req, res, next) => {
 app.get("/health", async (req, res) => {
   try {
     const [dbResult, migrationResult] = await Promise.all([
-      pool.query("SELECT NOW() AS database_time"),
+      pool.query("SELECT NOW() AS database_time, current_database() AS database, current_user AS db_user"),
       pool.query("SELECT version, applied_at FROM public.schema_migrations ORDER BY applied_at DESC LIMIT 1").catch(() => ({ rows: [] }))
     ]);
+    assertWorkCandidateDatabase(dbResult.rows[0]);
     res.json({
       ok: true,
       service: "aione-backend",
       apiVersion: "v1",
       database: "connected",
+      release: {...workHomeRelease(),revision:process.env.K_REVISION||null},
       databaseTime: dbResult.rows[0].database_time,
       latestMigration: migrationResult.rows[0] || null
     });

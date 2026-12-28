@@ -1,8 +1,10 @@
 import pg from "pg";
+import {assertWorkCandidateConfig,createWorkCandidatePool} from './src/services/work-candidate-isolation.js';
 
 const { Pool } = pg;
 
 function buildPoolConfig() {
+  assertWorkCandidateConfig();
   if (process.env.DATABASE_URL) {
     return {
       connectionString: process.env.DATABASE_URL,
@@ -29,7 +31,7 @@ function buildPoolConfig() {
   return config;
 }
 
-const pool = new Pool(buildPoolConfig());
+const pool = await createWorkCandidatePool(Pool) || new Pool(buildPoolConfig());
 
 export async function withTransaction(fn) {
   const client = await pool.connect();

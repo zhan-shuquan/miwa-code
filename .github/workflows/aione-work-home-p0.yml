@@ -5,9 +5,19 @@ on:
       - 'apps/systems/aione/backend/src/routes/core.js'
       - 'apps/systems/aione/backend/src/services/work-home-manual.js'
       - 'apps/systems/aione/backend/src/services/work-home-attachment.js'
+      - 'apps/systems/aione/backend/src/services/work-home-release.js'
+      - 'apps/systems/aione/backend/src/services/work-candidate-isolation.js'
+      - 'apps/systems/aione/proxy.js'
+      - 'apps/systems/aione/vercel.json'
+      - 'infra/gcp/cloudbuild/work_candidate.py'
+      - 'apps/systems/aione/js/miwa-system.js'
       - 'apps/systems/aione/pages/work-home/v11-preview.html'
       - 'apps/systems/aione/js/pages/work-home-v11-preview.js'
       - 'apps/systems/aione/backend/scripts/*work*'
+      - 'apps/systems/aione/backend/scripts/*listing-flow*'
+      - 'apps/systems/aione/backend/src/*/listing-flow.js'
+      - 'apps/systems/aione/js/pages/listing-workbench.js'
+      - 'data-code/migrations/0219_listing_flow.sql'
       - 'apps/systems/aione/js/components/work-home-editor.js'
       - 'apps/systems/aione/js/pages/miwa-work-home.js'
       - 'apps/systems/aione/js/services/work-home-v11-service.mjs'
@@ -36,10 +46,18 @@ jobs:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
         working-directory: apps/systems/aione/backend
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: apps/systems/aione
       - run: |
           node --check ../js/components/work-home-editor.js
           node --check ../js/pages/miwa-work-home.js
+          node --check ../js/pages/listing-workbench.js
+          python3 scripts/test-listing-bridge.py
+          node scripts/test-listing-flow.mjs
           node scripts/test-work-home-v11-service.mjs
+          node scripts/test-work-home-release.mjs
+          node scripts/test-work-candidate-isolation.mjs
+          node scripts/test-work-home-release-browser.mjs
           node scripts/test-work-home-v11-file-time.mjs
           node scripts/test-work-home-p0.mjs
           node scripts/test-work-home-p0-gateway.mjs

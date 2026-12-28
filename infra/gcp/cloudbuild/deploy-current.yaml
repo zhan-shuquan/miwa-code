@@ -1,3 +1,7 @@
+# Production release. The trigger always waits for a manual approval; approving it migrates the
+# CURRENT database, prepares a safe revision (new work features off) and a live revision at 0%
+# traffic, checks both, then switches traffic. Any failure after the switch serves the safe revision.
+# The isolated acceptance environment is prepared by work-candidate.yaml only.
 steps:
   - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     id: baseline-gate
@@ -13,6 +17,8 @@ steps:
     id: build-image
     args:
       - build
+      - --build-arg
+      - AIONE_BUILD_COMMIT=$COMMIT_SHA
       - -t
       - asia-northeast1-docker.pkg.dev/$PROJECT_ID/aione/aione-backend:main-$SHORT_SHA
       - .
@@ -151,59 +157,63 @@ steps:
         IMAGE="$${AIONE_REGION}-docker.pkg.dev/$${AIONE_PROJECT_ID}/$${AIONE_ARTIFACT_REPO}/$${AIONE_IMAGE_NAME}:main-${SHORT_SHA}"
         CONNECTION="$$(gcloud sql instances describe "$$AIONE_SQL_INSTANCE" --project="$$AIONE_PROJECT_ID" --format='value(connectionName)')"
         RUNTIME_SA="$${AIONE_RUNTIME_SERVICE_ACCOUNT_NAME}@$${AIONE_PROJECT_ID}.iam.gserviceaccount.com"
-        CANDIDATE_TAG="candidate-${SHORT_SHA}"
-        PREVIOUS_REVISION="$$(gcloud run services describe "$$AIONE_RUN_SERVICE" --region="$$AIONE_REGION" --project="$$AIONE_PROJECT_ID" --format='value(status.traffic[0].revisionName)')"
+        PREVIOUS_TRAFFIC="$$(gcloud run services describe "$$AIONE_RUN_SERVICE" --region="$$AIONE_REGION" --project="$$AIONE_PROJECT_ID" --format='json(status.traffic)')"
+        printf '[AIONE] Traffic before release: %s\n' "$$PREVIOUS_TRAFFIC"
 
-        echo "[AIONE] Previous traffic revision: $$PREVIOUS_REVISION"
-        echo '[AIONE] Deploy candidate with 0 percent traffic'
-        gcloud run deploy "$$AIONE_RUN_SERVICE" \
-          --image="$$IMAGE" \
-          --region="$$AIONE_REGION" \
-          --project="$$AIONE_PROJECT_ID" \
-          --service-account="$$RUNTIME_SA" \
-          --set-cloudsql-instances="$$CONNECTION" \
-          --update-secrets="DB_PASS=$${AIONE_DB_PASSWORD_SECRET}:latest,OPENAI_API_KEY=$${AIONE_OPENAI_API_KEY_SECRET}:latest" \
-          --update-env-vars="^@^DB_USER=$${AIONE_DB_USER}@DB_NAME=$${AIONE_DB_NAME}@INSTANCE_UNIX_SOCKET=/cloudsql/$${CONNECTION}@NODE_ENV=production@AIONE_ALLOW_PREVIEW_ACTOR=false@AIONE_ALLOW_SYSTEM_WRITES=false@AIONE_REQUIRE_GOOGLE_AUTH=true@AIONE_GOOGLE_CLIENT_ID=$${AIONE_GOOGLE_CLIENT_ID}@AIONE_AI_MODE=$${AIONE_AI_MODE}@AIONE_AI_PROVIDER=$${AIONE_AI_PROVIDER}@AIONE_AI_MODEL=$${AIONE_AI_MODEL}@AIONE_AI_IMAGE_MODEL=$${AIONE_AI_IMAGE_MODEL}@AIONE_AI_IMAGE_QUALITY=$${AIONE_AI_IMAGE_QUALITY}@AIONE_DRIVE_PROXY_ENABLED=true@AIONE_PRODUCT_ASSET_BUCKET=$${AIONE_PRODUCT_ASSET_BUCKET}@AIONE_CORS_ORIGINS=$${AIONE_PRODUCTION_ORIGIN},$${AIONE_DEV_ORIGIN}" \
-          --no-allow-unauthenticated \
-          --no-traffic \
-          --tag="$$CANDIDATE_TAG" \
-          --quiet
+        # Same image twice: the safe revision keeps private-work protection but accepts no new work or listing action.
+        deploy_revision() {
+          local tag="$$1" enabled="$$2"
+          gcloud run deploy "$$AIONE_RUN_SERVICE" \
+            --image="$$IMAGE" \
+            --region="$$AIONE_REGION" \
+            --project="$$AIONE_PROJECT_ID" \
+            --service-account="$$RUNTIME_SA" \
+            --set-cloudsql-instances="$$CONNECTION" \
+            --update-secrets="DB_PASS=$${AIONE_DB_PASSWORD_SECRET}:latest,OPENAI_API_KEY=$${AIONE_OPENAI_API_KEY_SECRET}:latest" \
+            --update-env-vars="^@^DB_USER=$${AIONE_DB_USER}@DB_NAME=$${AIONE_DB_NAME}@INSTANCE_UNIX_SOCKET=/cloudsql/$${CONNECTION}@NODE_ENV=production@AIONE_ALLOW_PREVIEW_ACTOR=false@AIONE_ALLOW_SYSTEM_WRITES=false@AIONE_REQUIRE_GOOGLE_AUTH=true@AIONE_GOOGLE_CLIENT_ID=$${AIONE_GOOGLE_CLIENT_ID}@AIONE_AI_MODE=$${AIONE_AI_MODE}@AIONE_AI_PROVIDER=$${AIONE_AI_PROVIDER}@AIONE_AI_MODEL=$${AIONE_AI_MODEL}@AIONE_AI_IMAGE_MODEL=$${AIONE_AI_IMAGE_MODEL}@AIONE_AI_IMAGE_QUALITY=$${AIONE_AI_IMAGE_QUALITY}@AIONE_DRIVE_PROXY_ENABLED=true@AIONE_PRODUCT_ASSET_BUCKET=$${AIONE_PRODUCT_ASSET_BUCKET}@AIONE_CORS_ORIGINS=$${AIONE_PRODUCTION_ORIGIN},$${AIONE_DEV_ORIGIN}@AIONE_RELEASE_COMMIT=$COMMIT_SHA@AIONE_WORK_HOME_V11_ENABLED=$$enabled@AIONE_LISTING_FLOW_ENABLED=$$enabled@AIONE_LISTING_FLOW_PILOT=$${AIONE_LISTING_FLOW_PILOT}@AIONE_LISTING_FLOW_HOLD=$${AIONE_LISTING_FLOW_HOLD}" \
+            --no-allow-unauthenticated \
+            --no-traffic \
+            --tag="$$tag" \
+            --quiet
+        }
+        service_field() {
+          gcloud run services describe "$$AIONE_RUN_SERVICE" --region="$$AIONE_REGION" --project="$$AIONE_PROJECT_ID" --format=json \
+            | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; s=json.load(sys.stdin)["status"]; tag=sys.argv[2]; print(s["url"] if sys.argv[1]=="service" else next(x[sys.argv[1]] for x in s["traffic"] if x.get("tag")==tag))' "$$1" "$${2:-}"
+        }
+        check_health() {
+          local body
+          body="$$(curl -fsS -H "Authorization: Bearer $$IAM_TOKEN" "$$1/health")" || return 1
+          printf '%s\n' "$$body"
+          printf '%s' "$$body" | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; p=json.load(sys.stdin); r=p.get("release") or {}; assert p.get("ok") is True and p.get("database")=="connected" and r.get("releaseCommit")==r.get("buildCommit")==sys.argv[1] and r.get("enabled") is (sys.argv[2]=="true")' "$COMMIT_SHA" "$$2"
+        }
 
-        SERVICE_JSON="$$(gcloud run services describe "$$AIONE_RUN_SERVICE" --region="$$AIONE_REGION" --project="$$AIONE_PROJECT_ID" --format=json)"
-        CANDIDATE_REVISION="$$(printf '%s' "$$SERVICE_JSON" | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; print(json.load(sys.stdin)["status"]["latestReadyRevisionName"])')"
-        SERVICE_URL="$$(printf '%s' "$$SERVICE_JSON" | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; print(json.load(sys.stdin)["status"]["url"])')"
-        CANDIDATE_URL="$$(printf '%s' "$$SERVICE_JSON" | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; p=json.load(sys.stdin); tag=sys.argv[1]; print(next(x["url"] for x in p["status"]["traffic"] if x.get("tag")==tag))' "$$CANDIDATE_TAG")"
+        deploy_revision "safe-${SHORT_SHA}" false
+        deploy_revision "candidate-${SHORT_SHA}" true
+        SERVICE_URL="$$(service_field service)"
+        SAFE_REVISION="$$(service_field revisionName "safe-${SHORT_SHA}")"
+        LIVE_REVISION="$$(service_field revisionName "candidate-${SHORT_SHA}")"
         IAM_TOKEN="$$(gcloud auth print-identity-token --audiences="$$SERVICE_URL")"
+        echo "[AIONE] Safe revision: $$SAFE_REVISION / live revision: $$LIVE_REVISION"
+        check_health "$$(service_field url "safe-${SHORT_SHA}")" false
+        check_health "$$(service_field url "candidate-${SHORT_SHA}")" true
 
-        echo "[AIONE] Candidate revision: $$CANDIDATE_REVISION"
-        echo '[AIONE] Authenticated candidate /health'
-        CANDIDATE_HEALTH="$$(curl -fsS -H "Authorization: Bearer $$IAM_TOKEN" "$$CANDIDATE_URL/health")"
-        printf '%s\n' "$$CANDIDATE_HEALTH"
-        printf '%s' "$$CANDIDATE_HEALTH" | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; p=json.load(sys.stdin); assert p.get("ok") is True and p.get("database")=="connected"'
-
-        echo '[AIONE] Candidate healthy; switch 100 percent traffic'
-        gcloud run services update-traffic "$$AIONE_RUN_SERVICE" \
-          --region="$$AIONE_REGION" \
-          --project="$$AIONE_PROJECT_ID" \
-          --to-revisions="$${CANDIDATE_REVISION}=100" \
-          --quiet
-
-        echo '[AIONE] Verify production after cutover'
-        if ! FINAL_HEALTH="$$(curl -fsS -H "Authorization: Bearer $$IAM_TOKEN" "$$SERVICE_URL/health")"; then
-          echo '[AIONE][ERROR] Post-cutover health failed; rolling traffic back.' >&2
-          if [[ -n "$$PREVIOUS_REVISION" ]]; then
-            gcloud run services update-traffic "$$AIONE_RUN_SERVICE" \
-              --region="$$AIONE_REGION" \
-              --project="$$AIONE_PROJECT_ID" \
-              --to-revisions="$${PREVIOUS_REVISION}=100" \
-              --quiet || true
-          fi
+        serve() {
+          gcloud run services update-traffic "$$AIONE_RUN_SERVICE" \
+            --region="$$AIONE_REGION" \
+            --project="$$AIONE_PROJECT_ID" \
+            --to-revisions="$$1=100" \
+            --quiet
+        }
+        echo '[AIONE] Both revisions healthy; switch 100 percent traffic'
+        if ! serve "$$LIVE_REVISION" || ! check_health "$$SERVICE_URL" true; then
+          echo '[AIONE][ERROR] Release failed after the switch; serving the safe revision.' >&2
+          serve "$$SAFE_REVISION"
+          check_health "$$SERVICE_URL" false
           exit 30
         fi
-        printf '%s\n' "$$FINAL_HEALTH"
-        printf '%s' "$$FINAL_HEALTH" | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; p=json.load(sys.stdin); assert p.get("ok") is True and p.get("database")=="connected"'
 
-        echo "[AIONE] AUTO MIGRATE + DEPLOY PASS: $${AIONE_RUN_SERVICE} -> $${AIONE_SQL_INSTANCE} -> $${CANDIDATE_REVISION}"
+        echo "[AIONE] AUTO MIGRATE + DEPLOY PASS: $${AIONE_RUN_SERVICE} -> $${AIONE_SQL_INSTANCE} -> $${LIVE_REVISION}"
+        echo "[AIONE] Rollback target: $$SAFE_REVISION"
 
 options:
   logging: CLOUD_LOGGING_ONLY

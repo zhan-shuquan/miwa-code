@@ -23,6 +23,7 @@ import { initSamplingQueue, initSamplingTasks, initSamplingWorkbench } from "./p
 import { completeTaskForBusinessObject } from "./data/collaboration-store.js";
 import { initMiwaCalendar } from "./pages/miwa-calendar.js";
 import { initMiwaWorkHome } from "./pages/miwa-work-home.js?v=20260828-v1.9.39-work-home-real-use-baseline";
+import { aioneApi } from './services/aione-api-client.js';
 import { initBusinessPage } from "./pages/business-page-template.js";
 import { initContentPage } from "./pages/content-page-template.js";
 import { initMiwaCompanyHome } from "./pages/miwa-company-home-book.js?v=20260827-v1.9.31.5-digital-publication";
@@ -227,10 +228,13 @@ async function renderCurrentRoute() {
   }
 
   if (WORK_HOME_ROUTES.has(routeId) || routeId === "work-assigned" || routeId === "work-team") {
-    // V1.1 phase 1: isolated UI acceptance, without initializing live work services.
-    if (new URLSearchParams(location.search).get("workHomeV11") === "1") {
+    // Render the accepted personal home at its main entry. The server still gates writes.
+    let workRuntime;
+    try { workRuntime=await aioneApi('/api/v1/work-home/runtime'); } catch { /* Old backend or paused service: retain the existing entry. */ }
+    const personalEntry = ['work','work-mine'].includes(routeId) && !new URLSearchParams(location.hash.split('?')[1]).has('view') && !routeHasManualSection();
+    if (personalEntry && (workRuntime?.enabled===true || workRuntime?.isolation==='work-candidate-v1')) {
       const { mountWorkHomeV11 } = await import("./pages/work-home-v11-preview.js");
-      mountWorkHomeV11(document.getElementById("app-main-host"));
+      mountWorkHomeV11(document.getElementById("app-main-host"),{live:true});
       return;
     }
     await loadComponents([["app-main-host", route.page || ROUTE_REGISTRY.work.page]]);

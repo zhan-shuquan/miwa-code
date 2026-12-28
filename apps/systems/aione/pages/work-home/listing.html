@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>AIONE 商品上市工作台</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="../../css/foundation/tokens.css">
+<link rel="stylesheet" href="../../css/pages/selection-workspace.css">
+<link rel="stylesheet" href="../../css/pages/listing-workbench.css">
+<script>
+// Embedded in the signed-in workspace: reuse its identity and preview marker, never a second sign-in.
+try{window.AIONEPreviewIdentity=top.AIONEPreviewIdentity;window.AIONEPreviewPermissionContext=top.AIONEPreviewPermissionContext;window.AIONE_SELECTION_PREVIEW=top.AIONE_SELECTION_PREVIEW;window.AIONE_API_BASE_URL=top.AIONE_API_BASE_URL;}catch{/* standalone */}
+</script>
+</head><body><div id="listing"></div>
+<script type="module">
+import {mountListingWorkbench} from '../../js/pages/listing-workbench.js';
+mountListingWorkbench(document.getElementById('listing'),{open:new URLSearchParams(location.search).get('id')});
+</script></body></html>

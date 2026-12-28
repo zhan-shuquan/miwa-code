@@ -4,6 +4,8 @@ import { getVercelOidcToken } from "@vercel/oidc";
 import { realtimeAcceptanceBoundary } from './realtime-acceptance-boundary.js';
 import { previewSelectionBoundary } from './selection-deployment-boundary.js';
 import { workHomePreviewBoundary } from './work-home-preview-boundary.js';
+import { workHomeReleaseTarget } from './work-home-release-target.js';
+import {candidateAccess} from './work-candidate-access.js';
 
 const STS_URL = "https://sts.googleapis.com/v1/token";
 const IAM_CREDENTIALS_BASE = "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts";
@@ -212,6 +214,13 @@ function sendJson(res, status, payload) {
 
 export default async function handler(req, res) {
   try {
+    const accessDenied=candidateAccess(req.headers);
+    if(accessDenied){
+      // The API must challenge with the same protection space as the page.
+      // A JSON-only 401 cannot recover missing browser HTTP credentials.
+      if(accessDenied.status===401)res.setHeader('www-authenticate','Basic realm="AIONE candidate", charset="UTF-8"');
+      return sendJson(res,accessDenied.status,{error:accessDenied.error});
+    }
     const { env, missing } = requiredEnv();
     if (missing.length) {
       return sendJson(res, 503, { error: "aione_bridge_not_configured", missing });
@@ -238,19 +247,26 @@ export default async function handler(req, res) {
     const previewRuntime = previewSelectionBoundary(rawPath, process.env.VERCEL_ENV, 200)?.body.mode === 'candidate';
     const routedPath = realtime ? realtime.path : previewRuntime ? 'v1/selection-candidate/mode' : rawPath;
     const candidatePath = /^v1\/selection-candidate(?:-connector)?(?:\/|$)/.test(routedPath);
-    const upstreamBase = realtime ? realtime.backend : candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : env.backendUrl;
+    const releaseTarget=workHomeReleaseTarget(process.env);
+    if(releaseTarget&&(realtime||candidatePath))return sendJson(res,403,{error:'isolated_work_candidate_only'});
+    const upstreamBase = realtime ? realtime.backend : candidatePath ? process.env.AIONE_SELECTION_CANDIDATE_BACKEND_URL : releaseTarget?.url || env.backendUrl;
     const legacyCandidate='https://selection-acceptance---aione-backend-current-jjlnxogxta-an.a.run.app';
     const dedicatedCandidate='https://aione-acceptance-api-jjlnxogxta-an.a.run.app';
     if(candidatePath && ![legacyCandidate,dedicatedCandidate].includes(upstreamBase))throw Error('Selection candidate is not enabled');
-    const audience=realtime?realtime.audience:candidatePath&&upstreamBase===dedicatedCandidate?dedicatedCandidate:env.backendUrl;
+    const audience=releaseTarget?.audience||(realtime?realtime.audience:candidatePath&&upstreamBase===dedicatedCandidate?dedicatedCandidate:env.backendUrl);
     const cloudRunToken = await getCloudRunIdToken({...env,backendUrl:audience});
     const upstreamUrl = `${upstreamBase}/api/${routedPath}${query ? `?${query}` : ""}`;
+    const requestHeaders=forwardHeaders(req,cloudRunToken);
+    if(releaseTarget){requestHeaders.delete('authorization');requestHeaders.set('x-aione-work-candidate-access',process.env.AIONE_CANDIDATE_ACCESS_TOKEN);}
     const upstream = await fetch(upstreamUrl, {
       method: req.method,
-      headers: forwardHeaders(req, cloudRunToken),
+      headers: requestHeaders,
       body,
       redirect: "manual"
     });
+    if(releaseTarget&&upstream.headers.get('x-aione-isolation')!=='work-candidate-v1'){
+      await upstream.body?.cancel();throw Error('Work candidate isolation marker missing');
+    }
 
     if(realtime){
       if(upstream.headers.get('x-aione-isolation')!=='test_realtime_pr262'){await upstream.body?.cancel();throw Error('Realtime isolation marker missing');}
