@@ -1,3 +1,4 @@
+import {createListingFlowCycle} from "./erp-listing-flow-connector.mjs";
 import {createErpProductReadCycle} from "./erp-product-read-connector.mjs";
 import {processEmployeePermissions} from './employee-permission-writeback.mjs';
 // Local ERP agent: outbound HTTPS on the Windows host, local Docker stdin only.
@@ -27,7 +28,7 @@ if (!token) throw Error("Connector token required");
 if (target.name === 'production' && token === process.env.AIONE_CONNECTOR_TOKEN)
   throw Error('Production and development connector tokens must be distinct');
 const docker = process.env.DOCKER_EXE || "docker";
-async function erp(filename, input) {
+async function erp(filename, input, timeoutMs = 60000) {
   // Validate before every operation, including after a container recreation.
   assertContainerTarget(target, JSON.parse(execFileSync(docker, ['inspect', target.container], { encoding: 'utf8', windowsHide: true, timeout: 15000 }))[0]);
   if (!target.testReceipts && filename === 'erp-selection-receiver.py')
@@ -57,7 +58,7 @@ async function erp(filename, input) {
       reject(
         Error("ERP bridge timeout; unknown result, receipt remains idempotent"),
       );
-    }, 60000);
+    }, timeoutMs);
     child.stdout.on("data", (d) => (output += d));
     child.stderr.on("data", (d) => (error += d));
     child.on("error", reject);
@@ -177,6 +178,15 @@ if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === 'true') {
   const cycle=createErpProductReadCycle({erp,api});
   const readLoop=async()=>{await cycle();if(!stopProductRead)setTimeout(readLoop,10000).unref();};
   void readLoop();
+}
+// Employee listing actions wait on this lane, so it polls faster than the 60 s business cycle.
+if(process.env.AIONE_LISTING_FLOW_ENABLED === 'true') {
+  const cycle=createListingFlowCycle({erp,api,audit});
+  if(process.env.AIONE_CONNECTOR_ONCE==='1')await cycle();
+  else {
+    const listingLoop=async()=>{const handled=await cycle();if(!stopProductRead)setTimeout(listingLoop,handled?1000:5000).unref();};
+    void listingLoop();
+  }
 }
 let consecutiveFailures=0,lastSuccessAt=null;
 do {

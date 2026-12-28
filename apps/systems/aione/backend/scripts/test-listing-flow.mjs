@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {listingFixture} from './listing-flow-fixture.mjs';
+const f=await listingFixture();
+try{
+  const me=f.person('86001'),other=f.person('86002'),id='assignment-test-1',path='/listing-flow/records/'+id;
+  const detail=async()=>(await me(path)).body;
+  const send=(kind,payload={},extra={})=>me(path+'/commands','POST',{kind,payload,requestKey:randomUUID(),...extra});
+  // The poll throttle is exercised by the browser; tests ask for fresh facts directly.
+  const sync=async()=>{await f.pool.query('UPDATE listing_flow_state SET poll_after=now()');await f.cycle();};
+
+  // Access follows the existing record owner and manager rules.
+  assert.equal((await other(path)).status,404);
+  assert.equal((await f.person('86000')(path)).status,200);
+  assert.equal((await other(path+'/commands','POST',{kind:'publish',payload:{store:'test-store'},requestKey:randomUUID()})).status,404);
+  assert.equal((await fetch(f.base+'/api/v1/selection-workspace/connector/listing/claim',{method:'POST'})).status,401);
+
+  await f.cycle();
+  let d=await detail();
+  assert.equal(d.stage.step,'美工制作');assert.equal(d.stage.state,'you');assert.equal(d.connection.online,true);
+  assert.equal((await send('constructor')).status,400);
+  assert.equal((await send('publish',{store:''.padEnd(200,'x')})).status,400);
+
+  // Repeated clicks start one paid batch.
+  const key=randomUUID(),start=()=>me(path+'/commands','POST',{kind:'design_start',payload:{},requestKey:key});
+  const [a,b]=[await start(),await start()];assert.equal(a.status,202);assert.equal(a.body.id,b.body.id);
+  assert.equal((await send('design_start')).body.id,a.body.id);
+  await f.cycle();await sync();
+  assert.equal(f.erp.calls.filter(c=>c.kind==='design_start').length,1);
+  assert.equal((await detail()).stage.label,'AI美工制作中');
+  await f.erp.work();await sync();d=await detail();
+  assert.equal(d.stage.step,'图片确认');assert.equal(d.state.cards.length,5);
+
+  // Pictures are private, versioned and integrity checked.
+  const main=d.state.cards.find(c=>c.type==='main'),img=c=>`${path}/images/${c.asset}?sha256=${c.sha256}`;
+  assert.equal((await me(img(main))).status,202);await f.cycle();
+  const shown=await me(img(main));assert.equal(shown.status,200);assert.ok(Buffer.from(shown.body.base64,'base64').length>500);
+  assert.equal((await other(img(main))).status,404);
+  assert.equal((await me(`${path}/images/${main.asset}?sha256=${'0'.repeat(64)}`)).status,404);
+
+  // Human replacement, then confirming a stale set is refused by ERP and visible to the employee.
+  const stale={images:d.state.cards.map(c=>({asset:c.asset,sha256:c.sha256}))};
+  assert.equal((await send('image_upload',{replaces:main.asset},{file:{filename:'x.jpg',base64:Buffer.from('not an image').toString('base64')}})).status,400);
+  const upload=await send('image_upload',{replaces:main.asset},{file:{filename:'手作り.jpg',base64:shown.body.base64}});assert.equal(upload.status,202);
+  await f.cycle();
+  assert.equal((await f.pool.query('SELECT file_bytes FROM listing_flow_commands WHERE id=$1',[upload.body.id])).rows[0].file_bytes,null);
+  await send('confirm_images',stale);await f.cycle();await sync();d=await detail();
+  assert.equal(d.commands[0].status,'failed');assert.match(d.commands[0].message,/已有更新/);assert.equal(d.stage.step,'图片确认');
+  assert.equal(d.state.cards.find(c=>c.type==='main').manual,true);
+
+  // Confirming pictures prepares the listing but never publishes it.
+  await send('confirm_images',{images:d.state.cards.map(c=>({asset:c.asset,sha256:c.sha256}))});await f.cycle();await f.erp.work();await sync();d=await detail();
+  assert.equal(d.stage.label,'预检通过，等你上架');assert.equal(d.state.listing.publishAuthorized,false);assert.equal(d.work.status,'in_progress');
+  assert.equal(f.erp.calls.filter(c=>c.kind==='publish').length,0);
+
+  await send('publish',{store:d.state.listing.store});await f.cycle();await sync();
+  assert.equal((await detail()).stage.state,'sys');
+  await f.erp.work();await sync();d=await detail();
+  assert.equal(d.stage.label,'上市完成');assert.equal(d.work.status,'completed');assert.equal(d.work.result_summary,d.state.listing.url);
+  const evidence=(await f.pool.query("SELECT action_code,person_id,evidence_uri FROM work_evidence WHERE related_object_id=$1 AND action_code LIKE 'listing-%'",[id])).rows;
+  assert.equal(evidence.find(e=>e.action_code==='listing-publish').person_id,'86001');
+  assert.equal(evidence.find(e=>e.action_code==='listing-verified').evidence_uri,d.state.listing.url);
+  await sync();assert.equal((await f.pool.query("SELECT count(*)::int n FROM work_evidence WHERE action_code='listing-verified'")).rows[0].n,1);
+
+  // A lost reply is reported as unknown and is never sent again.
+  const second='/listing-flow/records/assignment-test-2/commands';
+  await me(second,'POST',{kind:'design_start',payload:{},requestKey:randomUUID()});
+  const real=f.erp.bridge;f.erp.bridge=async(s,i)=>{const r=await real(s,i);if(i.action==='command')throw Error('timeout');return r;};
+  await f.cycle();f.erp.bridge=real;await f.cycle();
+  const lost=(await me('/listing-flow/records/assignment-test-2')).body;
+  assert.equal(lost.commands[0].status,'unknown');assert.equal(f.erp.calls.filter(c=>c.kind==='design_start'&&c.itemCode==='TEST0002').length,1);
+  // A connector that died mid-command leaves the same result after its lease ends.
+  await me('/listing-flow/records/assignment-test-3/commands','POST',{kind:'design_start',payload:{},requestKey:randomUUID()});
+  const claimed=await f.connectorApi('/connector/listing/claim',{});assert.equal(claimed.commands.length,1);
+  await f.pool.query("UPDATE listing_flow_commands SET lease_until=now()-interval '1 second' WHERE id=$1",[claimed.commands[0].id]);
+  assert.equal((await f.connectorApi('/connector/listing/claim',{})).commands.length,0);
+  assert.equal((await me('/listing-flow/records/assignment-test-3')).body.commands[0].status,'unknown');
+
+  // Pausing ERP writes keeps queued work and refuses new actions.
+  process.env.AIONE_SELECTION_ERP_WRITES_ENABLED='false';
+  assert.equal((await me(second,'POST',{kind:'recheck',payload:{},requestKey:randomUUID()})).status,403);
+  delete process.env.AIONE_SELECTION_ERP_WRITES_ENABLED;
+
+  const board=(await me('/listing-flow/board')).body;
+  assert.equal(board.items.find(x=>x.id===id).stage.state,'ok');
+  assert.ok(board.items.every(x=>x.owner==='86001'));
+  console.log('listing flow: access, idempotence, pictures, confirmation, publish, write-back and lost replies passed');
+}finally{await f.close();process.exit(process.exitCode||0);}
