@@ -91,7 +91,7 @@ export async function listingFixture({port=0,erp=standInErp(),products=SAMPLES}=
   }
   const root=fileURLToPath(new URL('../../',import.meta.url)),app=express();
   app.get('/__preview/identity',(_q,res)=>res.json({personId:'86001',subjectId:'86001',subjectType:'person',displayName:'合成员工86001',canonicalIdentitySource:'isolated_test'}));
-  app.get('/',async(_q,res)=>res.type('html').send((await readFile(root+'index.html','utf8')).replace('<head>','<head><script>window.AIONE_SELECTION_PREVIEW=true;</script>')));
+  app.get('/',async(_q,res)=>res.cookie('selection_test_person','86001').type('html').send((await readFile(root+'index.html','utf8')).replace('<head>','<head><script>window.AIONE_SELECTION_PREVIEW=true;</script>')));
   for(const dir of ['js','css','components','pages','assets','fonts','images','preview'])app.use('/'+dir,express.static(root+dir));
   app.use(f.app);
   const server=await new Promise(ok=>{const s=app.listen(port,'127.0.0.1',()=>ok(s));}),base='http://127.0.0.1:'+server.address().port;

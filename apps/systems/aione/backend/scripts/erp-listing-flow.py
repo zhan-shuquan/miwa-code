@@ -91,8 +91,10 @@ def planned_skus(code, kids):
     for row in json.loads(frappe.db.get_value(flow.DT, code, 'plan') or '{}').get('images') or []:
         found = owners.get(str(row.get('sku_code') or ''), set())
         if row.get('shot') == 'sku' and len(found) == 1:
-            out[row['slot']] = (next(iter(found)), str(row.get('copy') or ''))
-    return out
+            out[row['slot']] = (next(iter(found)), [t.strip() for t in str(row.get('copy') or '').splitlines() if t.strip()])
+    # The picture may repeat the product name on every option; only the differing line is the option.
+    shared = set.intersection(*(set(v[1]) for v in out.values())) if len(out) > 1 else set()
+    return {k: (name, ' '.join([t for t in lines if t not in shared] or lines)) for k, (name, lines) in out.items()}
 
 
 def project(code):
