@@ -96,7 +96,8 @@ class ReleaseTests(unittest.TestCase):
         def cloud(*args):
             nonlocal current_tag,enabled
             calls.append(args)
-            if args[:3]==('sql','instances','describe'):return json.dumps(dict(connectionName='miwa-aione:asia-northeast1:aione-work-candidate',state='RUNNABLE'))
+            if args[:3]==('sql','instances','describe'):return json.dumps(dict(connectionName='miwa-aione:asia-northeast1:aione-work-candidate',state='RUNNABLE',settings=dict(ipConfiguration=dict(ipv4Enabled=False,privateNetwork='projects/miwa-aione/global/networks/aione-work-candidate-vpc'))))
+            if args[:4]==('compute','networks','subnets','describe'):return json.dumps(dict(network='projects/miwa-aione/global/networks/aione-work-candidate-vpc',privateIpGoogleAccess=True))
             if args[:3]==('run','services','get-iam-policy'):return '{"bindings":[]}'
             if args[:2]==('run','deploy'):
                 current_tag=next(a.split('=',1)[1] for a in args if a.startswith('--tag='));enabled=current_tag.startswith('candidate-')
@@ -116,6 +117,22 @@ class ReleaseTests(unittest.TestCase):
                 self.assertNotIn(forbidden,command)
         deploys=[a for a in calls if a[:2]==('run','deploy')]
         self.assertEqual(len(deploys),2);self.assertTrue(all('--no-traffic' in a and '--no-allow-unauthenticated' in a for a in deploys))
+        jobs=[a for a in calls if a[:3]==('run','jobs','deploy')]
+        for args in deploys+jobs:
+            for flag in ['--network=aione-work-candidate-vpc','--subnet=aione-work-candidate-subnet','--vpc-egress=private-ranges-only','--cpu=1','--memory=512Mi']:self.assertIn(flag,args)
+        for args in deploys:
+            for flag in ['--min=0','--max=1','--max-instances=1','--concurrency=4','--cpu-throttling','--no-cpu-boost']:self.assertIn(flag,args)
+        for args in jobs:
+            for flag in ['--tasks=1','--parallelism=1','--max-retries=0']:self.assertIn(flag,args)
+
+
+    def test_public_candidate_sql_stops_before_mutations(self):
+        from datetime import datetime,timedelta,timezone
+        config=dict(origin='https://reviewed-candidate.vercel.app',expires=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat())
+        for ip in [dict(ipv4Enabled=True,privateNetwork='projects/miwa-aione/global/networks/aione-work-candidate-vpc'),dict(ipv4Enabled=False,privateNetwork='projects/miwa-aione/global/networks/default')]:
+            with patch.object(r,'service',return_value=state(MANIFEST['previousTraffic'])),patch.object(r,'gcloud',return_value=json.dumps(dict(connectionName='miwa-aione:asia-northeast1:aione-work-candidate',state='RUNNABLE',settings=dict(ipConfiguration=ip)))) as g:
+                with self.assertRaisesRegex(ValueError,'private-only'):r.candidate(SHA,MANIFEST['image'],'unused.json',config)
+                self.assertEqual(g.call_count,1)
 
     def test_invalid_candidate_config_has_no_cloud_calls(self):
         for c in [{},dict(origin='https://aione.miwa-happyhouse.com',expires='2099-01-01T00:00:00Z'),dict(origin='https://x.vercel.app',expires='2020-01-01T00:00:00Z')]:

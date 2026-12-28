@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import pool from "../db.js";
+import {assertWorkCandidateDatabase} from '../src/services/work-candidate-isolation.js';
 import { collectDbContext, collectSchemaInventory, indexSchema } from "./preflight/schema-inventory.js";
 import { collectTableProfiles, collectIdentityProfile } from "./preflight/data-profile.js";
 import { collectRelationChecks } from "./preflight/relation-check.js";
@@ -36,6 +37,7 @@ async function main() {
     await client.query("BEGIN READ ONLY");
 
     const dbContext = await collectDbContext(client);
+    assertWorkCandidateDatabase(dbContext);
     const schemaInventory = await collectSchemaInventory(client);
     const schemaIndex = indexSchema(schemaInventory);
     const tableProfiles = await collectTableProfiles(client, schemaIndex);

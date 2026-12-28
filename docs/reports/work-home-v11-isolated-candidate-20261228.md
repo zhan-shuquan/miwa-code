@@ -2,6 +2,11 @@
 
 状态：VALIDATING；PR #279。本记录补充并取代此前候选连接正式数据库的执行方案，保留所有原验收记录。手机端暂缓。
 
+## 确认A后的技术补充
+经营者已确认资源准备：7天保留、税前增量预算US$40、创建前东京估价不超过US$30、仅合成数据/最小权限、到期停用但不删除。构建、前端暂存和候选执行仍需另行确认。
+
+候选service及两个job现在显式绑定aione-work-candidate-vpc/aione-work-candidate-subnet，Direct VPC仅private-ranges-only；SQL必须关闭公网并绑定候选VPC，子网必须启用Private Google Access，否则在部署前停止。service固定1CPU/512MiB、min0/max1、revision max1、concurrency4、60秒、按请求计费且无CPU boost；job固定1CPU/512MiB、tasks/parallelism1、重试0。preflight和health还校验实际连接的current_database/current_user，拒绝配置看似正确但实际连错库。私网与参数变更必须通过新CI后才能开始资源创建。
+
 ## 实现边界
 
 候选服务固定为 `aione-work-candidate`，独立 SQL 实例同名、数据库和用户 `aione_work_candidate`、运行账号 `aione-work-candidate@miwa-aione.iam.gserviceaccount.com`、桶 `miwa-aione-work-candidate-attachments`。不复用 CURRENT 服务、正式 SQL/密码、正式运行账号或正式附件桶。部署使用完整 set-env-vars/set-secrets，避免继承旧连接或外部集成密钥。

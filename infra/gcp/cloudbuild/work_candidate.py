@@ -10,6 +10,12 @@ DB = 'aione_work_candidate'
 SA = 'aione-work-candidate@miwa-aione.iam.gserviceaccount.com'
 BUCKET = 'miwa-aione-work-candidate-attachments'
 API = 'https://aione-work-candidate-jjlnxogxta-an.a.run.app'
+NETWORK = 'aione-work-candidate-vpc'
+SUBNET = 'aione-work-candidate-subnet'
+PRIVATE_NETWORK_ARGS = ('--network='+NETWORK, '--subnet='+SUBNET, '--vpc-egress=private-ranges-only')
+JOB_LIMITS = ('--cpu=1', '--memory=512Mi', '--parallelism=1')
+SERVICE_LIMITS = ('--cpu=1', '--memory=512Mi', '--min=0', '--max=1', '--min-instances=0',
+                  '--max-instances=1', '--concurrency=4', '--timeout=60', '--cpu-throttling', '--no-cpu-boost')
 
 
 def prepare(r, sha, image, output, config):
@@ -29,6 +35,12 @@ def prepare(r, sha, image, output, config):
     instance = json.loads(r.gcloud('sql', 'instances', 'describe', INSTANCE, '--format=json'))
     if instance.get('connectionName') != 'miwa-aione:asia-northeast1:'+INSTANCE or instance.get('state') != 'RUNNABLE':
         raise ValueError('Isolated SQL instance unavailable')
+    ip_config=instance.get('settings',{}).get('ipConfiguration',{})
+    if ip_config.get('ipv4Enabled') is not False or not ip_config.get('privateNetwork','').endswith('/networks/'+NETWORK):
+        raise ValueError('Candidate SQL must use its private-only network')
+    subnet=json.loads(r.gcloud('compute','networks','subnets','describe',SUBNET,'--region='+r.REGION,'--format=json'))
+    if not subnet.get('network','').endswith('/networks/'+NETWORK) or subnet.get('privateIpGoogleAccess') is not True:
+        raise ValueError('Candidate subnet/private Google access mismatch')
     existing = json.loads(r.gcloud('run','services','describe',SERVICE,'--region='+r.REGION,'--format=json'))
     if existing.get('status',{}).get('url') != API:
         raise ValueError('Pre-provisioned private candidate service URL mismatch')
@@ -44,18 +56,22 @@ def prepare(r, sha, image, output, config):
     secrets='DB_PASS=aione-work-candidate-db-password:latest,AIONE_CANDIDATE_ACCESS_TOKEN=aione-work-candidate-access:latest'
     # Separate job name and identity; never mutate the CURRENT preflight job.
     r.gcloud('run','jobs','deploy','aione-work-candidate-preflight','--region='+r.REGION,'--image='+image,
+             *PRIVATE_NETWORK_ARGS,*JOB_LIMITS,
              '--service-account='+SA,'--set-cloudsql-instances='+connection,'--set-env-vars='+env,
              '--set-secrets='+secrets,'--command=npm','--args=run,db:preflight,--,--strict','--tasks=1','--max-retries=0','--task-timeout=10m','--quiet')
     r.gcloud('run','jobs','execute','aione-work-candidate-preflight','--region='+r.REGION,'--wait')
     r.gcloud('run','jobs','deploy','aione-work-candidate-storage-probe','--region='+r.REGION,'--image='+image,
+             *PRIVATE_NETWORK_ARGS,*JOB_LIMITS,
              '--service-account='+SA,'--set-env-vars=AIONE_RELEASE_COMMIT='+sha+',AIONE_WORK_ATTACHMENT_BUCKET='+BUCKET+',AIONE_WORK_CANDIDATE=true',
              '--command=node','--args=scripts/probe-work-attachment-storage.mjs','--tasks=1','--max-retries=0','--task-timeout=120s','--quiet')
     r.gcloud('run','jobs','execute','aione-work-candidate-storage-probe','--region='+r.REGION,'--wait')
     manifest=dict(kind='isolated-acceptance-only',sha=sha,image=image,service=SERVICE,project=r.PROJECT,
-                  database=DB,instance=INSTANCE,runtimeIdentity=SA,bucket=BUCKET,origin=config['origin'],expires=config['expires'],previousProductionTraffic=before)
+                  database=DB,instance=INSTANCE,runtimeIdentity=SA,bucket=BUCKET,network=NETWORK,subnet=SUBNET,
+                  origin=config['origin'],expires=config['expires'],previousProductionTraffic=before)
     for key,enabled in [('fallback',False),('candidate',True)]:
         tag=('candidate-' if enabled else 'safe-')+sha[:12]
         r.gcloud('run','deploy',SERVICE,'--region='+r.REGION,'--image='+image,'--service-account='+SA,
+                 *PRIVATE_NETWORK_ARGS,*SERVICE_LIMITS,
                  '--no-allow-unauthenticated','--no-traffic','--tag='+tag,'--set-cloudsql-instances='+connection,
                  '--set-env-vars='+env+',AIONE_WORK_HOME_V11_ENABLED='+str(enabled).lower(),'--set-secrets='+secrets,'--quiet')
         state=json.loads(r.gcloud('run','services','describe',SERVICE,'--region='+r.REGION,'--format=json'))

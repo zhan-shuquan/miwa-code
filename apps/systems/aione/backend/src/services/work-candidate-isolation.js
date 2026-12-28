@@ -1,6 +1,10 @@
 import {timingSafeEqual} from 'node:crypto';
 export const CANDIDATE_DB='aione_work_candidate';
 export const CANDIDATE_SOCKET='/cloudsql/miwa-aione:asia-northeast1:aione-work-candidate';
+export function assertWorkCandidateDatabase(context,env=process.env) {
+  if(!assertWorkCandidateConfig(env))return;
+  if(context?.database!==CANDIDATE_DB||context?.db_user!==CANDIDATE_DB)throw Error('Connected database is not the isolated candidate');
+}
 export function assertWorkCandidateConfig(env=process.env) {
   const dedicated=env.K_SERVICE==='aione-work-candidate'||env.CLOUD_RUN_JOB==='aione-work-candidate-preflight';
   if(!dedicated&&!env.AIONE_WORK_CANDIDATE)return false;
