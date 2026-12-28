@@ -1,4 +1,7 @@
-# Approval permits candidate preparation only. No migration or traffic mutation.
+# Production release. The trigger always waits for a manual approval; approving it migrates the
+# CURRENT database, prepares a safe revision (new work features off) and a live revision at 0%
+# traffic, checks both, then switches traffic. Any failure after the switch serves the safe revision.
+# The isolated acceptance environment is prepared by work-candidate.yaml only.
 steps:
   - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     id: baseline-gate
@@ -8,37 +11,212 @@ steps:
       - |
         source infra/gcp/cloud-shell/CURRENT_BASELINE.sh
         assert_aione_current_baseline
-        echo "Protected production baseline: $$AIONE_RUN_SERVICE / $$AIONE_SQL_INSTANCE"
+        echo '[AIONE] CURRENT baseline PASS'
 
   - name: gcr.io/cloud-builders/docker
     id: build-image
-    args: ['build', '--build-arg', 'AIONE_BUILD_COMMIT=$COMMIT_SHA', '-t', 'asia-northeast1-docker.pkg.dev/$PROJECT_ID/aione/aione-backend:main-$SHORT_SHA', '.']
+    args:
+      - build
+      - --build-arg
+      - AIONE_BUILD_COMMIT=$COMMIT_SHA
+      - -t
+      - asia-northeast1-docker.pkg.dev/$PROJECT_ID/aione/aione-backend:main-$SHORT_SHA
+      - .
 
   - name: gcr.io/cloud-builders/docker
     id: push-image
-    args: ['push', 'asia-northeast1-docker.pkg.dev/$PROJECT_ID/aione/aione-backend:main-$SHORT_SHA']
+    args:
+      - push
+      - asia-northeast1-docker.pkg.dev/$PROJECT_ID/aione/aione-backend:main-$SHORT_SHA
 
   - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
-    id: candidate-only
-    env: ['CANDIDATE_ORIGIN=${_CANDIDATE_ORIGIN}', 'CANDIDATE_EXPIRES=${_CANDIDATE_EXPIRES}', 'CANDIDATE_GOOGLE_CLIENT_ID=${_CANDIDATE_GOOGLE_CLIENT_ID}']
+    id: pre-migration-current-health
     entrypoint: bash
     args:
       - -ceu
       - |
+        source infra/gcp/cloud-shell/CURRENT_BASELINE.sh
+        assert_aione_current_baseline
         source infra/gcp/cloudbuild/python-runtime.sh
-        test -n "$$CANDIDATE_ORIGIN" && test -n "$$CANDIDATE_EXPIRES" && test -n "$$CANDIDATE_GOOGLE_CLIENT_ID"
-        "$$AIONE_DEPLOY_PYTHON" -c 'import json,os; json.dump(dict(origin=os.environ["CANDIDATE_ORIGIN"],expires=os.environ["CANDIDATE_EXPIRES"],googleClientId=os.environ["CANDIDATE_GOOGLE_CLIENT_ID"]),open("/workspace/candidate-config.json","w"))'
-        DIGEST="$$(gcloud artifacts docker images describe asia-northeast1-docker.pkg.dev/$PROJECT_ID/aione/aione-backend:main-$SHORT_SHA --format='value(image_summary.fully_qualified_digest)')"
-        "$$AIONE_DEPLOY_PYTHON" infra/gcp/cloudbuild/work-home-release.py candidate --sha="$COMMIT_SHA" --image="$$DIGEST" --manifest=/workspace/release-manifest.json --candidate-config=/workspace/candidate-config.json --execute --approved-sha="$COMMIT_SHA"
-        cat /workspace/release-manifest.json
-        echo '[AIONE] CANDIDATE ONLY: traffic unchanged. STOP for business acceptance and separate cutover approval.'
 
-substitutions:
-  _CANDIDATE_GOOGLE_CLIENT_ID: ""
-  _CANDIDATE_ORIGIN: ""
-  _CANDIDATE_EXPIRES: ""
+        echo '[AIONE] Verify CURRENT service is healthy before automatic schema migration'
+        SERVICE_URL="$$(gcloud run services describe "$$AIONE_RUN_SERVICE" --region="$$AIONE_REGION" --project="$$AIONE_PROJECT_ID" --format='value(status.url)')"
+        IAM_TOKEN="$$(gcloud auth print-identity-token --audiences="$$SERVICE_URL")"
+        CURRENT_HEALTH="$$(curl -fsS -H "Authorization: Bearer $$IAM_TOKEN" "$$SERVICE_URL/health")"
+        printf '%s\n' "$$CURRENT_HEALTH"
+        printf '%s' "$$CURRENT_HEALTH" | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; p=json.load(sys.stdin); assert p.get("ok") is True and p.get("database")=="connected"'
+        echo '[AIONE] Pre-migration CURRENT health PASS'
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    id: automatic-current-migration
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        source infra/gcp/cloud-shell/CURRENT_BASELINE.sh
+        assert_aione_current_baseline
+
+        IMAGE="$${AIONE_REGION}-docker.pkg.dev/$${AIONE_PROJECT_ID}/$${AIONE_ARTIFACT_REPO}/$${AIONE_IMAGE_NAME}:main-${SHORT_SHA}"
+        CONNECTION="$$(gcloud sql instances describe "$$AIONE_SQL_INSTANCE" --project="$$AIONE_PROJECT_ID" --format='value(connectionName)')"
+        RUNTIME_SA="$${AIONE_RUNTIME_SERVICE_ACCOUNT_NAME}@$${AIONE_PROJECT_ID}.iam.gserviceaccount.com"
+        REPO_VERSION="$$(find data-code/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9][0-9]_*.sql' -printf '%f\n' | sort | tail -n1 | cut -d_ -f1)"
+
+        test -n "$$REPO_VERSION"
+        printf '[AIONE] Automatic CURRENT migration target: %s\n' "$$REPO_VERSION"
+
+        gcloud run jobs deploy "$$AIONE_MIGRATION_JOB" \
+          --image="$$IMAGE" \
+          --region="$$AIONE_REGION" \
+          --project="$$AIONE_PROJECT_ID" \
+          --service-account="$$RUNTIME_SA" \
+          --set-cloudsql-instances="$$CONNECTION" \
+          --set-env-vars="DB_USER=$${AIONE_DB_USER},DB_NAME=$${AIONE_DB_NAME},INSTANCE_UNIX_SOCKET=/cloudsql/$${CONNECTION},NODE_ENV=production" \
+          --set-secrets="DB_PASS=$${AIONE_DB_PASSWORD_SECRET}:latest" \
+          --command=npm \
+          --args=run,db:migrate \
+          --tasks=1 \
+          --max-retries=0 \
+          --task-timeout=10m \
+          --quiet
+
+        gcloud run jobs execute "$$AIONE_MIGRATION_JOB" \
+          --region="$$AIONE_REGION" \
+          --project="$$AIONE_PROJECT_ID" \
+          --wait
+
+        echo '[AIONE] Automatic CURRENT migration execution PASS'
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    id: migration-gate
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        source infra/gcp/cloud-shell/CURRENT_BASELINE.sh
+        assert_aione_current_baseline
+        source infra/gcp/cloudbuild/python-runtime.sh
+
+        echo '[AIONE] Verify CURRENT DB migration matches Repo after automatic migration'
+        SERVICE_URL="$$(gcloud run services describe "$$AIONE_RUN_SERVICE" --region="$$AIONE_REGION" --project="$$AIONE_PROJECT_ID" --format='value(status.url)')"
+        IAM_TOKEN="$$(gcloud auth print-identity-token --audiences="$$SERVICE_URL")"
+        HEALTH_JSON="$$(curl -fsS -H "Authorization: Bearer $$IAM_TOKEN" "$$SERVICE_URL/health")"
+        DB_VERSION="$$(printf '%s' "$$HEALTH_JSON" | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; p=json.load(sys.stdin); print((p.get("latestMigration") or {}).get("version") or "")')"
+        REPO_VERSION="$$(find data-code/migrations -maxdepth 1 -type f -name '[0-9][0-9][0-9][0-9]_*.sql' -printf '%f\n' | sort | tail -n1 | cut -d_ -f1)"
+
+        printf 'db_migration=%s\nrepo_migration=%s\n' "$$DB_VERSION" "$$REPO_VERSION"
+        test -n "$$DB_VERSION"
+        test -n "$$REPO_VERSION"
+        if [[ "$$DB_VERSION" != "$$REPO_VERSION" ]]; then
+          echo '[AIONE][STOP] Automatic migration did not align CURRENT DB with Repo. Deployment is blocked.' >&2
+          exit 20
+        fi
+        echo '[AIONE] Migration gate PASS'
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    id: read-only-db-preflight
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        source infra/gcp/cloud-shell/CURRENT_BASELINE.sh
+        assert_aione_current_baseline
+        IMAGE="$${AIONE_REGION}-docker.pkg.dev/$${AIONE_PROJECT_ID}/$${AIONE_ARTIFACT_REPO}/$${AIONE_IMAGE_NAME}:main-${SHORT_SHA}"
+        CONNECTION="$$(gcloud sql instances describe "$$AIONE_SQL_INSTANCE" --project="$$AIONE_PROJECT_ID" --format='value(connectionName)')"
+        RUNTIME_SA="$${AIONE_RUNTIME_SERVICE_ACCOUNT_NAME}@$${AIONE_PROJECT_ID}.iam.gserviceaccount.com"
+
+        gcloud run jobs deploy "$$AIONE_PREFLIGHT_JOB" \
+          --image="$$IMAGE" \
+          --region="$$AIONE_REGION" \
+          --project="$$AIONE_PROJECT_ID" \
+          --service-account="$$RUNTIME_SA" \
+          --set-cloudsql-instances="$$CONNECTION" \
+          --set-env-vars="DB_USER=$${AIONE_DB_USER},DB_NAME=$${AIONE_DB_NAME},INSTANCE_UNIX_SOCKET=/cloudsql/$${CONNECTION},AIONE_ALLOW_PREVIEW_ACTOR=false,AIONE_ALLOW_SYSTEM_WRITES=false,NODE_ENV=production" \
+          --set-secrets="DB_PASS=$${AIONE_DB_PASSWORD_SECRET}:latest" \
+          --command=npm \
+          --args=run,db:preflight,--,--strict \
+          --tasks=1 \
+          --max-retries=0 \
+          --task-timeout=10m \
+          --quiet
+
+        gcloud run jobs execute "$$AIONE_PREFLIGHT_JOB" \
+          --region="$$AIONE_REGION" \
+          --project="$$AIONE_PROJECT_ID" \
+          --wait
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    id: candidate-deploy-health-cutover
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        source infra/gcp/cloud-shell/CURRENT_BASELINE.sh
+        assert_aione_current_baseline
+        source infra/gcp/cloudbuild/python-runtime.sh
+
+        IMAGE="$${AIONE_REGION}-docker.pkg.dev/$${AIONE_PROJECT_ID}/$${AIONE_ARTIFACT_REPO}/$${AIONE_IMAGE_NAME}:main-${SHORT_SHA}"
+        CONNECTION="$$(gcloud sql instances describe "$$AIONE_SQL_INSTANCE" --project="$$AIONE_PROJECT_ID" --format='value(connectionName)')"
+        RUNTIME_SA="$${AIONE_RUNTIME_SERVICE_ACCOUNT_NAME}@$${AIONE_PROJECT_ID}.iam.gserviceaccount.com"
+        PREVIOUS_TRAFFIC="$$(gcloud run services describe "$$AIONE_RUN_SERVICE" --region="$$AIONE_REGION" --project="$$AIONE_PROJECT_ID" --format='json(status.traffic)')"
+        printf '[AIONE] Traffic before release: %s\n' "$$PREVIOUS_TRAFFIC"
+
+        # Same image twice: the safe revision keeps private-work protection but accepts no new work or listing action.
+        deploy_revision() {
+          local tag="$$1" enabled="$$2"
+          gcloud run deploy "$$AIONE_RUN_SERVICE" \
+            --image="$$IMAGE" \
+            --region="$$AIONE_REGION" \
+            --project="$$AIONE_PROJECT_ID" \
+            --service-account="$$RUNTIME_SA" \
+            --set-cloudsql-instances="$$CONNECTION" \
+            --update-secrets="DB_PASS=$${AIONE_DB_PASSWORD_SECRET}:latest,OPENAI_API_KEY=$${AIONE_OPENAI_API_KEY_SECRET}:latest" \
+            --update-env-vars="^@^DB_USER=$${AIONE_DB_USER}@DB_NAME=$${AIONE_DB_NAME}@INSTANCE_UNIX_SOCKET=/cloudsql/$${CONNECTION}@NODE_ENV=production@AIONE_ALLOW_PREVIEW_ACTOR=false@AIONE_ALLOW_SYSTEM_WRITES=false@AIONE_REQUIRE_GOOGLE_AUTH=true@AIONE_GOOGLE_CLIENT_ID=$${AIONE_GOOGLE_CLIENT_ID}@AIONE_AI_MODE=$${AIONE_AI_MODE}@AIONE_AI_PROVIDER=$${AIONE_AI_PROVIDER}@AIONE_AI_MODEL=$${AIONE_AI_MODEL}@AIONE_AI_IMAGE_MODEL=$${AIONE_AI_IMAGE_MODEL}@AIONE_AI_IMAGE_QUALITY=$${AIONE_AI_IMAGE_QUALITY}@AIONE_DRIVE_PROXY_ENABLED=true@AIONE_PRODUCT_ASSET_BUCKET=$${AIONE_PRODUCT_ASSET_BUCKET}@AIONE_CORS_ORIGINS=$${AIONE_PRODUCTION_ORIGIN},$${AIONE_DEV_ORIGIN}@AIONE_RELEASE_COMMIT=$COMMIT_SHA@AIONE_WORK_HOME_V11_ENABLED=$$enabled@AIONE_LISTING_FLOW_ENABLED=$$enabled@AIONE_LISTING_FLOW_PILOT=$${AIONE_LISTING_FLOW_PILOT}@AIONE_LISTING_FLOW_HOLD=$${AIONE_LISTING_FLOW_HOLD}" \
+            --no-allow-unauthenticated \
+            --no-traffic \
+            --tag="$$tag" \
+            --quiet
+        }
+        service_field() {
+          gcloud run services describe "$$AIONE_RUN_SERVICE" --region="$$AIONE_REGION" --project="$$AIONE_PROJECT_ID" --format=json \
+            | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; s=json.load(sys.stdin)["status"]; tag=sys.argv[2]; print(s["url"] if sys.argv[1]=="service" else next(x[sys.argv[1]] for x in s["traffic"] if x.get("tag")==tag))' "$$1" "$${2:-}"
+        }
+        check_health() {
+          local body
+          body="$$(curl -fsS -H "Authorization: Bearer $$IAM_TOKEN" "$$1/health")" || return 1
+          printf '%s\n' "$$body"
+          printf '%s' "$$body" | "$$AIONE_DEPLOY_PYTHON" -c 'import json,sys; p=json.load(sys.stdin); r=p.get("release") or {}; assert p.get("ok") is True and p.get("database")=="connected" and r.get("releaseCommit")==r.get("buildCommit")==sys.argv[1] and r.get("enabled") is (sys.argv[2]=="true")' "$COMMIT_SHA" "$$2"
+        }
+
+        deploy_revision "safe-${SHORT_SHA}" false
+        deploy_revision "candidate-${SHORT_SHA}" true
+        SERVICE_URL="$$(service_field service)"
+        SAFE_REVISION="$$(service_field revisionName "safe-${SHORT_SHA}")"
+        LIVE_REVISION="$$(service_field revisionName "candidate-${SHORT_SHA}")"
+        IAM_TOKEN="$$(gcloud auth print-identity-token --audiences="$$SERVICE_URL")"
+        echo "[AIONE] Safe revision: $$SAFE_REVISION / live revision: $$LIVE_REVISION"
+        check_health "$$(service_field url "safe-${SHORT_SHA}")" false
+        check_health "$$(service_field url "candidate-${SHORT_SHA}")" true
+
+        serve() {
+          gcloud run services update-traffic "$$AIONE_RUN_SERVICE" \
+            --region="$$AIONE_REGION" \
+            --project="$$AIONE_PROJECT_ID" \
+            --to-revisions="$$1=100" \
+            --quiet
+        }
+        echo '[AIONE] Both revisions healthy; switch 100 percent traffic'
+        if ! serve "$$LIVE_REVISION" || ! check_health "$$SERVICE_URL" true; then
+          echo '[AIONE][ERROR] Release failed after the switch; serving the safe revision.' >&2
+          serve "$$SAFE_REVISION"
+          check_health "$$SERVICE_URL" false
+          exit 30
+        fi
+
+        echo "[AIONE] AUTO MIGRATE + DEPLOY PASS: $${AIONE_RUN_SERVICE} -> $${AIONE_SQL_INSTANCE} -> $${LIVE_REVISION}"
+        echo "[AIONE] Rollback target: $$SAFE_REVISION"
 
 options:
   logging: CLOUD_LOGGING_ONLY
   dynamic_substitutions: true
+
 timeout: 1800s

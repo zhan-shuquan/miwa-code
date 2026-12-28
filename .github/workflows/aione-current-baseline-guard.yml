@@ -70,9 +70,11 @@ jobs:
           grep -Fq '$AIONE_RUN_SERVICE' infra/gcp/cloudbuild/deploy-current.yaml
           grep -Fq '$AIONE_SQL_INSTANCE' infra/gcp/cloudbuild/deploy-current.yaml
           grep -Fq -- '--no-traffic' infra/gcp/cloudbuild/work_candidate.py
-          ! grep -Fq 'update-traffic' infra/gcp/cloudbuild/deploy-current.yaml
-          grep -Fq 'CANDIDATE ONLY' infra/gcp/cloudbuild/deploy-current.yaml
+          grep -Fq -- '--no-traffic' infra/gcp/cloudbuild/deploy-current.yaml
+          ! grep -Fq 'update-traffic' infra/gcp/cloudbuild/work-candidate.yaml
+          grep -Fq 'CANDIDATE ONLY' infra/gcp/cloudbuild/work-candidate.yaml
           python3 -m unittest discover -s tools/aione-release-checks -p 'test_work_home_release.py'
+          python3 -m unittest discover -s tools/aione-release-checks -p 'test_production_release.py'
 
       - name: Verify manual CURRENT deploy entrypoints are retired
         shell: bash
@@ -102,7 +104,15 @@ jobs:
           stages = [
               'id: build-image',
               'id: push-image',
-              'id: candidate-only',
+              'id: pre-migration-current-health',
+              'id: automatic-current-migration',
+              'id: migration-gate',
+              'id: read-only-db-preflight',
+              'id: candidate-deploy-health-cutover',
+              'check_health "$$(service_field url "safe-',
+              'check_health "$$(service_field url "candidate-',
+              'if ! serve "$$LIVE_REVISION"',
+              'serve "$$SAFE_REVISION"',
           ]
           positions = [text.index(stage) for stage in stages]
           if positions != sorted(positions):
@@ -118,8 +128,7 @@ jobs:
           import re
           from pathlib import Path
 
-          path = Path('infra/gcp/cloudbuild/deploy-current.yaml')
-          text = path.read_text(encoding='utf-8')
+          text = '\n'.join(Path('infra/gcp/cloudbuild/'+n).read_text(encoding='utf-8') for n in ['deploy-current.yaml', 'work-candidate.yaml'])
           allowed = {'PROJECT_ID', 'SHORT_SHA', 'COMMIT_SHA', '_CANDIDATE_ORIGIN', '_CANDIDATE_EXPIRES'}
           failures = []
           pattern = re.compile(r'(?<!\$)\$(?:\{)?([A-Z][A-Z0-9_]*)')
@@ -144,6 +153,7 @@ jobs:
             infra/gcp/cloud-shell/cloud-config.sh.example
             infra/gcp/cloud-shell/README.md
             infra/gcp/cloudbuild/deploy-current.yaml
+            infra/gcp/cloudbuild/work-candidate.yaml
             infra/gcp/automation/INSTALL_CURRENT_AUTOMATION.sh
           )
 
@@ -184,6 +194,7 @@ jobs:
             infra/gcp/cloud-shell/CURRENT_BASELINE.sh
             infra/gcp/cloud-shell/lib.sh
             infra/gcp/cloudbuild/deploy-current.yaml
+            infra/gcp/cloudbuild/work-candidate.yaml
             infra/gcp/automation/INSTALL_CURRENT_AUTOMATION.sh
           )
 

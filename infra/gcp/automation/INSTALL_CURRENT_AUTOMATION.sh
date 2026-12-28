@@ -80,7 +80,7 @@ gcloud run services add-iam-policy-binding "$AIONE_RUN_SERVICE" \
 INCLUDED_FILES='apps/systems/aione/backend/**,data-code/migrations/**,data-code/current/**,Dockerfile,infra/gcp/cloudbuild/**,infra/gcp/cloud-shell/CURRENT_BASELINE.sh'
 SERVICE_ACCOUNT_RESOURCE="projects/${PROJECT_ID}/serviceAccounts/${DEPLOYER_SA}"
 
-echo '[AIONE] Create or update the single main -> approval -> CURRENT candidate-only trigger'
+echo '[AIONE] Create or update the single main -> approval -> CURRENT release trigger'
 if gcloud builds triggers describe "$TRIGGER" --project="$PROJECT_ID" --region=global >/dev/null 2>&1; then
   gcloud builds triggers update github "$TRIGGER" \
     --project="$PROJECT_ID" \
@@ -115,7 +115,7 @@ gcloud builds triggers describe "$TRIGGER" \
 
 printf '\n[AIONE] APPROVAL-GATED OPS INSTALLED\n'
 printf 'Normal operation from now on:\n'
-printf '  Branch work -> PR checks -> authorized merge -> pending approval -> authorized candidate build -> read-only schema/preflight -> storage probe -> safe fallback + candidate at 0%% -> STOP for business acceptance.\n'
+printf '  Branch work -> PR checks -> authorized merge -> pending approval -> approved build: migration, read-only preflight, safe + live revisions at 0%% with health checks -> 100%% traffic, safe revision on failure.\n'
 printf 'Merging main is not release approval. Never approve a build without explicit release authorization.\n'
 printf 'Vercel main Git auto-deploy is disabled in apps/systems/aione/vercel.json; frontend release requires separate authorization.\n'
-printf 'Traffic cutover requires work-home-release.py with reviewed manifest, evidence and separate exact-SHA authorization.\n'
+printf 'Isolated acceptance is prepared by work-candidate.yaml and can never serve production traffic.\n'

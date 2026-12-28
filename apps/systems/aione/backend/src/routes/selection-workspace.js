@@ -1,4 +1,5 @@
 import {mountErpProductConnector,mountErpProductReader,createErpSelectionAccess} from "./erp-product-read.js";
+import {mountListingConnector,mountListingFlow} from './listing-flow.js';
 import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
 import {selectionErpWritesEnabled, requireSelectionErpWrites, selectionErpPilot, requireSelectionErpRecord} from '../services/selection-erp-write-policy.js';
 import {ASSESSMENT_RULES} from '../../../js/services/selection-assessment.js';
@@ -147,6 +148,8 @@ export function createSelectionWorkspaceRouter(
     next();
   };
   if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === "true") mountErpProductConnector(router,{pool,tx,integration});
+  const listingFlow = process.env.AIONE_LISTING_FLOW_ENABLED === "true";
+  if(listingFlow) mountListingConnector(router,{pool,tx,integration,putConfig});
   const row = async (req, id, c = pool, lock = false) => {
     const r = (
       await c.query(
@@ -364,6 +367,7 @@ export function createSelectionWorkspaceRouter(
       next(e);
     }
   });
+  if(listingFlow) mountListingFlow(router,{pool,tx,row,view,actor,person,admin,config,managed:req=>req.selectionManager});
   router.get('/employees',run(async(req,res)=>{
     if (!admin(req.aioneIdentity) && !req.selectionManager) fail('需要人员关联查看权限',403);
     const directory=await config('erp-employees');
