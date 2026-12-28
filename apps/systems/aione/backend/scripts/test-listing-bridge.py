@@ -18,4 +18,25 @@ assert not b.outdated(c(v('b','2026-01-03','h2'),old),plan)
 assert b.outdated(c(v('r','2026-01-04','h1',True),v('b','2026-01-03','h2'),old),plan)   # restored old picture
 assert not b.outdated(c(v('m','2026-01-03','h3',True),old),plan)
 plan['images'][0]['copy']='商品\nグレー';assert not b.outdated(c(old),plan)          # renamed back
+
+# ERP's validator returns a reason, or None when the value is acceptable.
+import sys, types
+frappe, erp, nav = types.ModuleType('frappe'), types.ModuleType('miwa_ai'), types.ModuleType('miwa_ai.navigation')
+frappe.db = types.SimpleNamespace(commit=lambda: None)
+nav.TABLE, nav.valid_value = 'attributes', lambda rule, value, unit: None if value.isdigit() else '数値で入力'
+erp.navigation = nav
+sys.modules.update({'frappe': frappe, 'miwa_ai': erp, 'miwa_ai.navigation': nav})
+class Row(D):
+    __setattr__ = dict.__setitem__
+row, saved = Row(name='r1', attribute_name='最大圧力', attribute_value='5'), []
+b.parent = lambda code: D(modified='m', attributes=[row], save=lambda: saved.append(row['attribute_value']))
+b.save_attributes('x', dict(modified='m', rows=[dict(row='r1', value='1000')]), 't')
+assert saved == ['1000']
+try:
+    b.save_attributes('x', dict(modified='m', rows=[dict(row='r1', value='abc')]), 't')
+    raise AssertionError('invalid attribute accepted')
+except ValueError as error:
+    assert '数値で入力' in str(error)
+b.save_attributes('x', dict(modified='m', rows=[dict(row='r1', value='')]), 't')
+assert saved == ['1000', '']
 print('listing bridge rules passed')

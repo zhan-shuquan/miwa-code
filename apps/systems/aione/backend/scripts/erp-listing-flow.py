@@ -136,7 +136,7 @@ def attribute_view(row):
     options = [v.get('nameJa') for v in rule.get('dictionaryValues') or [] if v.get('nameJa')]
     selective = (rule.get('properties') or {}).get('rmsInputMethod') == 'SELECTIVE'
     # ERP fills these itself at preparation, so an empty one is not the employee's task.
-    return dict(row=row.name, name=row.attribute_name, value=row.get('attribute_value') or '', sku=row.get('sku') or '', unit=row.get('unit') or '',
+    return dict(row=row.name, locked=rule.get('dataType') == 'DATE', name=row.attribute_name, value=row.get('attribute_value') or '', sku=row.get('sku') or '', unit=row.get('unit') or '',
         required=bool(row.get('is_required')) and row.attribute_name not in AUTO_ATTRIBUTES, options=options if selective and len(options) <= 300 else [])
 
 
@@ -290,8 +290,13 @@ def add_image(code, payload, token, content):
     checked = api.image_bytes(content)
     item = parent(code)
     if payload.get('replaces'):
+        # A repeated delivery of an accepted replacement finds its own picture already current.
+        if any(payload['replaces'] in [v.name for v in c['versions'][1:]] and c['selected'].sha256 == api.sha(checked) for c in library._product(code)['cards']):
+            return dict(message='图片已替换，等待确认')
         card = find_card(code, payload['replaces'])
         if card['selected'].sha256 == api.sha(checked):
+            if payload.get('label'):
+                return option_rename(code, dict(asset=card['selected'].name, label=payload['label']), token)
             return dict(message='图片内容相同，无需替换', asset=card['selected'].name)
         url = attach(card['selected'].task, token, content)
         if payload.get('label'):
@@ -548,8 +553,10 @@ def save_attributes(code, payload, token):
         if not row:
             raise ValueError('商品属性已变化，请刷新后再修改')
         value = wanted['value']
-        if value and not navigation.valid_value(json.loads(row.get('rule_json') or '{}'), value, row.get('unit')):
-            raise ValueError('「%s」的内容不符合楽天要求：%s' % (row.attribute_name, value))
+        # ERP returns the reason, or None when the value is acceptable.
+        error = navigation.valid_value(json.loads(row.get('rule_json') or '{}'), value, row.get('unit')) if value else None
+        if error:
+            raise ValueError('「%s」的内容不符合楽天要求：%s' % (row.attribute_name, error))
         row.attribute_value = value
     item.save()
     frappe.db.commit()
