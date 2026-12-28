@@ -12,6 +12,11 @@
 2. AIONE后端设置 `AIONE_LISTING_FLOW_ENABLED=true`。
 3. 选品连接器设置 `AIONE_LISTING_FLOW_ENABLED=true` 后重启。
 
+首次上线的试运行范围（`infra/gcp/cloud-shell/CURRENT_BASELINE.sh`）：
+
+- `AIONE_LISTING_FLOW_PILOT=true`：员工第一个执行上市操作的商品成为唯一开放商品。管理员可在页面改用其他商品；该商品经ERP核实上架成功后，管理员在页面点「试运行正常，全面开放」即可放开，无需重新部署。
+- `AIONE_LISTING_FLOW_HOLD=货号,货号`：这些商品只能查看图片，不接受任何上市操作，全面开放后仍有效。
+
 任何一侧关闭该变量即停用，原有选品功能不受影响。`AIONE_SELECTION_ERP_WRITES_ENABLED=false` 会同时暂停新操作。
 
 ## 员工在页面内完成的修正

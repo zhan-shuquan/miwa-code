@@ -261,12 +261,18 @@ export function mountListingWorkbench(host,{open=null}={}){
     if(entryKey!==want)return;
     await initSelectionWorkspace(entry,'entry',{preserveRoute:true,query:'id='+encodeURIComponent(want),onNavigate:()=>void tick(),onReady:x=>{entryDispose=x.dispose;}});
   }
+  // First live run: one product at a time, stated where the employee is about to act.
+  function trialNote(){
+    const t=detail.trial;if(!t)return '';
+    return (t.blocked?note('you',t.blocked):t.current&&t.limited?note('ok','这是当前试运行商品，其他商品暂不能执行上市操作'):'')
+      +(t.canSwitch||t.canOpen?`<p class="row">${t.canSwitch?act('trialSwitch','改用这个商品试运行'):''}${t.canOpen?act('trialOpen','试运行正常，全面开放'):''}</p>`:'');
+  }
   function drawPanel(){
     if(!detail){panel.innerHTML=panelHtml='';return;}
     const {stage}=detail,cur=stage.state==='ok'?7:GROUPS.findIndex(g=>stage.index>=g[1]&&stage.index<=g[2]),body=action();
     // A new step starts at its own action, not where the previous step was scrolled to.
     if(at!==ui.sel+stage.index+stage.state){at=ui.sel+stage.index+stage.state;ui.force=true;host.ownerDocument.scrollingElement.scrollTop=0;}
-    const next=(body?`<section class="lw-box now" data-s="${stage.state}"><h2 style="margin-bottom:8px">${GROUPS[cur][0]}</h2>${body}</section>`:'')
+    const next=(body?`<section class="lw-box now" data-s="${stage.state}"><h2 style="margin-bottom:8px">${GROUPS[cur][0]}</h2>${trialNote()}${body}</section>`:trialNote())
       +GROUPS.map((g,k)=>k<cur?`<details class="lw-step" data-keep="g${k}" ${ui.edit['g'+k]?'open':''}><summary>✓ ${g[0]}</summary>${ui.edit['g'+k]?past(k):''}</details>`:'').join('')
       +(detail.record.archived||stage.state==='ok'?'':`<details class="lw-step" data-keep="ask" ${ui.edit.ask?'open':''}><summary>请管理者决定</summary>${ui.edit.ask?askForm():''}</details><p>${detail.record.status==='submitted'?'':act('archive','归档此商品','link')}</p>`);
     // Polling must never disturb what the employee is typing or viewing.
@@ -347,6 +353,8 @@ zoom:b=>{const src=b.querySelector('img')?.src;if(src)openViewer(`<div class="ro
       settle(c);say('已安排重新生成这一张，其他图片不变');await load();
     },
     rename:async()=>{const c=cardAt(viewSlot),label=renamed(c);if(!label)throw Error('规格名没有修改');await command('option_rename',{asset:c.asset,label});settle(c);say('规格名已提交');await load();},
+    trialSwitch:async()=>{await api(`/listing-flow/records/${encodeURIComponent(ui.sel)}/trial`,'POST',{});say('已改为用这个商品试运行');await load();},
+    trialOpen:async()=>{await api(`/listing-flow/records/${encodeURIComponent(ui.sel)}/trial`,'POST',{open:true});say('商品上市已全面开放');await load();},
     claim:async()=>{await poolAction('claim',[ui.sel]);await load();},
     submit:async()=>{await batch('submit',[ui.sel]);say('已提交，ERP正在建档');await load();},
     archive:async()=>{if(!confirm('归档后不再出现在日常清单，可随时恢复。确定归档？'))return;await batch('archive',[ui.sel]);say('已归档');ui.sel=null;detail=null;await load();},

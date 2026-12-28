@@ -141,9 +141,46 @@ export async function recordListingWork(c,record,{action,key,personId=null,resul
     'product-listing:'+record.id]);
 }
 
+const PILOT_KEY='listing-pilot';
+/** Products whose pictures stay as they are: viewable, but no listing command is accepted. */
+export const listingHeld=(itemCode,env=process.env)=>String(env.AIONE_LISTING_FLOW_HOLD||'').split(',').map(v=>v.trim()).filter(Boolean).includes(itemCode);
+/** First live run: the first product an employee acts on is the only one accepted until an administrator opens the flow. */
+export async function listingPilot(c,env=process.env){
+  if(env.AIONE_LISTING_FLOW_PILOT!=='true')return {limited:false};
+  const v=(await c.query(`SELECT k.value,p.title,p.selection_workspace->'data'->>'item_code' AS code,s.state->'listing'->>'verified' AS verified
+    FROM selection_workspace_config k LEFT JOIN product_opportunities p ON p.id=k.value->>'selectionId' LEFT JOIN listing_flow_state s ON s.selection_id=p.id WHERE k.key=$1`,[PILOT_KEY])).rows[0];
+  return v?.value.open?{limited:false}:{limited:true,selectionId:v?.value.selectionId||null,title:v?.code||v?.title||null,verified:v?.verified==='true'};
+}
+/** Why this product accepts no listing command now, or null. */
+export function listingBlock(pilot,record,itemCode){
+  if(listingHeld(itemCode))return '此商品暂不上架，现有图片保留，仅供查看';
+  if(pilot.limited&&pilot.selectionId&&pilot.selectionId!==record.id)return `试运行期间只开放一个商品（${pilot.title||'已选定'}），确认正常后再全面开放`;
+  return null;
+}
+export async function claimListingPilot(c,record,itemCode,actorId){
+  if((await listingPilot(c)).limited)await c.query('INSERT INTO selection_workspace_config(key,value) VALUES($1,$2) ON CONFLICT(key) DO NOTHING',[PILOT_KEY,JSON.stringify({selectionId:record.id,by:actorId,at:new Date().toISOString()})]);
+  const reason=listingBlock(await listingPilot(c),record,itemCode);
+  if(reason)fail(reason,403);
+}
+/** Administrator only: move the trial to another product, or open the flow once the trial product is verified on Rakuten. */
+export async function changeListingPilot(c,{open,record,itemCode,actorId}){
+  await c.query('SELECT 1 FROM selection_workspace_config WHERE key=$1 FOR UPDATE',[PILOT_KEY]);
+  const pilot=await listingPilot(c);
+  if(!pilot.limited)fail('商品上市已经全面开放',409);
+  if(open&&!pilot.verified)fail('试运行商品尚未完成上架核实，暂不能全面开放',409);
+  if(!open){
+    if(listingHeld(itemCode))fail('此商品暂不上架，不能作为试运行商品',409);
+    if((await c.query("SELECT 1 FROM listing_flow_commands WHERE selection_id=$1 AND status IN ('queued','processing') LIMIT 1",[pilot.selectionId])).rowCount)fail('当前试运行商品还有操作在执行，请完成后再更换',409);
+  }
+  const value={...(open?{open:true,selectionId:pilot.selectionId}:{selectionId:record.id}),by:actorId,at:new Date().toISOString()};
+  await c.query('INSERT INTO selection_workspace_config(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2,version=selection_workspace_config.version+1,updated_at=now()',[PILOT_KEY,JSON.stringify(value)]);
+}
+
 /** One work item covers the whole listing. Only ERP's verified Rakuten read-back completes it. */
 export async function syncListingWork(c,record,stage,listing={}){
   if(!record.owner_person_id)return;
+  // Products already handled in ERP are not AIONE work until an employee acts on them here.
+  if(!(await c.query("SELECT 1 FROM work_items WHERE id=$1 UNION ALL SELECT 1 FROM listing_flow_commands WHERE selection_id=$2 AND kind<>'folder_list' LIMIT 1",['product-listing:'+record.id,record.id])).rowCount)return;
   const status=stage.state==='ok'?'completed':record.archived_at?'cancelled':stage.state==='sys'?'waiting':stage.state==='bad'?'blocked':'in_progress';
   const data=record.selection_workspace.data||{};
   const title='商品上市－'+[record.selection_no,data.item_name||record.title].filter(Boolean).join('－');

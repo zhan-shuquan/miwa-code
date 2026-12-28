@@ -22,6 +22,8 @@ try{
 
   await f.cycle();
   let d=await detail();
+  // Products ERP already had do not become AIONE work until an employee acts on them here.
+  assert.equal((await f.pool.query("SELECT count(*)::int n FROM work_items WHERE id LIKE 'product-listing:%'")).rows[0].n,0);
   assert.equal(d.stage.step,'美工制作');assert.equal(d.stage.state,'you');assert.equal(d.connection.online,true);
   assert.equal((await send('constructor')).status,400);
   assert.equal((await send('publish',{store:''.padEnd(200,'x')})).status,400);
@@ -111,6 +113,25 @@ try{
   const board=(await me('/listing-flow/board')).body;
   assert.equal(board.items.find(x=>x.id===id).stage.state,'ok');
   assert.ok(board.items.every(x=>x.owner==='86001'));
+  // First live run: the first product acted on is the only one; held products only show their pictures.
+  process.env.AIONE_LISTING_FLOW_PILOT='true';
+  const boss=f.person('86000'),at=n=>'/listing-flow/records/assignment-test-'+n,send2=(n,kind='recheck',payload={})=>me(at(n)+'/commands','POST',{kind,payload,requestKey:randomUUID()});
+  const code=async n=>(await me(at(n))).body.record.data.item_code;
+  process.env.AIONE_LISTING_FLOW_HOLD='other, '+await code(3);
+  assert.match((await send2(3)).body.error,/暂不上架/);
+  assert.equal((await f.pool.query("SELECT count(*)::int n FROM selection_workspace_config WHERE key='listing-pilot'")).rows[0].n,0);
+  assert.equal((await send2(2)).status,202);
+  const refused=await send2(1);assert.equal(refused.status,403);assert.match(refused.body.error,/只开放一个商品/);
+  assert.equal((await me(at(1))).body.trial.canSwitch,false);assert.match((await me(at(1))).body.trial.blocked,/只开放一个商品/);
+  assert.equal((await me(at(1)+'/trial','POST',{})).status,403);
+  assert.equal((await boss(at(1)+'/trial','POST',{})).status,409);await f.cycle();
+  await f.pool.query("UPDATE listing_flow_commands SET status='succeeded' WHERE selection_id='assignment-test-2' AND status IN ('queued','processing')");
+  assert.equal((await boss(at(3)+'/trial','POST',{})).status,409);
+  assert.equal((await boss(at(1)+'/trial','POST',{})).status,200);
+  assert.equal((await send2(2)).status,403);assert.equal((await boss(at(1))).body.trial.canOpen,true);
+  assert.equal((await boss(at(1)+'/trial','POST',{open:true})).status,200);
+  assert.equal((await send2(2)).status,202);assert.equal((await send2(3)).status,403);
+  delete process.env.AIONE_LISTING_FLOW_PILOT;delete process.env.AIONE_LISTING_FLOW_HOLD;
   // The supervised acceptance runner reaches ERP for its one approved product only.
   const {acceptance,guard}=await import('./listing-flow-acceptance.mjs'),scope={itemCode:'REAL1',selectionId:'sel-1'},sent=[];
   assert.equal(guard({action:'command',kind:'design_start',itemCode:'REAL2',selectionId:'sel-1'},scope),false);
@@ -126,4 +147,4 @@ try{
   await g.cycle();assert.equal(sent.some(i=>i.kind==='publish'),false);
   await g.close();
   console.log('listing flow: access, idempotence, pictures, confirmation, publish, write-back and lost replies passed');
-}finally{await f.close();process.exit(process.exitCode||0);}
+}catch(e){console.error(e);process.exitCode=1;}finally{await f.close();process.exit(process.exitCode||0);}

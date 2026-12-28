@@ -2,7 +2,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {fail} from '../services/selection-workspace-contract.js';
 import {uploadPolicy} from '../services/selection-upload-policy.js';
 import {requireSelectionErpWrites,requireSelectionErpRecord,selectionErpWritesEnabled,selectionErpPilot} from '../services/selection-erp-write-policy.js';
-import {listingStage,nextPollSeconds,commandPayload,commandLabel,recordListingWork,syncListingWork,factRows,STEPS} from '../services/listing-flow.js';
+import {listingStage,nextPollSeconds,commandPayload,commandLabel,recordListingWork,syncListingWork,factRows,listingPilot,listingBlock,claimListingPilot,changeListingPilot,STEPS} from '../services/listing-flow.js';
 
 const uuid=v=>/^[a-f0-9-]{36}$/.test(v||'');
 const wrap=fn=>async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');await fn(req,res);}catch(e){next(e);}};
@@ -102,13 +102,14 @@ export function mountListingFlow(router,{pool,tx,row,view,actor,person,admin,con
     const health=await config('listing-connection');
     return {online:!!health&&Date.now()-Date.parse(health.lastSeen)<90000,lastSeen:health?.lastSeen||null};
   };
+  const manager=req=>admin(req.aioneIdentity)||managed(req);
   const present=(r,flow,command)=>{
     const stage=listingStage(r,{state:flow?.state});
     const open=command&&['queued','processing'].includes(command.status);
     return {...stage,...(open?{state:'sys',label:'正在执行：'+commandLabel(command.kind)}:{})};
   };
   router.get('/listing-flow/board',wrap(async(req,res)=>{
-    const all=admin(req.aioneIdentity)||managed(req);
+    const all=manager(req);
     const rows=(await pool.query(`SELECT p.*,${JOB},s.state AS flow_state,s.received_at,
         (SELECT jsonb_build_object('kind',kind,'status',status) FROM listing_flow_commands WHERE selection_id=p.id ORDER BY created_at DESC LIMIT 1) AS last_command,
         (SELECT id FROM selection_workspace_assets WHERE selection_id=p.id AND content_type LIKE 'image/%' ORDER BY position,created_at LIMIT 1) AS cover,
@@ -132,7 +133,11 @@ export function mountListingFlow(router,{pool,tx,row,view,actor,person,admin,con
     const commands=(await pool.query('SELECT id,kind,status,result,actor_id,created_at,updated_at FROM listing_flow_commands WHERE selection_id=$1 ORDER BY created_at DESC LIMIT 30',[r.id])).rows;
     const work=(await pool.query('SELECT id,status,completed_at,result_summary FROM work_items WHERE id=$1',['product-listing:'+r.id])).rows[0]||null;
     const facts=(await pool.query('SELECT rows,version,updated_by AS "updatedBy",updated_at AS "updatedAt" FROM listing_flow_facts WHERE selection_id=$1',[r.id])).rows[0]||{rows:[],version:0};
-    res.json({facts,record:view(r),stage:present(r,flow,commands[0]),state:flow?.state||null,receivedAt:flow?.received_at||null,work,connection:await connection(),
+    const pilot=await listingPilot(pool),held=itemCode(r)?listingBlock(pilot,r,itemCode(r)):null;
+    // Opening needs a verified trial product; switching needs another product that ERP already has.
+    const trial={limited:pilot.limited,current:pilot.selectionId===r.id,blocked:held,canOpen:manager(req)&&pilot.limited&&pilot.verified,
+      canSwitch:manager(req)&&pilot.limited&&!!pilot.selectionId&&pilot.selectionId!==r.id&&!!itemCode(r)&&!listingBlock({limited:false},r,itemCode(r))};
+    res.json({trial,facts,record:view(r),stage:present(r,flow,commands[0]),state:flow?.state||null,receivedAt:flow?.received_at||null,work,connection:await connection(),
       commands:commands.map(j=>({id:j.id,kind:j.kind,label:commandLabel(j.kind),status:j.status,message:j.result?.message||null,...(j.kind==='folder_list'?{files:j.result?.files||null,folder:j.result?.folder||null}:{}),actor:j.actor_id,at:j.created_at,updatedAt:j.updated_at}))});
   }));
   router.post('/listing-flow/records/:id/facts',wrap(async(req,res)=>{
@@ -147,6 +152,16 @@ export function mountListingFlow(router,{pool,tx,row,view,actor,person,admin,con
       await recordListingWork(c,r,{action:'facts',key:String(saved.version),personId:actor(req),summary:'补充商品资料',detail:{rows}});
       return saved;
     }));
+  }));
+  router.post('/listing-flow/records/:id/trial',wrap(async(req,res)=>{
+    if(!manager(req))fail('只有管理员可以调整试运行范围',403);
+    const open=req.body.open===true;
+    await tx(async c=>{
+      const r=await row(req,req.params.id,c,true),code=itemCode(r);
+      if(!open&&(!code||r.archived_at))fail('请先完成商品建档',409);
+      await changeListingPilot(c,{open,record:r,itemCode:code,actorId:actor(req)});
+    });
+    res.json({ok:true});
   }));
   router.post('/listing-flow/records/:id/commands',wrap(async(req,res)=>{
     requireSelectionErpWrites();requireSelectionErpRecord(req.params.id,actor(req));
@@ -164,6 +179,7 @@ export function mountListingFlow(router,{pool,tx,row,view,actor,person,admin,con
       if(prior){if(prior.selection_id!==r.id||prior.kind!==kind)fail('操作标识已用于其他操作',409);return prior;}
       if(r.archived_at)fail('已归档商品不能继续上市操作',409);
       if(!code)fail('请先完成商品建档',409);
+      if(kind!=='folder_list')await claimListingPilot(c,r,code,actor(req));
       // One action per kind at a time: repeated clicks cannot buy or publish twice.
       const open=(await c.query("SELECT id,kind,status,selection_id FROM listing_flow_commands WHERE selection_id=$1 AND kind=$2 AND status IN ('queued','processing') AND payload=$3::jsonb AND $2<>'image_upload'",[r.id,kind,JSON.stringify(payload)])).rows[0];
       if(open)return open;

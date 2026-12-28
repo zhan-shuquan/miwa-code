@@ -36,6 +36,10 @@ export AIONE_AI_IMAGE_QUALITY="medium"
 export AIONE_OPENAI_API_KEY_SECRET="aione-openai-api-key"
 
 export AIONE_GOOGLE_CLIENT_ID="49629089449-5lkfjfnadvq14f9uuid91chqgjjdihmi.apps.googleusercontent.com"
+# First live listing run: one product at a time, zjl400 keeps its pictures and is not listed.
+export AIONE_LISTING_FLOW_PILOT="true"
+export AIONE_LISTING_FLOW_HOLD="zjl400"
+
 export AIONE_PRODUCTION_ORIGIN="https://aione.miwa-happyhouse.com"
 export AIONE_DEV_ORIGIN="https://dev.aione.miwa-happyhouse.com"
 
