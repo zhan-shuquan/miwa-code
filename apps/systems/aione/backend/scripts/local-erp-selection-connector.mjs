@@ -4,6 +4,7 @@ import {processEmployeePermissions} from './employee-permission-writeback.mjs';
 // Local ERP agent: outbound HTTPS on the Windows host, local Docker stdin only.
 // This leaves the existing ERP network guard and all publishing workers untouched.
 import { spawn, execFileSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
 import { connectorTarget, assertContainerTarget } from './erp-connector-target.mjs';
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -47,7 +48,8 @@ async function erp(filename, input, timeoutMs = 60000) {
         target.container,
         "env/bin/python",
         "-c",
-        `import base64; exec(base64.b64decode('${source.toString("base64")}'))`,
+        // Compressed: Windows refuses a command line longer than 32,767 characters.
+        `import base64,gzip; exec(gzip.decompress(base64.b64decode('${gzipSync(source).toString("base64")}')))`,
       ],
       { windowsHide: true },
     );

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {readFile,readdir} from 'node:fs/promises';
+import {gzipSync} from 'node:zlib';
 import {listingFixture} from './listing-flow-fixture.mjs';
+// Bridges travel as one docker argument; Windows allows 32,767 characters per command line.
+for(const name of (await readdir(new URL('.',import.meta.url))).filter(n=>/^erp-.*\.py$/.test(n)))
+  assert.ok(gzipSync(await readFile(new URL(name,import.meta.url))).toString('base64').length<30000,name+' exceeds the Windows command line');
 const f=await listingFixture();
 try{
   const me=f.person('86001'),other=f.person('86002'),id='assignment-test-1',path='/listing-flow/records/'+id;
