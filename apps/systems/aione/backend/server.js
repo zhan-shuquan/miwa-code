@@ -1,5 +1,6 @@
 import {installRequestBodyParsers} from './src/http/request-body.js';
 import {workHomeRelease} from './src/services/work-home-release.js';
+import {workCandidateBoundary} from './src/services/work-candidate-isolation.js';
 import express from "express";
 import pool from "./db.js";
 import coreRouter from "./src/routes/core.js";
@@ -30,6 +31,7 @@ import {createEmployeeAuthAdminRouter} from './src/routes/employee-auth-admin.js
 const app = express();
 
 app.disable("x-powered-by");
+app.use(workCandidateBoundary);
 installRequestBodyParsers(app);
 
 // Local Preview may run the static frontend on :5500 and Backend on :8080.

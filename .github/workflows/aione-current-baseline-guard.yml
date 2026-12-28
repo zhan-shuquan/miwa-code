@@ -69,7 +69,7 @@ jobs:
           test -f infra/gcp/automation/INSTALL_CURRENT_AUTOMATION.sh
           grep -Fq '$AIONE_RUN_SERVICE' infra/gcp/cloudbuild/deploy-current.yaml
           grep -Fq '$AIONE_SQL_INSTANCE' infra/gcp/cloudbuild/deploy-current.yaml
-          grep -Fq -- '--no-traffic' infra/gcp/cloudbuild/work-home-release.py
+          grep -Fq -- '--no-traffic' infra/gcp/cloudbuild/work_candidate.py
           ! grep -Fq 'update-traffic' infra/gcp/cloudbuild/deploy-current.yaml
           grep -Fq 'CANDIDATE ONLY' infra/gcp/cloudbuild/deploy-current.yaml
           python3 -m unittest discover -s tools/aione-release-checks -p 'test_work_home_release.py'
@@ -120,7 +120,7 @@ jobs:
 
           path = Path('infra/gcp/cloudbuild/deploy-current.yaml')
           text = path.read_text(encoding='utf-8')
-          allowed = {'PROJECT_ID', 'SHORT_SHA', 'COMMIT_SHA'}
+          allowed = {'PROJECT_ID', 'SHORT_SHA', 'COMMIT_SHA', '_CANDIDATE_ORIGIN', '_CANDIDATE_EXPIRES'}
           failures = []
           pattern = re.compile(r'(?<!\$)\$(?:\{)?([A-Z][A-Z0-9_]*)')
           for lineno, line in enumerate(text.splitlines(), 1):

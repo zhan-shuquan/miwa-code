@@ -8,7 +8,7 @@ steps:
       - |
         source infra/gcp/cloud-shell/CURRENT_BASELINE.sh
         assert_aione_current_baseline
-        echo "Candidate target: $$AIONE_RUN_SERVICE / $$AIONE_SQL_INSTANCE"
+        echo "Protected production baseline: $$AIONE_RUN_SERVICE / $$AIONE_SQL_INSTANCE"
 
   - name: gcr.io/cloud-builders/docker
     id: build-image
@@ -20,15 +20,22 @@ steps:
 
   - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     id: candidate-only
+    env: ['CANDIDATE_ORIGIN=${_CANDIDATE_ORIGIN}', 'CANDIDATE_EXPIRES=${_CANDIDATE_EXPIRES}']
     entrypoint: bash
     args:
       - -ceu
       - |
         source infra/gcp/cloudbuild/python-runtime.sh
+        test -n "$$CANDIDATE_ORIGIN" && test -n "$$CANDIDATE_EXPIRES"
+        "$$AIONE_DEPLOY_PYTHON" -c 'import json,os; json.dump(dict(origin=os.environ["CANDIDATE_ORIGIN"],expires=os.environ["CANDIDATE_EXPIRES"]),open("/workspace/candidate-config.json","w"))'
         DIGEST="$$(gcloud artifacts docker images describe asia-northeast1-docker.pkg.dev/$PROJECT_ID/aione/aione-backend:main-$SHORT_SHA --format='value(image_summary.fully_qualified_digest)')"
-        "$$AIONE_DEPLOY_PYTHON" infra/gcp/cloudbuild/work-home-release.py candidate --sha="$COMMIT_SHA" --image="$$DIGEST" --manifest=/workspace/release-manifest.json --execute --approved-sha="$COMMIT_SHA"
+        "$$AIONE_DEPLOY_PYTHON" infra/gcp/cloudbuild/work-home-release.py candidate --sha="$COMMIT_SHA" --image="$$DIGEST" --manifest=/workspace/release-manifest.json --candidate-config=/workspace/candidate-config.json --execute --approved-sha="$COMMIT_SHA"
         cat /workspace/release-manifest.json
         echo '[AIONE] CANDIDATE ONLY: traffic unchanged. STOP for business acceptance and separate cutover approval.'
+
+substitutions:
+  _CANDIDATE_ORIGIN: ""
+  _CANDIDATE_EXPIRES: ""
 
 options:
   logging: CLOUD_LOGGING_ONLY

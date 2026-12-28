@@ -1,7 +1,7 @@
 // Server-owned activation. Query strings and browser globals never grant writes.
 export const WORK_HOME_SAFETY_VERSION = 'private-work-v1';
 export function workHomeRelease(env=process.env) {
-  return {enabled:env.AIONE_WORK_HOME_V11_ENABLED==='true',
+  return {isolation:env.AIONE_WORK_CANDIDATE==='true'?'work-candidate-v1':null,enabled:env.AIONE_WORK_HOME_V11_ENABLED==='true',
     attachmentsConfigured:Boolean(env.AIONE_WORK_ATTACHMENT_BUCKET),
     safetyVersion:WORK_HOME_SAFETY_VERSION, releaseCommit:env.AIONE_RELEASE_COMMIT||null, buildCommit:env.AIONE_BUILD_COMMIT||null};
 }

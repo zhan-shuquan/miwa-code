@@ -4,6 +4,7 @@ No action defaults to execution. The manifest/evidence are review artifacts, not
 credentials: IAM and the operator's separate approval remain mandatory.
 """
 import argparse
+from types import SimpleNamespace
 import json
 import re
 import subprocess
@@ -33,8 +34,8 @@ def traffic(s):
     return {t['revisionName']: t['percent'] for t in s['status']['traffic'] if t.get('percent', 0)}
 
 
-def health(url):
-    token = gcloud('auth', 'print-identity-token', '--audiences='+API)
+def health(url, audience=API):
+    token = gcloud('auth', 'print-identity-token', '--audiences='+audience)
     req = urllib.request.Request(url+'/health', headers={'Authorization': 'Bearer '+token})
     with urllib.request.urlopen(req, timeout=30) as response:
         return json.load(response)
@@ -53,6 +54,8 @@ def revision_url(tag):
 
 
 def validate_manifest(m):
+    if m.get('kind') == 'isolated-acceptance-only':
+        raise ValueError('Isolated acceptance cannot authorize production traffic')
     sha = m.get('sha', '')
     if not re.fullmatch('[a-f0-9]{40}', sha):
         raise ValueError('Full commit SHA required')
@@ -80,49 +83,14 @@ def verify_revision(item, m, enabled):
         raise ValueError('Tag moved to a different revision')
 
 
-def candidate(sha, image, output):
-    if not re.fullmatch('[a-f0-9]{40}', sha) or not re.fullmatch(re.escape(IMAGE)+'[a-f0-9]{64}', image):
-        raise ValueError('Exact SHA and immutable digest required')
-    before = service()
-    previous = traffic(before)
-    if sum(previous.values()) != 100:
-        raise ValueError('Unexpected serving traffic')
-    expected_schema = sorted(Path('data-code/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql'))[-1].name[:4]
-    h = health(API)
-    if h.get('ok') is not True or h.get('database') != 'connected' or str((h.get('latestMigration') or {}).get('version')) != expected_schema:
-        raise ValueError('CURRENT health/schema mismatch: separate migration review required')
-    # No migration is run. Probe with the real runtime identity, before deploying.
-    connection = 'miwa-aione:asia-northeast1:aione-pg-dev'
-    gcloud('run', 'jobs', 'deploy', 'aione-db-preflight-current', '--region='+REGION,
-           '--image='+image, '--service-account='+SA, '--set-cloudsql-instances='+connection,
-           '--set-env-vars=DB_USER=aione_app,DB_NAME=aione,INSTANCE_UNIX_SOCKET=/cloudsql/'+connection+',NODE_ENV=production,AIONE_ALLOW_PREVIEW_ACTOR=false,AIONE_ALLOW_SYSTEM_WRITES=false',
-           '--set-secrets=DB_PASS=aione-db-password-dev:latest', '--command=npm', '--args=run,db:preflight,--,--strict',
-           '--tasks=1', '--max-retries=0', '--task-timeout=10m', '--quiet')
-    gcloud('run', 'jobs', 'execute', 'aione-db-preflight-current', '--region='+REGION, '--wait')
-    gcloud('run', 'jobs', 'deploy', 'aione-work-attachment-probe', '--region='+REGION,
-           '--image='+image, '--service-account='+SA,
-           '--set-env-vars=NODE_ENV=production,AIONE_RELEASE_COMMIT='+sha+',AIONE_WORK_ATTACHMENT_BUCKET='+BUCKET,
-           '--command=node', '--args=scripts/probe-work-attachment-storage.mjs',
-           '--tasks=1', '--max-retries=0', '--task-timeout=120s', '--quiet')
-    gcloud('run', 'jobs', 'execute', 'aione-work-attachment-probe', '--region='+REGION, '--wait')
-    result = dict(sha=sha, image=image, service=SERVICE, project=PROJECT, previousTraffic=previous)
-    # Same reviewed binary with V1.1 writes OFF is the safe fallback. Never
-    # automatically return to the old binary lacking private-work read guards.
-    for key, enabled in [('fallback', False), ('candidate', True)]:
-        tag = ('candidate-' if enabled else 'safe-')+sha[:12]
-        gcloud('run', 'deploy', SERVICE, '--region='+REGION, '--image='+image,
-               '--service-account='+SA, '--no-allow-unauthenticated', '--no-traffic', '--tag='+tag,
-               '--update-env-vars=AIONE_RELEASE_COMMIT='+sha+',AIONE_WORK_HOME_V11_ENABLED='+str(enabled).lower()+',AIONE_WORK_ATTACHMENT_BUCKET='+BUCKET,
-               '--quiet')
-        after = service()
-        if traffic(after) != previous:
-            raise ValueError('Serving traffic changed during candidate preparation: STOP')
-        revision = next(t['revisionName'] for t in after['status']['traffic'] if t.get('tag') == tag)
-        result[key] = dict(tag=tag, revision=revision)
-        verify_revision(result[key], result, enabled)
-    validate_manifest(result)
-    Path(output).write_text(json.dumps(result, indent=2)+'\n', encoding='utf-8')
-    print('Candidate + safe fallback ready at 0% traffic. STOP for business acceptance; no cutover.')
+def candidate(sha, image, output, config=None):
+    if config is None:
+        raise ValueError('Explicit isolated candidate config required')
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('work_candidate', Path(__file__).with_name('work_candidate.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.prepare(SimpleNamespace(**{k:globals()[k] for k in ['gcloud','service','traffic','health','validate_health','IMAGE','PROJECT','REGION']}), sha, image, output, config)
 
 
 CHECKS = ['desktopAB', 'privatePermissions', 'attachmentBytes', 'retryRecovery',
@@ -190,6 +158,7 @@ def main():
     p.add_argument('action', choices=['candidate', 'cutover', 'rollback'])
     p.add_argument('--sha', required=True)
     p.add_argument('--image')
+    p.add_argument('--candidate-config')
     p.add_argument('--manifest', default='release-manifest.json')
     p.add_argument('--evidence')
     p.add_argument('--execute', action='store_true')
@@ -200,7 +169,8 @@ def main():
     if a.approved_sha != a.sha:
         p.error('Execution requires separate operator approval of this exact SHA')
     if a.action == 'candidate':
-        candidate(a.sha, a.image or '', a.manifest)
+        if not a.candidate_config: p.error('Candidate config required')
+        candidate(a.sha, a.image or '', a.manifest, json.loads(Path(a.candidate_config).read_text(encoding='utf-8')))
     else:
         m = json.loads(Path(a.manifest).read_text(encoding='utf-8'))
         if validate_manifest(m) != a.sha:

@@ -5,5 +5,6 @@ export function workHomeReleaseTarget(env) {
   if(!sha)return null;
   if(env.VERCEL_ENV!=='production'||!/^[a-f0-9]{40}$/.test(sha)||sha!==env.VERCEL_GIT_COMMIT_SHA)
     throw new Error('work_home_release_pair_mismatch');
-  return {sha,url:`https://candidate-${sha.slice(0,12)}---aione-backend-current-jjlnxogxta-an.a.run.app`};
+  const audience='https://aione-work-candidate-jjlnxogxta-an.a.run.app';
+  return {sha,audience,url:`https://candidate-${sha.slice(0,12)}---aione-work-candidate-jjlnxogxta-an.a.run.app`};
 }

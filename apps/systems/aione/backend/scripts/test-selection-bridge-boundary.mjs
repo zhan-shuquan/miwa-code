@@ -5,12 +5,13 @@ import {readFile} from 'node:fs/promises';
 import {Readable,Writable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import vm from 'node:vm';
+import {timingSafeEqual} from 'node:crypto';
 const bridgeSource=await readFile(new URL('../../api/aione-bridge.js',import.meta.url),'utf8');
 const boundarySource=await readFile(new URL('../../api/selection-deployment-boundary.js',import.meta.url),'utf8');
 async function execute(deployment,path,upstreamStatus=200,request={}){
   const calls=[];let upstreamEnded=false,forwardedBeforeEnd=false;
   const token='test.'+Buffer.from(JSON.stringify({iss:'https://oidc.vercel.com',exp:Math.floor(Date.now()/1000)+600})).toString('base64url')+'.test';
-  const context=vm.createContext({Buffer,URL,Headers,Readable,console:{warn(){},error(){}},process:{env:{VERCEL_ENV:deployment,VERCEL_GIT_COMMIT_REF:request.branch||'',GCP_PROJECT_NUMBER:'test',GCP_SERVICE_ACCOUNT_EMAIL:'test@example.invalid',GCP_WORKLOAD_IDENTITY_POOL_ID:'test',GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID:'test',AIONE_SELECTION_CANDIDATE_BACKEND_URL:'https://aione-acceptance-api-jjlnxogxta-an.a.run.app'}},fetch:async(url,options)=>{
+  const context=vm.createContext({Buffer,URL,Headers,Readable,console:{warn(){},error(){}},process:{env:{VERCEL_ENV:deployment,VERCEL_GIT_COMMIT_REF:request.branch||'',GCP_PROJECT_NUMBER:'test',GCP_SERVICE_ACCOUNT_EMAIL:'test@example.invalid',GCP_WORKLOAD_IDENTITY_POOL_ID:'test',GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID:'test',AIONE_SELECTION_CANDIDATE_BACKEND_URL:'https://aione-acceptance-api-jjlnxogxta-an.a.run.app',...request.env}},fetch:async(url,options)=>{
     calls.push({url,options});
     if(String(url).startsWith('https://sts.googleapis.com/'))return Response.json({access_token:'synthetic'});
     if(String(url).startsWith('https://iamcredentials.googleapis.com/'))return Response.json({token});
@@ -28,6 +29,8 @@ async function execute(deployment,path,upstreamStatus=200,request={}){
     if(name==='./selection-deployment-boundary.js')return boundary;
     if(name==='./work-home-preview-boundary.js')return workBoundary;
     if(name==='./work-home-release-target.js')return new vm.SourceTextModule(await readFile(new URL('../../api/work-home-release-target.js',import.meta.url),'utf8'),{context});
+    if(name==='./work-candidate-access.js')return new vm.SourceTextModule(await readFile(new URL('../../api/work-candidate-access.js',import.meta.url),'utf8'),{context});
+    if(name==='node:crypto')return new vm.SyntheticModule(['timingSafeEqual'],function(){this.setExport('timingSafeEqual',timingSafeEqual);},{context});
     if(name==='./realtime-acceptance-boundary.js')return realtimeBoundary;
     if(name==='node:stream/promises')return new vm.SyntheticModule(['pipeline'],function(){this.setExport('pipeline',pipeline);},{context});
     if(name==='node:stream')return new vm.SyntheticModule(['Readable'],function(){this.setExport('Readable',Readable);},{context});
@@ -45,6 +48,18 @@ async function execute(deployment,path,upstreamStatus=200,request={}){
   return {status:response.statusCode,body:request.stream?Buffer.concat(chunks).toString():JSON.parse(Buffer.concat(chunks).toString()),calls,headers,flushed,firstWrite,forwardedBeforeEnd};
 }
 const preview=await execute('preview','v1/selection-runtime');
+const workToken='synthetic-candidate-only-'.repeat(3),workSha='a'.repeat(40);
+const workEnv={AIONE_WORK_CANDIDATE:'true',AIONE_RELEASE_CANDIDATE_SHA:workSha,VERCEL_GIT_COMMIT_SHA:workSha,AIONE_CANDIDATE_ACCESS_TOKEN:workToken,AIONE_CANDIDATE_ACCESS_EXPIRES:new Date(Date.now()+3600000).toISOString()};
+const workRequest={env:workEnv,headers:{authorization:'Basic '+Buffer.from('candidate:'+workToken).toString('base64')},isolation:'work-candidate-v1'};
+const deniedWork=await execute('production','v1/work-home',200,{env:workEnv});assert.equal(deniedWork.status,401);assert.equal(deniedWork.calls.length,0);
+const isolatedWork=await execute('production','v1/work-home',200,workRequest);assert.equal(isolatedWork.status,200);
+assert.match(isolatedWork.calls.at(-1).url,/candidate-aaaaaaaaaaaa---aione-work-candidate/);
+assert.equal(isolatedWork.calls.at(-1).options.headers.get('authorization'),null);
+assert.equal(isolatedWork.calls.at(-1).options.headers.get('x-aione-work-candidate-access'),workToken);
+assert.equal(JSON.parse(isolatedWork.calls[1].options.body).audience,'https://aione-work-candidate-jjlnxogxta-an.a.run.app');
+assert.equal((await execute('production','v1/work-home',200,{...workRequest,isolation:''})).status,502);
+assert.equal((await execute('production','v1/selection-candidate/mode',200,workRequest)).status,403);
+console.log('PASS candidate bridge: gate before transport, dedicated audience/target, no credential passthrough, isolation marker required, alternate upstream denied');
 assert.equal(preview.status,200);assert.equal(preview.body.mode,'candidate');assert.equal(preview.body.isolated,true);assert.equal(preview.headers['cache-control'],'no-store');
 assert.equal(preview.calls.at(-1).url,'https://aione-acceptance-api-jjlnxogxta-an.a.run.app/api/v1/selection-candidate/mode');
 for(const status of [401,403,503]){const r=await execute('preview','v1/selection-runtime',status);assert.equal(r.status,status);assert.equal(r.body.error,'upstream_auth_or_config_error');}

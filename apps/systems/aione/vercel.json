@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "proxy": {"entrypoint": "proxy.js"},
   "git": {
     "deploymentEnabled": {
       "main": false

@@ -1,8 +1,10 @@
 import pg from "pg";
+import {assertWorkCandidateConfig} from './src/services/work-candidate-isolation.js';
 
 const { Pool } = pg;
 
 function buildPoolConfig() {
+  assertWorkCandidateConfig();
   if (process.env.DATABASE_URL) {
     return {
       connectionString: process.env.DATABASE_URL,

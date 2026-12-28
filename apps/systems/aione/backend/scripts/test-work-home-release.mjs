@@ -13,7 +13,7 @@ for(const env of [
   {VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_SHA:sha},
   {VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:'b'.repeat(40)},
 ])assert.throws(()=>workHomeReleaseTarget({...env,AIONE_RELEASE_CANDIDATE_SHA:sha}));
-assert.match(workHomeReleaseTarget({VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:sha,AIONE_RELEASE_CANDIDATE_SHA:sha}).url,/^https:\/\/candidate-aaaaaaaaaaaa---aione-backend-current/);
+assert.match(workHomeReleaseTarget({VERCEL_ENV:'production',VERCEL_GIT_COMMIT_SHA:sha,AIONE_RELEASE_CANDIDATE_SHA:sha}).url,/^https:\/\/candidate-aaaaaaaaaaaa---aione-work-candidate/);
 const f=await workHomeFixture();
 const call=async(path,body,method='POST',actor='release-owner')=>{
  const r=await fetch(f.base+'/api/v1'+path,{method:body===undefined?'GET':method,headers:{'Content-Type':'application/json','x-test-person':actor},...(body===undefined?{}:{body:JSON.stringify(body)})});

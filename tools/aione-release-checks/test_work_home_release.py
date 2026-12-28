@@ -81,19 +81,47 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):r.candidate(SHA,MANIFEST['image'],'unused.json')
             g.assert_not_called()
 
-    def test_candidate_only_no_traffic_mutation_and_no_migration(self):
-        calls=[]
-        def cloud(*args): calls.append(args); return ''
-        states=[state(MANIFEST['previousTraffic'])]
-        for key in ['fallback','candidate']:
-            s=state(MANIFEST['previousTraffic']);s['status']['traffic'].append(dict(tag=MANIFEST[key]['tag'],revisionName=MANIFEST[key]['revision'],percent=0));states.append(s)
+    def test_isolated_manifest_cannot_cutover_or_rollback(self):
+        m={**MANIFEST,'kind':'isolated-acceptance-only'}
+        with patch.object(r,'gcloud') as g:
+            for action in [lambda:r.cutover(m,EVIDENCE),lambda:r.rollback(m)]:
+                with self.assertRaisesRegex(ValueError,'Isolated acceptance'): action()
+            g.assert_not_called()
+
+    def test_candidate_uses_only_dedicated_resources(self):
+        from datetime import datetime,timedelta,timezone
+        config=dict(origin='https://reviewed-candidate.vercel.app',expires=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat())
+        calls=[];current_tag=''; enabled=False
         version=sorted(Path('data-code/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql'))[-1].name[:4]
-        with tempfile.TemporaryDirectory() as d,patch.object(r,'service',side_effect=states),patch.object(r,'health',return_value=dict(ok=True,database='connected',latestMigration=dict(version=version))),patch.object(r,'verify_revision'),patch.object(r,'gcloud',side_effect=cloud):
-            out=Path(d)/'manifest.json';r.candidate(SHA,MANIFEST['image'],out)
-            self.assertEqual(json.loads(out.read_text())['previousTraffic'],MANIFEST['previousTraffic'])
-        self.assertFalse(any('update-traffic' in a or '--args=run,db:migrate' in a for a in calls))
+        def cloud(*args):
+            nonlocal current_tag,enabled
+            calls.append(args)
+            if args[:3]==('sql','instances','describe'):return json.dumps(dict(connectionName='miwa-aione:asia-northeast1:aione-work-candidate',state='RUNNABLE'))
+            if args[:3]==('run','services','get-iam-policy'):return '{"bindings":[]}'
+            if args[:2]==('run','deploy'):
+                current_tag=next(a.split('=',1)[1] for a in args if a.startswith('--tag='));enabled=current_tag.startswith('candidate-')
+            if args[:3]==('run','services','describe'):return json.dumps(dict(status=dict(url='https://aione-work-candidate-jjlnxogxta-an.a.run.app',traffic=[dict(tag=current_tag,revisionName='aione-work-candidate-001')]) ))
+            if args[:3]==('run','revisions','describe'):return json.dumps(dict(status=dict(imageDigest=MANIFEST['image']),spec=dict(serviceAccountName='aione-work-candidate@miwa-aione.iam.gserviceaccount.com',containers=[dict(env=[dict(name='DB_NAME',value='aione_work_candidate'),dict(name='INSTANCE_UNIX_SOCKET',value='/cloudsql/miwa-aione:asia-northeast1:aione-work-candidate'),dict(name='DB_PASS',valueFrom=dict(secretKeyRef=dict(name='aione-work-candidate-db-password')))])])))
+            return ''
+        def health(*args,**kwargs):
+            h=healthy(enabled);h['release'].update(isolation='work-candidate-v1',revision='aione-work-candidate-001');h['latestMigration']=dict(version=version);return h
+        with tempfile.TemporaryDirectory() as d,patch.object(r,'service',return_value=state(MANIFEST['previousTraffic'])),patch.object(r,'health',side_effect=health),patch.object(r,'gcloud',side_effect=cloud):
+            out=Path(d)/'manifest.json';r.candidate(SHA,MANIFEST['image'],out,config)
+            m=json.loads(out.read_text());self.assertEqual(m['kind'],'isolated-acceptance-only');self.assertEqual(m['database'],'aione_work_candidate')
+        mutations=[a for a in calls if 'deploy' in a or 'execute' in a]
+        self.assertTrue(mutations)
+        for args in mutations:
+            command=' '.join(args)
+            for forbidden in ['aione-pg-dev','aione-db-password-dev','aione-runtime@','aione-backend-current','db:migrate','update-traffic','--update-env-vars']:
+                self.assertNotIn(forbidden,command)
         deploys=[a for a in calls if a[:2]==('run','deploy')]
-        self.assertEqual(len(deploys),2);self.assertTrue(all('--no-traffic' in a for a in deploys))
+        self.assertEqual(len(deploys),2);self.assertTrue(all('--no-traffic' in a and '--no-allow-unauthenticated' in a for a in deploys))
+
+    def test_invalid_candidate_config_has_no_cloud_calls(self):
+        for c in [{},dict(origin='https://aione.miwa-happyhouse.com',expires='2099-01-01T00:00:00Z'),dict(origin='https://x.vercel.app',expires='2020-01-01T00:00:00Z')]:
+            with patch.object(r,'gcloud') as g:
+                with self.assertRaises(ValueError):r.candidate(SHA,MANIFEST['image'],'unused.json',c)
+                g.assert_not_called()
 
 
 if __name__=='__main__':unittest.main()
