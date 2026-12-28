@@ -32,6 +32,8 @@ export function workCandidateBoundary(req,res,next,env=process.env) {
   if(req.path==='/health')return next(); // Cloud Run IAM still required.
   const a=Buffer.from(String(req.get('x-aione-work-candidate-access')||'')),b=Buffer.from(env.AIONE_CANDIDATE_ACCESS_TOKEN);
   if(Date.parse(env.AIONE_CANDIDATE_ACCESS_EXPIRES)<=Date.now()||a.length!==b.length||!timingSafeEqual(a,b))return res.status(403).json({error:'candidate_access_denied'});
+  // Reuse the verified Google login handler; binding/admin endpoints remain denied.
+  if(req.path==='/api/v1/auth/google' && req.method==='POST')return next();
   // No ERP, outbound integration, invitations, admin, AI or alternate candidate routes.
   if(!/^\/api\/v1\/(?:auth\/(?:login|logout|session|profile|change-password)|me(?:\/[^?]*)?|work-home(?:\/[^?]*)?|work-items(?:\/[^?]*)?|work-evidence|work-sessions|work-statistics|results|business-homes|business-projects)$/.test(req.path))return res.status(403).json({error:'candidate_route_denied'});
   next(); // Existing server-side employee auth and object authorization still apply.

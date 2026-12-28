@@ -41,6 +41,11 @@ try{
  assert.equal((await fetch(base+'/api/v1/work-home')).status,403);
  for(const path of ['/api/v1/integrations/rakuten','/api/v1/employee-auth-admin','/api/v1/selection-candidate/mode','/api/v1/ai-secretary'])assert.equal((await fetch(base+path,{headers:{'x-aione-work-candidate-access':token}})).status,403);
  assert.equal(reached,0);
+ assert.equal((await fetch(base+'/api/v1/auth/google',{method:'POST'})).status,403);
+ assert.equal((await fetch(base+'/api/v1/auth/google',{headers:{'x-aione-work-candidate-access':token}})).status,403);
+ for(const path of ['/api/v1/auth/google-bind','/api/v1/auth/google/extra'])assert.equal((await fetch(base+path,{method:'POST',headers:{'x-aione-work-candidate-access':token}})).status,403);
+ assert.equal((await fetch(base+'/api/v1/auth/google',{method:'POST',headers:{'x-aione-work-candidate-access':token}})).status,200);
+ assert.equal(reached,1);
  for(const path of ['/api/v1/auth/login','/api/v1/work-home','/api/v1/work-home/id/evidence'])assert.equal((await fetch(base+path,{headers:{'x-aione-work-candidate-access':token}})).status,200);
  env.AIONE_CANDIDATE_ACCESS_EXPIRES='2020-01-01';assert.equal((await fetch(base+'/api/v1/work-home',{headers:{'x-aione-work-candidate-access':token}})).status,403);
 }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
