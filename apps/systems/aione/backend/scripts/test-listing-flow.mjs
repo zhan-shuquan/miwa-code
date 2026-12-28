@@ -53,10 +53,32 @@ try{
   assert.equal(d.commands[0].status,'failed');assert.match(d.commands[0].message,/已有更新/);assert.equal(d.stage.step,'图片确认');
   assert.equal(d.state.cards.find(c=>c.type==='main').manual,true);
 
+  // One picture is corrected on the page; a renamed option with its old picture blocks confirmation.
+  const others=c=>d.state.cards.filter(x=>x.slot!==c.slot).map(x=>x.asset).join(),blue=d.state.cards.find(c=>c.type==='sku'),kept=others(blue);
+  for(const bad of [{items:[]},{items:[{asset:blue.asset,instruction:'短'}]},{items:[{asset:blue.asset,instruction:'按原图还原颜色',label:'一\n二'}]}])assert.equal((await send('image_revise',bad)).status,400);
+  await send('image_revise',{items:[{asset:blue.asset,instruction:'前框按供应商原图还原',label:'ネイビー'}]});await f.cycle();await sync();d=await detail();
+  const navy=d.state.cards.find(c=>c.slot===blue.slot);
+  assert.notEqual(navy.asset,blue.asset);assert.equal(navy.option,'ネイビー');assert.equal(others(navy),kept);assert.equal(navy.versions[1].asset,blue.asset);
+  assert.equal((await me(`${path}/images/${navy.sources[0].asset}?sha256=${navy.sources[0].sha256}`)).status,202);
+  await send('option_rename',{asset:navy.asset,label:'ブラック'});await f.cycle();await sync();d=await detail();
+  assert.equal(d.state.cards.find(c=>c.slot===blue.slot).stale,true);
+  await send('image_upload',{replaces:navy.asset,label:'ブラック'},{file:{filename:'x.jpg',base64:shown.body.base64}});await f.cycle();await sync();d=await detail();
+  assert.equal(d.state.cards.find(c=>c.slot===blue.slot).stale,false);
+
+  // Product facts: versioned, private to the record, and audited under the employee's name.
+  const facts=(rows,version,who=me)=>who(path+'/facts','POST',{rows,version});
+  assert.equal((await facts([{label:'サイズ',value:'約10cm'}],0,other)).status,404);
+  assert.deepEqual((await facts([{label:'サイズ',value:'約10cm'},{label:'素材',value:' '}],0)).body,{rows:[{label:'サイズ',value:'約10cm'}],version:1});
+  assert.equal((await facts([],0)).status,409);assert.equal((await facts([{label:'a',value:'1'},{label:'a',value:'2'}],1)).status,400);
+  assert.equal((await detail()).facts.version,1);
+
   // Confirming pictures prepares the listing but never publishes it.
   await send('confirm_images',{images:d.state.cards.map(c=>({asset:c.asset,sha256:c.sha256}))});await f.cycle();await f.erp.work();await sync();d=await detail();
   assert.equal(d.stage.label,'预检通过，等你上架');assert.equal(d.state.listing.publishAuthorized,false);assert.equal(d.work.status,'in_progress');
   assert.equal(f.erp.calls.filter(c=>c.kind==='publish').length,0);
+
+  await send('save_attributes',{modified:d.state.modified,rows:[{row:'a2',value:'ブルー'}]});await f.cycle();await sync();d=await detail();
+  assert.equal(d.state.attributes.find(a=>a.row==='a2').value,'ブルー');
 
   await send('publish',{store:d.state.listing.store});await f.cycle();await sync();
   assert.equal((await detail()).stage.state,'sys');

@@ -62,6 +62,7 @@ export function nextPollSeconds(stage){
 const text=(v,max,name)=>{if(typeof v!=='string'||v.length>max)fail(name+'无效');return v;};
 const asset=v=>{if(typeof v!=='string'||!/^[\w-]{1,140}$/.test(v))fail('图片标识无效');return v;};
 const sha=v=>{if(!/^[a-f0-9]{64}$/.test(v||''))fail('图片版本无效');return v;};
+const optionName=v=>{const label=v===undefined?'':text(v,32,'日文规格名').trim();if(/[\r\n]/.test(label))fail('规格名只能填写一行');return label?{label}:{};};
 function newImage(p){
   if(!IMAGE_TYPES.includes(p.imageType))fail('请选择图片用途');
   return {imageType:p.imageType,...(p.subtype?{subtype:text(p.subtype,60,'详情用途')}:{}),...(p.sku?{sku:text(p.sku,140,'SKU')}:{}),...(p.label?{label:text(p.label,200,'日文规格名')}:{})};
@@ -71,7 +72,21 @@ const PAYLOADS={
   design_start:p=>p.supplement===undefined?{}:{supplement:text(p.supplement,20000,'补充资料')},
   design_pause:()=>({}),
   design_remake:p=>{if(!/^(?:\d{2}|c\d{2}|ma)$/.test(p.slot||''))fail('图片位置无效');return {slot:p.slot};},
-  image_upload:p=>p.replaces?{replaces:asset(p.replaces)}:newImage(p),
+  // Remake named pictures with a stated correction and, for a SKU picture, a new option name.
+  image_revise:p=>{
+    if(!Array.isArray(p.items)||!p.items.length||p.items.length>5)fail('每次请选择1至5张图片修改');
+    if(new Set(p.items.map(i=>i.asset)).size!==p.items.length)fail('同一张图片不能重复提交');
+    return {items:p.items.map(i=>{
+      const instruction=text(i.instruction,500,'修改要求').trim();if(instruction.length<5)fail('请写明要修改什么（5至500字）');
+      return {asset:asset(i.asset),instruction,...optionName(i.label)};
+    })};
+  },
+  option_rename:p=>{const label=optionName(p.label);if(!label.label)fail('请填写日文规格名');return {asset:asset(p.asset),...label};},
+  save_attributes:p=>{
+    if(!Array.isArray(p.rows)||!p.rows.length||p.rows.length>200)fail('没有要保存的商品属性');
+    return {modified:text(p.modified,40,'商品版本'),rows:p.rows.map(r=>({row:text(r.row,140,'属性'),value:text(r.value,500,'属性值').trim()}))};
+  },
+  image_upload:p=>p.replaces?{replaces:asset(p.replaces),...optionName(p.label)}:newImage(p),
   folder_list:()=>({}),
   folder_import:p=>{
     if(!Array.isArray(p.files)||!p.files.length||p.files.length>120)fail('请选择要接收的图片');
@@ -105,9 +120,17 @@ export function commandPayload(kind,payload={}){
   return PAYLOADS[kind](payload);
 }
 
-const LABELS={design_start:'启动AI美工',design_pause:'暂停AI美工',design_remake:'重做图片',image_upload:'提交人工图片',folder_import:'接收文件夹成品',
+const LABELS={design_start:'启动AI美工',design_pause:'暂停AI美工',design_remake:'重新生成图片',image_revise:'按要求重新生成图片',option_rename:'修改日文规格名',save_attributes:'填写楽天商品属性',image_upload:'提交人工图片',folder_import:'接收文件夹成品',
   image_review:'审核图片',image_restore:'恢复图片版本',confirm_images:'确认美工成果',save_copy:'修改上架文案',save_prices:'确认SKU售价',recheck:'重新预检上架资料',publish:'提交楽天上架'};
 export const commandLabel=kind=>LABELS[kind]||kind;
+
+/** Employee-supplied facts shown to shoppers. Values are kept exactly as written. */
+export function factRows(rows){
+  if(!Array.isArray(rows)||rows.length>30)fail('商品资料无效');
+  const out=rows.map(r=>({label:text(r?.label,40,'资料名称').trim(),value:text(r?.value,500,'资料内容').trim()})).filter(r=>r.label&&r.value);
+  if(new Set(out.map(r=>r.label)).size!==out.length)fail('资料名称不能重复');
+  return out;
+}
 
 const evidenceId=(...parts)=>'listing-work:'+createHash('sha256').update(parts.join('\0')).digest('hex');
 export async function recordListingWork(c,record,{action,key,personId=null,result='completed',summary,uri=null,detail={}}){

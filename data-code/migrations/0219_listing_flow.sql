@@ -43,4 +43,13 @@ CREATE TABLE IF NOT EXISTS public.listing_flow_images (
   expires_at timestamptz NOT NULL DEFAULT now()+interval '12 hours',
   UNIQUE(item_code,asset_id,sha256)
 );
+-- Facts employees add for the page (size, material, contents...). They become part of the
+-- product description in ERP through the normal copy command; ERP stays the authority.
+CREATE TABLE IF NOT EXISTS public.listing_flow_facts (
+  selection_id text PRIMARY KEY REFERENCES public.product_opportunities(id) ON DELETE CASCADE,
+  rows jsonb NOT NULL DEFAULT '[]'::jsonb,
+  version integer NOT NULL DEFAULT 1,
+  updated_by text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 COMMIT;

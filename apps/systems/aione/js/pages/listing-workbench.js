@@ -84,7 +84,7 @@ export function mountListingWorkbench(host,{open=null}={}){
   }
   async function choose(id){
     if(id===ui.sel&&!ui.batch)return;
-    ui.sel=id;ui.batch=false;detail=null;talk=null;ui.edit={};ui.files=null;panelHtml='';draw();
+    ui.sel=id;ui.batch=false;detail=null;if(viewer.open)viewer.close();talk=null;ui.edit={};ui.files=null;panelHtml='';draw();
     await loadDetail();if(ui.aid==='talk')await loadTalk();draw();
   }
   const command=async(kind,payload={},file,id=ui.sel)=>{
@@ -92,6 +92,32 @@ export function mountListingWorkbench(host,{open=null}={}){
     clearTimeout(timer);timer=setTimeout(tick,1500);return r;
   };
   const loadTalk=async()=>{const id=ui.sel;const t=await api('/pool/records/'+encodeURIComponent(id)+'/interactions').catch(()=>null);if(id===ui.sel)talk=t;};
+
+  // ---- picture viewer: compare with the supplier's original, then correct it on the spot ----
+  const viewer=document.createElement('dialog');viewer.className='lw-dialog';viewer.setAttribute('aria-label','图片对照与修改');host.firstElementChild.append(viewer);
+  let viewSlot='';
+  viewer.addEventListener('close',()=>{viewSlot='';viewer.replaceChildren();});
+  viewer.addEventListener('keydown',ev=>{if(/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName))return;const b=viewer.querySelector(ev.key==='ArrowLeft'?'[data-dir=prev]':ev.key==='ArrowRight'?'[data-dir=next]':'#none');if(b){ev.preventDefault();b.click();}});
+  const openViewer=body=>{viewer.innerHTML=body;if(!viewer.open)viewer.showModal();};
+  const cardAt=slot=>{const c=detail?.state?.cards.find(c=>c.slot===slot);if(!c)throw Error('图片已有变化，请重新打开');return c;};
+  const renamed=c=>{const v=(ui.edit['l:'+c.asset]??'').trim();return c.type==='sku'&&v&&v!==(c.option||'')?v:'';};
+  const settle=c=>{delete ui.edit['i:'+c.asset];delete ui.edit['l:'+c.asset];viewer.close();};
+  function showCard(slot){
+    const e=detail.state,cards=Object.keys(TYPES).flatMap(t=>e.cards.filter(c=>c.type===t)),n=cards.findIndex(c=>c.slot===slot);if(n<0)return;
+    const c=cards[n],editable=detail.stage.index===7&&detail.stage.state!=='sys'&&!detail.record.archived;
+    const others=[...(c.sources||[]).map((v,i)=>({key:'s'+i,name:'供应商原图'+(c.sources.length>1?' '+(i+1):''),...v})),...c.versions.slice(1).map((v,i)=>({key:'v'+i,name:'历史版本 '+v.at.slice(5,16),old:true,...v}))];
+    const right=others.find(o=>o.key===ui.against)||others[0];
+    viewSlot=slot;
+    const nav=(dir,label,to)=>act('step',label,'',`data-dir="${dir}" data-slot="${esc(cards[to]?.slot||'')}"`,!cards[to]);
+    openViewer(`<div class="row"><h2 class="push">${esc(TYPES[c.type])}${c.sku?'：'+esc(spec(e,c.sku)):c.subtype||c.topic?'：'+esc(c.subtype||c.topic):''} <small>${n+1} / ${cards.length} · ${esc(c.filename)}</small></h2>${nav('prev','上一张',n-1)}${nav('next','下一张',n+1)}${act('closeView','关闭')}</div>
+      <div class="lw-pair"><figure><figcaption>当前图片 · ${c.manual?'人工':'AI'} · ${esc(c.approved?'已确认':c.review)}</figcaption>${picture(ui.sel,c.asset,c.sha256,'当前图片')}</figure>
+      ${right?`<figure><figcaption>${others.length>1?`<select data-change="against" aria-label="对照图片">${others.map(o=>`<option value="${o.key}" ${o===right?'selected':''}>${esc(o.name)}</option>`).join('')}</select>`:esc(right.name)}</figcaption>${picture(ui.sel,right.asset,right.sha256,right.name)}</figure>`:'<p class="mute">没有可对照的原图或历史版本。</p>'}</div>
+      ${c.stale?note('bad','规格名已修改，但这张图片还是修改前的。请重新生成、替换图片，或改回规格名。'):''}
+      ${editable?`${c.renamable?`<label class="lw-field"><span>日文规格名（楽天选项名，也印在图上）</span><input data-edit="l:${esc(c.asset)}" lang="ja" maxlength="32" value="${esc(ui.edit['l:'+c.asset]??c.option??'')}"></label>`:''}
+      ${c.revisable?`<label class="lw-field"><span>修改要求（留空则按原要求重做）</span><textarea rows="2" maxlength="500" data-edit="i:${esc(c.asset)}" placeholder="例：前框是不透明的近黑色，后侧一层是透明材质，按供应商原图还原">${esc(ui.edit['i:'+c.asset]||'')}</textarea></label>`:'<p class="mute">这张图片不是AI制作的，请上传替换。</p>'}
+      <div class="row">${c.revisable?act('regenerate','重新生成这一张','go','',busyWith('image_revise','design_remake')):''}<label class="btn">上传替换<input class="hide" type="file" accept="image/jpeg,image/png,image/webp" data-file="replace" data-asset="${esc(c.asset)}"></label>${c.type==='sku'&&c.renamable?act('rename','只改规格名，不改图片'):''}${right?.old?act('restore','恢复右侧版本','',`data-asset="${esc(c.asset)}" data-v="${esc(right.asset)}"`):''}${c.revisable?'<small>重新生成会产生一张图的AI费用，旧图保留。</small>':''}</div>`:''}`);
+    fill(viewer);
+  }
 
   // ---- list ----
   function drawTop(){
@@ -117,13 +143,13 @@ export function mountListingWorkbench(host,{open=null}={}){
   const failed=(...kinds)=>{const c=detail.commands.find(c=>kinds.includes(c.kind));return c&&['failed','unknown'].includes(c.status)?note('bad',c.message):'';};
   const skuTable=(e,edit)=>`<div class="lw-x"><table><tr><th>规格</th><th>日文规格名</th><th>发货尺寸</th><th>售价（円）</th></tr>${e.skus.map(k=>`<tr><td>${esc(Object.values(k.attributes).join(' / ')||k.name)}<br><small>${esc(k.name)}</small></td><td>${esc(k.label)||'<span class="mute">未填写</span>'}</td><td>${esc(k.size)}</td><td>${edit?`<input type="number" min="1" step="1" data-price="${esc(k.name)}" aria-label="${esc(k.name)} 售价" value="${ui.edit['p:'+k.name]??(k.price||'')}">`:yen(k.price)}</td></tr>`).join('')}</table></div>`;
   function imageGrid(e,edit){
-    const planned=new Set(e.design?.images?.map(i=>i.slot)),failures=new Map((e.design?.images||[]).filter(i=>/fail/.test(i.state)).map(i=>[i.slot,i]));
+    const failures=new Map((e.design?.images||[]).filter(i=>/fail/.test(i.state)).map(i=>[i.slot,i]));
     return Object.entries(TYPES).map(([type,label])=>{
       const cards=e.cards.filter(c=>c.type===type);
-      return `<h3>${label} <small>${cards.length} 张</small></h3>${cards.length?`<div class="lw-imgs">${cards.map(c=>`<div class="lw-im ${c.review==='需要修改'?'bad':''}"><button class="pic" data-act="zoom" aria-label="放大 ${esc(c.filename)}">${picture(ui.sel,c.asset,c.sha256,c.filename)}</button><div>${esc(c.type==='sku'?spec(e,c.sku)||'未关联规格':c.subtype||c.topic||TYPES[type])}</div><small>${esc(c.filename)} · ${c.manual?'人工':'AI'} · ${c.approved?'已确认':esc(c.review)}</small>${edit?`<div class="acts">${planned.has(c.slot)?act('remake','AI重做','',`data-slot="${esc(c.slot)}"`,busyWith('design_remake')):''}<label>上传替换<input class="hide" type="file" accept="image/jpeg,image/png,image/webp" data-file="replace" data-asset="${esc(c.asset)}"></label>${c.review==='需要修改'?act('review','取消标记','',`data-asset="${esc(c.asset)}" data-v="待审核"`):act('review','需要修改','',`data-asset="${esc(c.asset)}" data-v="需要修改"`)}${c.versions.length>1?act('restore','恢复上一版','',`data-asset="${esc(c.asset)}" data-v="${esc(c.versions[1].asset)}"`):''}</div>`:''}</div>`).join('')}</div>`:`<p class="mute">还没有${label}。</p>`}`;
+      return `<h3>${label} <small>${cards.length} 张</small></h3>${cards.length?`<div class="lw-imgs">${cards.map(c=>`<div class="lw-im ${c.review==='需要修改'?'bad':''}"><button class="pic" data-act="view" data-slot="${esc(c.slot)}" aria-label="查看 ${esc(c.filename)}">${picture(ui.sel,c.asset,c.sha256,c.filename)}</button><div>${esc(c.type==='sku'?spec(e,c.sku)||'未关联规格':c.subtype||c.topic||TYPES[type])}</div><small>${esc(c.filename)} · ${c.manual?'人工':'AI'} · ${c.approved?'已确认':esc(c.review)}</small>${c.stale?'<br>'+st('bad','图片与规格名不一致'):''}${edit?`<div class="acts">${act('view','对照与修改','',`data-slot="${esc(c.slot)}"`)}${c.review==='需要修改'?act('review','检查无误','',`data-asset="${esc(c.asset)}" data-v="待审核"`):act('review','需要修改','',`data-asset="${esc(c.asset)}" data-v="需要修改"`)}</div>`:''}</div>`).join('')}</div>`:`<p class="mute">还没有${label}。</p>`}`;
     }).join('')+(failures.size&&edit?`<h3>未完成的图片</h3>${[...failures.values()].map(i=>`<div class="row"><span class="push">${esc(SHOTS[i.shot]||i.shot)} ${esc(i.slot)}：${esc(i.reason||'制作未完成')}</span>${act('remake','重做','',`data-slot="${esc(i.slot)}"`)}</div>`).join('')}`:'');
   }
-  const spec=(e,sku)=>{const k=e.skus.find(k=>k.name===sku);return k?[Object.values(k.attributes).join(' / ')||k.name,k.label].filter(Boolean).join(' · '):'';};
+  const spec=(e,sku)=>{const k=e.skus.find(k=>k.name===sku);return k?[Object.values(k.attributes).join(' / ')||k.name,k.label].filter((v,i,l)=>v&&l.indexOf(v)===i).join(' · '):'';};
   const purposes=(name,value='')=>`<select data-manual="${name}" aria-label="图片用途">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${k===value?'selected':''}>${v}</option>`).join('')}</select>`;
   const skuOptions=(e,name,value='')=>`<select data-manual="${name}" aria-label="对应规格"><option value="">选择规格</option>${e.skus.map(k=>`<option value="${esc(k.name)}" ${k.name===value?'selected':''}>${esc(Object.values(k.attributes).join(' / ')||k.name)}</option>`).join('')}</select>`;
   function manualForm(e){
@@ -141,7 +167,7 @@ export function mountListingWorkbench(host,{open=null}={}){
     const ai=`${d?.materials?`<p><small>已读取原图 ${d.materials.sources} 张、参考图 ${d.materials.references} 张、规格 ${d.materials.skus} 个</small></p>`:''}
       ${running?`<p>${st('sys',d?.status||'正在启动')} ${d?.planned?`已完成 ${done} / ${d.planned} 张`:''}<br>${esc(d?.message||'')}</p><p class="mute">在后台制作，可以先处理其他商品。</p>${d?act('pause','暂停后续制作'):''}`:
       `${d?note(['制作异常','资料读取异常'].includes(d.status)?'bad':'you',[...d.missing,d.message].filter(Boolean).join('\n')):''}${e.designReady.length?note('bad','AI美工暂时不能启动：'+e.designReady.join('；')):''}${!d&&e.materialsAbsent?.length?note('you',e.materialsAbsent.join('；')+'。启动时ERP会检查资料，缺少时会在这里说明。'):''}${failed('design_start')}
-      <label class="lw-field"><span>补充说明（可不填）</span><textarea rows="2" data-edit="supplement" placeholder="已确认的颜色、尺寸、使用方法等事实">${esc(ui.edit.supplement??d?.supplement??'')}</textarea></label>
+      <label class="lw-field"><span>补充说明（可不填）</span><textarea rows="2" data-edit="supplement" placeholder="已确认的颜色、尺寸、使用方法等事实">${esc(ui.edit.supplement??(d?.supplement||(detail.facts?.rows||[]).map(f=>f.label+'：'+f.value).join('\n')))}</textarea></label>
       ${act('design',d?.status==='已暂停'?'继续制作':d?'重新检查并开始':'开始AI美工','go','',!!e.designReady.length)} <small>自动制作白底图、SKU图、主图和详情图，会产生AI制图费用。</small>`}`;
     const manual=running&&ui.art!=='man'?'<p class="mute">AI制作完成后，可以逐张上传替换或补充图片。</p>':manualForm(e);
     return tabs+(ui.art==='man'?manualForm(e):ui.art==='mix'?ai+(d||running?manual:'<p class="mute">先由AI制作整套图片，完成后再上传替换或补充。</p>'):ai);
@@ -151,6 +177,26 @@ export function mountListingWorkbench(host,{open=null}={}){
       return edit?`<label class="lw-field"><span>${label}${max?`（${[...v].length}/${max}字）`:''}</span>${max?`<input data-edit="c:${k}" maxlength="${max}" lang="ja" value="${esc(v)}">`:`<textarea rows="5" data-edit="c:${k}" lang="ja">${esc(v)}</textarea>`}</label>`:`<h3>${label}</h3><p lang="ja">${esc(v.replace(/<[^>]+>/g,' '))||'<span class="mute">尚未生成</span>'}</p>`;}).join('')
       +(edit?act('copy','保存文案','','',busyWith('save_copy')):'');
   }
+  // --- product facts: written once by an employee, shown to shoppers in the description ---
+  const FACTS=['サイズ','素材','重量','セット内容','使用方法','注意事項'],MARK='【商品仕様】';
+  const factDraft=()=>ui.edit.facts||(ui.edit.facts=(()=>{const saved=detail.facts?.rows||[];return [...FACTS.map(label=>({label,value:saved.find(r=>r.label===label)?.value||''})),...saved.filter(r=>!FACTS.includes(r.label))].map(r=>({...r}));})());
+  // ERP keeps only the text and splits it on line breaks, so no markup is offered here.
+  const factBlock=rows=>rows.length?[MARK,...rows.map(r=>r.label+'：'+r.value)].join('<br>\n').replace(/<(?!br>\n)/g,'＜').replace(/(?<!<br)>/g,'＞'):'';
+  const withFacts=(copy,rows)=>{const base=copy.replace(/(?:\s|<br>)*【商品仕様】[\s\S]*$/,''),block=factBlock(rows);return base+(base&&block?'<br>\n<br>\n':'')+block;};
+  const described=e=>!!e?.copy?.pc_description;
+  const factsPending=e=>described(e)&&['pc_description','mobile_description'].some(k=>withFacts(e.copy[k],detail.facts?.rows||[])!==e.copy[k]);
+  function factsPanel(e){
+    const rows=factDraft();
+    return `<p><small>按实物或供应商资料填写日文内容，没有依据的留空。保存后会显示在PC端和手机端商品说明里，也会作为AI美工的补充资料。</small></p>
+      ${rows.map((f,n)=>`<div class="row lw-fact">${FACTS.includes(f.label)?`<span class="k" lang="ja">${esc(f.label)}</span>`:`<input class="k" data-fact="label" data-n="${n}" lang="ja" aria-label="资料名称" placeholder="名称（日文）" value="${esc(f.label)}">`}<input data-fact="value" data-n="${n}" lang="ja" aria-label="${esc(f.label||'资料内容')}" value="${esc(f.value)}" style="flex:1"></div>`).join('')}
+      <div class="row" style="margin-top:8px">${act('addFact','添加一项')}${act('facts',described(e)?'保存并写入商品说明':'保存资料','go','',busyWith('save_copy'))}</div>${failed('save_copy')}${described(e)?'':'<p><small>商品说明生成后，在文案或上架步骤点一次即可写入。</small></p>'}`;
+  }
+  function attributePanel(e){
+    if(!e.attributes.length)return '<p class="mute">商品分类确定后，这里会列出楽天要求的属性。</p>';
+    return `<div class="lw-x"><table><tr><th>属性</th><th>内容</th></tr>${e.attributes.map(a=>`<tr><td lang="ja">${esc(a.name)}${a.required?' '+st('you','必填'):''}${a.sku?`<br><small>${esc(spec(e,a.sku)||a.sku)}</small>`:''}</td><td>${a.options?.length?`<select data-edit="a:${esc(a.row)}" aria-label="${esc(a.name)}"><option value="">未填写</option>${a.options.map(o=>`<option ${o===(ui.edit['a:'+a.row]??a.value)?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input data-edit="a:${esc(a.row)}" lang="ja" aria-label="${esc(a.name)}" value="${esc(ui.edit['a:'+a.row]??a.value)}">`}${a.unit?` ${esc(a.unit)}`:''}</td></tr>`).join('')}</table></div>${failed('save_attributes')}<p>${act('attributes','保存属性','','',busyWith('save_attributes'))}</p>`;
+  }
+  const missingAttributes=e=>{const n=e.attributes.filter(a=>a.required&&!a.value).length;return n?` · 必填缺 ${n} 项`:'';};
+  const section=(key,title,body)=>`<details class="lw-step" data-keep="${key}" ${ui.edit[key]?'open':''}><summary>${title}</summary>${ui.edit[key]?body():''}</details>`;
   const html=(label,v)=>v?`<h3>${label}</h3><iframe class="lw-html" sandbox title="${label}" srcdoc="${esc(v)}"></iframe>`:'';
   function planView(e){
     const l=e.listing,p=l.plan;
@@ -172,15 +218,16 @@ export function mountListingWorkbench(host,{open=null}={}){
     if(stage.index===5)return `${skuTable(e,true)}${failed('save_prices')}<p>${act('prices','确认SKU及售价','go','',busyWith('save_prices'))}</p>`;
     if(stage.index===6)return artPanel(e);
     if(stage.index===7){
-      const blocked=e.cards.filter(c=>c.review==='需要修改'&&!e.design),marks=e.cards.filter(c=>c.review==='需要修改');
-      return `${stage.state==='bad'?note('bad',stage.detail):''}${failed('confirm_images','design_remake','image_upload','image_review')}${imageGrid(e,true)}<details class="lw-step" style="margin-top:14px" ${ui.edit.add?'open':''} data-keep="add"><summary>补充图片</summary>${manualForm(e)}</details>
-        ${marks.length?note('you',`有 ${marks.length} 张标为需要修改，请重做、替换或取消标记。`):''}<p>${act('confirmImages',`确认整套成果（${e.cards.length}张）`,'go','',busyWith('confirm_images')||!!blocked.length)} <small>确认后自动生成日文资料并预检，不会直接上架。</small></p>`;
+      const stale=e.cards.filter(c=>c.stale),marks=e.cards.filter(c=>c.review==='需要修改'),waiting=busyWith('image_revise','image_upload','option_rename','design_remake');
+      return `${stage.state==='bad'?note('bad',stage.detail):''}${failed('confirm_images','design_remake','image_revise','option_rename','image_upload','image_review')}${imageGrid(e,true)}<details class="lw-step" style="margin-top:14px" ${ui.edit.add?'open':''} data-keep="add"><summary>补充图片</summary>${manualForm(e)}</details>
+        ${section('sf','补充商品资料（尺寸、材质、附件等）',()=>factsPanel(e))}
+        ${stale.length?note('bad',`${stale.map(c=>spec(e,c.sku)||c.filename).join('、')}：规格名已经修改，但图片还是旧的。请重新生成、替换图片，或改回规格名。`):''}${marks.length?note('you',`有 ${marks.length} 张标为需要修改。请重新生成、替换，或检查后点「检查无误」。`):''}<p>${act('confirmImages',`确认整套成果（${e.cards.length}张）`,'go','',busyWith('confirm_images')||waiting||!!stale.length||!!marks.length)} <small>确认后自动生成日文资料并预检，不会直接上架。</small></p>`;
     }
-    if(stage.index===8)return stage.state==='sys'?`<p>${st('sys',stage.label)}</p><p>${esc(stage.detail)}</p><p class="mute">正在生成日文名称、说明、分类、属性和配送设置，并做上架预检。</p>`:`${note('bad',stage.detail)}${failed('save_copy','recheck','save_prices')}${copyPanel(e,true)}<h3>SKU售价</h3>${skuTable(e,true)}${act('prices','保存售价','','',busyWith('save_prices'))}<p>${act('recheck','重新预检','go','',busyWith('recheck'))}</p>`;
+    if(stage.index===8)return stage.state==='sys'?`<p>${st('sys',stage.label)}</p><p>${esc(stage.detail)}</p><p class="mute">正在生成日文名称、说明、分类、属性和配送设置，并做上架预检。</p>`:`${note('bad',stage.detail)}${failed('save_copy','recheck','save_prices')}${copyPanel(e,true)}<h3>SKU售价</h3>${skuTable(e,true)}${act('prices','保存售价','','',busyWith('save_prices'))}${section('sf','补充商品资料（尺寸、材质、附件等）',()=>factsPanel(e))}${section('sa',`楽天商品属性${missingAttributes(e)}`,()=>attributePanel(e))}<p>${act('recheck','重新预检','go','',busyWith('recheck'))}</p>`;
     if(stage.index===9||stage.index===10){
       if(stage.state==='sys')return `<p>${st('sys',stage.label)} ${l.uploadTotal?`图片 ${l.uploaded} / ${l.uploadTotal}`:''}</p><p>${esc(stage.detail)}</p><p class="mute">后台上传图片、发布商品、设置库存并回读核实，可以先处理其他商品。</p>`;
       if(l.held)return note('bad',stage.detail||'上次发布结果尚未核实。为避免重复上架，请先在ERP核对原任务。');
-      return `${stage.state==='bad'?note('bad',stage.detail):`<p>${st('ok','✓ 上架预检通过')}</p>`}${failed('publish')}${l.autoPublish?'':note('bad','ERP的楽天自动发布当前已暂停，恢复后才能上架。')}<p>${act('publish',`${stage.state==='bad'?'从原任务重试上架到':'一键上架到'} ${esc(l.storeLabel||l.store)}`,'go','',!l.autoPublish||busyWith('publish'))} <small>点击后在楽天公开销售。</small></p>${l.plan?.warnings?.length?note('you',l.plan.warnings.join('\n')):''}${planView(e)}<details class="lw-step" data-keep="copy" ${ui.edit.copy?'open':''}><summary>修改文案</summary>${copyPanel(e,true)}<p><small>修改文案后需重新预检。</small> ${act('recheck','重新预检')}</p></details>`;
+      return `${stage.state==='bad'?note('bad',stage.detail):`<p>${st('ok','✓ 上架预检通过')}</p>`}${failed('publish')}${l.autoPublish?'':note('bad','ERP的楽天自动发布当前已暂停，恢复后才能上架。')}<p>${act('publish',`${stage.state==='bad'?'从原任务重试上架到':'一键上架到'} ${esc(l.storeLabel||l.store)}`,'go','',!l.autoPublish||busyWith('publish'))} <small>点击后在楽天公开销售。</small></p>${l.plan?.warnings?.length?note('you',l.plan.warnings.join('\n')):''}${!detail.facts?.rows.length?note('you','还没有补充尺寸、材质、附件等商品资料，顾客在商品页上看不到这些信息。'):factsPending(e)?note('you','补充的商品资料还没有写入商品说明，请在下方保存。'):''}${section('sf','补充商品资料（尺寸、材质、附件等）',()=>factsPanel(e))}${section('sa',`楽天商品属性${missingAttributes(e)}`,()=>attributePanel(e))}${planView(e)}<details class="lw-step" data-keep="copy" ${ui.edit.copy?'open':''}><summary>修改文案</summary>${copyPanel(e,true)}<p><small>修改文案后需重新预检。</small> ${act('recheck','重新预检')}</p></details>`;
     }
     return stage.state==='ok'?result(e):'';
   }
@@ -237,7 +284,7 @@ export function mountListingWorkbench(host,{open=null}={}){
     const url=/^https?:/.test(data.sourceUrl||'')?`<a href="${esc(data.sourceUrl)}" target="_blank" rel="noopener">打开采购页面</a>`:'';
     const body={
       info:()=>`<table>${line('选品编号',esc(record.selectionNo))}${line('正式货号',esc(data.item_code))}${line('分类',esc(data.item_group))}${line('品牌',esc(data.brand))}${line('库存类型',esc(data.custom_库存类型))}${line('采购来源',url)}${line('国际物流',esc(data.custom_国际物流方式))}${line('日本发货尺寸',esc(data.custom_日本发货尺寸))}</table><p>${esc(data.custom_商品长标题中文)}</p>`,
-      images:()=>e?.cards?.length?`<div class="lw-imgs mini">${e.cards.map(c=>`<div class="lw-im mini"><button class="pic" data-act="zoom" aria-label="放大 ${esc(c.filename)}">${picture(ui.sel,c.asset,c.sha256,c.filename)}</button><small>${esc(TYPES[c.type])}</small></div>`).join('')}</div>`:'<p class="mute">还没有图片成果。</p>',
+      images:()=>e?.cards?.length?`<div class="lw-imgs mini">${e.cards.map(c=>`<div class="lw-im mini"><button class="pic" data-act="view" data-slot="${esc(c.slot)}" aria-label="查看 ${esc(c.filename)}">${picture(ui.sel,c.asset,c.sha256,c.filename)}</button><small>${esc(TYPES[c.type])}</small></div>`).join('')}</div>`:'<p class="mute">还没有图片成果。</p>',
       profit:()=>Object.keys(p).length?`<table>${line('采购价',data.custom_单个采购价?'¥'+esc(data.custom_单个采购价):'')}${line('售价',yen(data.custom_实际售价))}${line('到日本仓成本',yen(p.custom_到日本仓成本))}${line('日本配送',yen(p.custom_日本配送日本))}${line('平台交易成本',yen(p.custom_平台交易成本))}${line('销售运营成本',yen(p.custom_销售运营成本))}${line('运营后毛利润',yen(p.custom_运营后毛利润))}${line('运营后毛利率',p.custom_运营后毛利率==null?'':esc(p.custom_运营后毛利率)+'%')}${line('达标售价',yen(p.custom_目标毛利率达标售价))}</table><p><small>由ERP成本规则计算。</small></p>`:'<p class="mute">完成成本试算后显示。</p>',
       advice:()=>{const l=[...(e?.design?.warnings||[]),...(e?.listing?.plan?.warnings||[])];if(p.custom_目标毛利率达标售价>0&&Number(data.custom_实际售价)<Number(p.custom_目标毛利率达标售价))l.unshift(`当前售价低于目标毛利率达标售价 ${yen(p.custom_目标毛利率达标售价)}`);return l.length?l.map(t=>note('you',t)).join(''):'<p class="mute">目前没有需要注意的建议。</p>';},
       issues:()=>{const l=[...(e?.failures||[]).map(f=>`图片 ${f.slot||''}：${f.message}`),...(e?.design?.missing||[]),e?.handoff?.error,e?.readError,detail.stage.state==='bad'&&e?.listing?.missing].filter(Boolean);return l.length?l.map(t=>note('bad',t)).join(''):'<p class="mute">没有异常。</p>';},
@@ -288,16 +335,42 @@ export function mountListingWorkbench(host,{open=null}={}){
     open:b=>choose(b.dataset.id),
     aid:async b=>{ui.aid=ui.aid===b.dataset.v?'':b.dataset.v;ui.force=true;if(ui.aid==='talk')await loadTalk();drawHead();drawAid();},
     art:b=>{ui.art=b.dataset.v;forced();},
-    zoom:b=>{const src=b.querySelector('img')?.src;if(!src)return;const v=document.createElement('button');v.className='lw-view';v.setAttribute('aria-label','关闭大图');v.innerHTML=`<img alt="" src="${src}">`;v.onclick=()=>{v.remove();b.focus();};v.onkeydown=e=>e.key==='Escape'&&v.click();$('.lw').append(v);v.focus();},
+zoom:b=>{const src=b.querySelector('img')?.src;if(src)openViewer(`<div class="row"><span class="push"></span>${act('closeView','关闭')}</div><img class="lone" alt="" src="${src}">`);},
+    view:b=>showCard(b.dataset.slot),
+    step:b=>showCard(b.dataset.slot),
+    closeView:()=>viewer.close(),
+    regenerate:async b=>{
+      const c=cardAt(viewSlot),instruction=(ui.edit['i:'+c.asset]||'').trim(),label=renamed(c);
+      if(label&&!instruction)throw Error('修改规格名时，请同时写明图片要怎么改');
+      if(instruction)await command('image_revise',{items:[{asset:c.asset,instruction,...(label?{label}:{})}]});
+      else await command('design_remake',{slot:c.slot});
+      settle(c);say('已安排重新生成这一张，其他图片不变');await load();
+    },
+    rename:async()=>{const c=cardAt(viewSlot),label=renamed(c);if(!label)throw Error('规格名没有修改');await command('option_rename',{asset:c.asset,label});settle(c);say('规格名已提交');await load();},
     claim:async()=>{await poolAction('claim',[ui.sel]);await load();},
     submit:async()=>{await batch('submit',[ui.sel]);say('已提交，ERP正在建档');await load();},
     archive:async()=>{if(!confirm('归档后不再出现在日常清单，可随时恢复。确定归档？'))return;await batch('archive',[ui.sel]);say('已归档');ui.sel=null;detail=null;await load();},
     restoreRecord:async()=>{await batch('restore',[ui.sel]);ui.archived=false;await load();},
-    design:async()=>{await command('design_start',ui.edit.supplement===undefined?{}:{supplement:ui.edit.supplement});say('AI美工已提交，可以先处理其他商品');await load();},
+    design:async()=>{const typed=panel.querySelector('[data-edit=supplement]')?.value.trim();await command('design_start',typed?{supplement:typed}:{});say('AI美工已提交，可以先处理其他商品');await load();},
     pause:async()=>{await command('design_pause');await load();},
+addFact:()=>{factDraft().push({label:'',value:''});forced();},
+    facts:async()=>{
+      const rows=factDraft().map(f=>({label:f.label.trim(),value:f.value.trim()})).filter(f=>f.label&&f.value),e=detail.state;
+      if(JSON.stringify(rows)!==JSON.stringify(detail.facts.rows))detail.facts=await api(`/listing-flow/records/${encodeURIComponent(ui.sel)}/facts`,'POST',{rows,version:detail.facts.version});
+      delete ui.edit.facts;
+      if(!factsPending(e)){say('商品资料已保存');await load();return;}
+      await command('save_copy',{modified:e.modified,copy:Object.fromEntries(['pc_description','mobile_description'].map(k=>[k,withFacts(e.copy[k],rows)]))});
+      if(detail.stage.index>=8)await command('recheck');
+      say('商品资料已写入商品说明，正在重新预检');await load();
+    },
+    attributes:async()=>{
+      const e=detail.state,rows=e.attributes.filter(a=>ui.edit['a:'+a.row]!==undefined&&ui.edit['a:'+a.row]!==a.value).map(a=>({row:a.row,value:ui.edit['a:'+a.row]}));
+      if(!rows.length)throw Error('属性没有修改');
+      await command('save_attributes',{modified:e.modified,rows});await command('recheck');for(const x of rows)delete ui.edit['a:'+x.row];say('属性已提交，正在重新预检');await load();
+    },
     remake:async b=>{await command('design_remake',{slot:b.dataset.slot});say('已提交重做');await load();},
     review:async b=>{await command('image_review',{asset:b.dataset.asset,status:b.dataset.v});await load();},
-    restore:async b=>{await command('image_restore',{asset:b.dataset.asset,previous:b.dataset.v});await load();},
+    restore:async b=>{viewer.close();await command('image_restore',{asset:b.dataset.asset,previous:b.dataset.v});await load();},
     folder:async()=>{ui.files=null;ui.wantFiles=(await command('folder_list')).id;await load();},
     import:async()=>{
       const files=ui.files.filter(f=>f.use).map(({name,sha256,imageType,sku,label})=>({name,sha256,imageType,...(imageType==='sku'?{sku,label}:{})}));
@@ -331,7 +404,11 @@ export function mountListingWorkbench(host,{open=null}={}){
   };
   const uploads={
     sheet:async([f])=>collect({file:{filename:f.name,base64:await read(f)}}),
-    replace:async([f],el)=>{await command('image_upload',{replaces:el.dataset.asset},await uploadable(f));say('图片已提交替换');await load();},
+    replace:async([f],el)=>{
+      const c=detail.state.cards.find(c=>c.asset===el.dataset.asset);if(!c)throw Error('图片已有新版本，请重新打开');
+      const label=renamed(c);
+      await command('image_upload',{replaces:c.asset,...(label?{label}:{})},await uploadable(f));settle(c);say('图片已提交替换');await load();
+    },
     manual:async files=>{
       const imageType=ui.edit.type||'main';
       if(imageType==='sku'&&detail.state.hasVariants&&!ui.edit.sku)throw Error('请先选择这张图对应的规格');
@@ -360,11 +437,13 @@ export function mountListingWorkbench(host,{open=null}={}){
     if(el.name==='url')ui.edit.url=el.value;
     if(el.dataset.edit)ui.edit[el.dataset.edit]=el.value;
     if(el.dataset.price)ui.edit['p:'+el.dataset.price]=el.value;
+    if(el.dataset.fact)factDraft()[el.dataset.n][el.dataset.fact]=el.value;
     if(el.dataset.manual==='label')ui.edit.label=el.value;
     if(el.dataset.folder==='label')ui.files[el.dataset.n].label=el.value;
   });
   host.addEventListener('change',guard(async ev=>{
     const el=ev.target;if(!inWorkbench(el))return;
+    if(el.dataset.change==='against'){ui.against=el.value;showCard(viewSlot);}
     if(el.dataset.change==='view'){ui.view=el.value;draw();}
     if(el.dataset.change==='archived'){ui.archived=el.checked;ui.sel=null;detail=null;await load();}
     if(el.dataset.pick){el.checked?ui.picked.add(el.dataset.pick):ui.picked.delete(el.dataset.pick);draw();}

@@ -2,7 +2,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {fail} from '../services/selection-workspace-contract.js';
 import {uploadPolicy} from '../services/selection-upload-policy.js';
 import {requireSelectionErpWrites,requireSelectionErpRecord,selectionErpWritesEnabled,selectionErpPilot} from '../services/selection-erp-write-policy.js';
-import {listingStage,nextPollSeconds,commandPayload,commandLabel,recordListingWork,syncListingWork,STEPS} from '../services/listing-flow.js';
+import {listingStage,nextPollSeconds,commandPayload,commandLabel,recordListingWork,syncListingWork,factRows,STEPS} from '../services/listing-flow.js';
 
 const uuid=v=>/^[a-f0-9-]{36}$/.test(v||'');
 const wrap=fn=>async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');await fn(req,res);}catch(e){next(e);}};
@@ -131,8 +131,22 @@ export function mountListingFlow(router,{pool,tx,row,view,actor,person,admin,con
     await pool.query("UPDATE listing_flow_state SET poll_after=LEAST(poll_after,GREATEST(now(),COALESCE(received_at,'epoch')+interval '10 seconds')) WHERE selection_id=$1",[r.id]);
     const commands=(await pool.query('SELECT id,kind,status,result,actor_id,created_at,updated_at FROM listing_flow_commands WHERE selection_id=$1 ORDER BY created_at DESC LIMIT 30',[r.id])).rows;
     const work=(await pool.query('SELECT id,status,completed_at,result_summary FROM work_items WHERE id=$1',['product-listing:'+r.id])).rows[0]||null;
-    res.json({record:view(r),stage:present(r,flow,commands[0]),state:flow?.state||null,receivedAt:flow?.received_at||null,work,connection:await connection(),
+    const facts=(await pool.query('SELECT rows,version,updated_by AS "updatedBy",updated_at AS "updatedAt" FROM listing_flow_facts WHERE selection_id=$1',[r.id])).rows[0]||{rows:[],version:0};
+    res.json({facts,record:view(r),stage:present(r,flow,commands[0]),state:flow?.state||null,receivedAt:flow?.received_at||null,work,connection:await connection(),
       commands:commands.map(j=>({id:j.id,kind:j.kind,label:commandLabel(j.kind),status:j.status,message:j.result?.message||null,...(j.kind==='folder_list'?{files:j.result?.files||null,folder:j.result?.folder||null}:{}),actor:j.actor_id,at:j.created_at,updatedAt:j.updated_at}))});
+  }));
+  router.post('/listing-flow/records/:id/facts',wrap(async(req,res)=>{
+    const rows=factRows(req.body.rows),version=Number(req.body.version)||0;
+    res.json(await tx(async c=>{
+      const r=await row(req,req.params.id,c,true);
+      if(r.archived_at)fail('已归档商品不能修改资料',409);
+      const old=(await c.query('SELECT version FROM listing_flow_facts WHERE selection_id=$1',[r.id])).rows[0];
+      if((old?.version||0)!==version)fail('商品资料已被更新，请刷新后再修改',409);
+      const saved=(await c.query(`INSERT INTO listing_flow_facts(selection_id,rows,updated_by) VALUES($1,$2,$3)
+        ON CONFLICT(selection_id) DO UPDATE SET rows=$2,version=listing_flow_facts.version+1,updated_by=$3,updated_at=now() RETURNING rows,version`,[r.id,JSON.stringify(rows),actor(req)])).rows[0];
+      await recordListingWork(c,r,{action:'facts',key:String(saved.version),personId:actor(req),summary:'补充商品资料',detail:{rows}});
+      return saved;
+    }));
   }));
   router.post('/listing-flow/records/:id/commands',wrap(async(req,res)=>{
     requireSelectionErpWrites();requireSelectionErpRecord(req.params.id,actor(req));
@@ -161,7 +175,7 @@ export function mountListingFlow(router,{pool,tx,row,view,actor,person,admin,con
   }));
   router.get('/listing-flow/records/:id/images/:asset',wrap(async(req,res)=>{
     const {r,flow}=await load(req),wanted=String(req.query.sha256||'');
-    const known=(flow?.state?.cards||[]).some(k=>(k.asset===req.params.asset&&k.sha256===wanted)||k.versions?.some(v=>v.asset===req.params.asset&&v.sha256===wanted));
+    const known=(flow?.state?.cards||[]).some(k=>k.sources?.some(v=>v.asset===req.params.asset&&v.sha256===wanted)||(k.asset===req.params.asset&&k.sha256===wanted)||k.versions?.some(v=>v.asset===req.params.asset&&v.sha256===wanted));
     if(!known)fail('图片不存在或已有新版本',404);
     const code=itemCode(r);
     const j=(await pool.query(`INSERT INTO listing_flow_images(id,item_code,asset_id,sha256) VALUES($1,$2,$3,$4) ON CONFLICT(item_code,asset_id,sha256) DO UPDATE SET expires_at=GREATEST(listing_flow_images.expires_at,now()+interval '1 minute') RETURNING *`,[randomUUID(),code,req.params.asset,wanted])).rows[0];

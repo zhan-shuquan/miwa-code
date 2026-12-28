@@ -52,6 +52,7 @@ jobs:
           node --check ../js/components/work-home-editor.js
           node --check ../js/pages/miwa-work-home.js
           node --check ../js/pages/listing-workbench.js
+          python3 scripts/test-listing-bridge.py
           node scripts/test-listing-flow.mjs
           node scripts/test-work-home-v11-service.mjs
           node scripts/test-work-home-release.mjs

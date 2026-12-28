@@ -77,24 +77,67 @@ def listing_view(code, item, handoff):
     return out
 
 
-def planned_skus(code, kids):
-    """Slot -> (variant, Japanese option name) from ERP's own design plan. Picture numbers do
-    not follow variant numbers, so the plan's SKU code is the only valid link."""
+def saved_plan(code):
     import frappe
     from miwa_ai.autodesign import flow
+    return json.loads(frappe.db.get_value(flow.DT, code, 'plan') or '{}')
+
+
+def option_lines(plan):
+    """Slot -> (full copy lines, the lines that name this option). Pictures may repeat the
+    product name on every option; only the differing part is the option name."""
+    lines = {r['slot']: [t.strip() for t in str(r.get('copy') or '').splitlines() if t.strip()]
+             for r in plan.get('images') or [] if r.get('shot') == 'sku'}
+    shared = set.intersection(*(set(v) for v in lines.values())) if len(lines) > 1 else set()
+    return {k: (v, [t for t in v if t not in shared] or v) for k, v in lines.items()}
+
+
+def planned_skus(plan, kids):
+    """Slot -> (variant, Japanese option name) from ERP's own design plan. Picture numbers do
+    not follow variant numbers, so the plan's SKU code is the only valid link."""
     owners = {}
     for child in kids:
         for key in (child.name, str(child.get('custom_miwa_supplier_sku_id') or '')):
             if key:
                 owners.setdefault(key, set()).add(child.name)
-    out = {}
-    for row in json.loads(frappe.db.get_value(flow.DT, code, 'plan') or '{}').get('images') or []:
+    out, names = {}, option_lines(plan)
+    for row in plan.get('images') or []:
         found = owners.get(str(row.get('sku_code') or ''), set())
         if row.get('shot') == 'sku' and len(found) == 1:
-            out[row['slot']] = (next(iter(found)), [t.strip() for t in str(row.get('copy') or '').splitlines() if t.strip()])
-    # The picture may repeat the product name on every option; only the differing line is the option.
-    shared = set.intersection(*(set(v[1]) for v in out.values())) if len(out) > 1 else set()
-    return {k: (name, ' '.join([t for t in lines if t not in shared] or lines)) for k, (name, lines) in out.items()}
+            out[row['slot']] = (next(iter(found)), ' '.join(names[row['slot']][1]))
+    return out
+
+
+def outdated(card, plan):
+    """An AI picture drawn before its option was renamed still shows the old name. ERP does not
+    compare the two. A restored picture is judged by its first version; people own their uploads."""
+    row = next((r for r in plan.get('images') or [] if r['slot'] == card['slot'] and r.get('shot') == 'sku'), None)
+    if not row:
+        return False
+    same = [v for v in card['versions'] if v.sha256 == card['selected'].sha256] or [card['selected']]
+    drawn = min(same, key=lambda v: str(v.creation))
+    if drawn.get('manual_version'):
+        return False
+    for change in (plan.get('runtime') or {}).get('revisions') or []:
+        for image in change['images']:
+            if image['slot'] == card['slot'] and change['at'] > str(drawn.creation):
+                return image['copy'] != row['copy']
+    return False
+
+
+AUTO_ATTRIBUTES = ('ブランド名', 'メーカー型番', 'シリーズ名', '代表カラー', 'カラー')
+
+
+def attribute_view(row):
+    try:
+        rule = json.loads(row.get('rule_json') or '{}')
+    except ValueError:
+        rule = {}
+    options = [v.get('nameJa') for v in rule.get('dictionaryValues') or [] if v.get('nameJa')]
+    selective = (rule.get('properties') or {}).get('rmsInputMethod') == 'SELECTIVE'
+    # ERP fills these itself at preparation, so an empty one is not the employee's task.
+    return dict(row=row.name, name=row.attribute_name, value=row.get('attribute_value') or '', sku=row.get('sku') or '', unit=row.get('unit') or '',
+        required=bool(row.get('is_required')) and row.attribute_name not in AUTO_ATTRIBUTES, options=options if selective and len(options) <= 300 else [])
 
 
 def project(code):
@@ -107,7 +150,9 @@ def project(code):
     p = library._product(code)
     flow = p.get('flow') or None
     kids = children(item)
-    planned = planned_skus(code, kids) if flow else {}
+    plan = saved_plan(code) if flow else {}
+    planned = planned_skus(plan, kids)
+    rows = {r['slot']: r for r in plan.get('images') or []}
     labels = dict(planned.values())
     skus = [dict(name=c.name, label=label_for(c) or labels.get(c.name, ''), price=float(c.get('custom_sku独立售价jpy') or item.get('custom_实际售价') or 0),
                  modified=str(c.modified), supplierSku=c.get('custom_miwa_supplier_sku_id') or '',
@@ -116,7 +161,12 @@ def project(code):
     cards = []
     for c in p['cards']:
         a = c['selected']
-        cards.append(dict(slot=c['slot'], type=c['image_type'], subtype=c.get('subtype') or '', topic=c.get('topic') or '', filename=c['filename'],
+        row = rows.get(c['slot']) or {}
+        ai = bool(row) and not plan.get('manual_only')
+        cards.append(dict(revisable=ai, renamable=c['image_type'] == 'sku', stale=outdated(c, plan),
+            option=(planned.get(c['slot']) or (None, c.get('topic') or ''))[1] if c['image_type'] == 'sku' else None,
+            sources=[dict(asset=n, sha256=h) for n, h in (row.get('source_hashes') or {}).items() if n in (row.get('sources') or [])][:4],
+            slot=c['slot'], type=c['image_type'], subtype=c.get('subtype') or '', topic=c.get('topic') or '', filename=c['filename'],
             asset=a.name, sha256=a.sha256, review=a.review_status, approved=bool(a.approved), current=bool(a.current), manual=bool(a.manual_version),
             sku=a.get('sku') or (planned.get(c['slot']) or (None,))[0], versions=[dict(asset=v.name, sha256=v.sha256, at=str(v.creation)) for v in c['versions'][:8]]))
     design = None
@@ -136,7 +186,7 @@ def project(code):
         failures=[dict(slot=f.get('slot'), message=f.get('message') or '') for f in p['failures']][:20], detailTypes=p['detail_standard_types'],
         handoff=dict(status=p['handoff'].get('transfer_status'), error=p['handoff'].get('transfer_error') or '', ready=bool(p['handoff'].get('ready'))),
         copy={k: item.get(COPY[k]) or '' for k in COPY_KEYS}, genre=str(item.get(GENRE) or ''),
-        attributes=[dict(name=r.attribute_name, value=r.get('attribute_value') or r.get('value') or '', sku=r.get('sku') or '') for r in item.get(TABLE) or []],
+        attributes=[attribute_view(r) for r in item.get(TABLE) or []],
         skus=skus, price=float(item.get('custom_实际售价') or 0), listing=listing_view(code, item, p['handoff']))
 
 
@@ -244,6 +294,8 @@ def add_image(code, payload, token, content):
         if card['selected'].sha256 == api.sha(checked):
             return dict(message='图片内容相同，无需替换', asset=card['selected'].name)
         url = attach(card['selected'].task, token, content)
+        if payload.get('label'):
+            option_rename(code, dict(asset=card['selected'].name, label=payload['label']), token)
         result = versions.replace(card['selected'].name, url)
         return dict(message='已替换，等待确认', asset=result['name'])
     library.prepare(code)
@@ -298,6 +350,210 @@ def image_review(code, payload, token):
     from miwa_ai.autodesign import versions
     find_card(code, payload['asset'])
     return dict(message='已记录：' + versions.review(payload['asset'], payload['status'])['status'])
+
+
+REVISION = '\n【本图修改要求】'
+
+
+def relabel(plan, row, label):
+    """Replace only the part that names this option; the shared heading stays."""
+    lines, own = option_lines(plan)[row['slot']]
+    if len(lines) == len(own) > 1:
+        own = lines[1:]  # A single option: its first line is the product heading.
+    out = []
+    for text in [label if t in own else t for t in lines] or [label]:
+        if text not in out:
+            out.append(text)
+    return '\n'.join(out)
+
+
+def no_listing_under_way(code, product):
+    from miwa_ai.autodesign import adopt_publish
+    view = listing_view(code, parent(code), product['handoff'])
+    prepared = bool(adopt_publish.intent(code)) and not view['publishAuthorized'] and view['status'] not in ('Publishing', 'Queued', 'Preparing', 'Analyzing')
+    if view['task'] and not prepared or view['publishAuthorized'] or view.get('held') or view.get('platformStatus') in ('Pending', 'Running', 'Succeeded'):
+        raise ValueError('此商品已有上架任务，不能再修改美工方案')
+
+
+@contextlib.contextmanager
+def open_plan(code, token):
+    """One finished, unlisted set under ERP's product lock. Yields None if this command is already recorded."""
+    import frappe
+    from miwa_ai.autodesign import api, flow, library, planning
+    api.access()
+    with frappe.cache.lock('miwa-flow:' + code, timeout=60, blocking_timeout=5):
+        frappe.db.rollback()  # Nothing written yet; read what the previous lock holder committed.
+        if not frappe.db.exists(flow.DT, code):
+            raise ValueError('此商品没有AI美工方案，请上传替换图片')
+        doc = frappe.get_doc(flow.DT, code)
+        doc.check_permission('write')
+        plan = json.loads(doc.plan or '{}')
+        runtime = plan.setdefault('runtime', {})
+        if token in runtime.get('requests', {}) or any(r['token'] == token for r in runtime.get('revisions') or []):
+            yield None
+            return
+        if doc.status != '待审核':
+            raise ValueError('只有待审核的整套成果可以修改')
+        if not plan.get('manual_only'):
+            if plan.get('policy_version') not in ('2.1', '2.2'):
+                raise ValueError('此方案版本较旧，请上传替换图片')
+            planning.verify_snapshot(plan)
+        product = library._product(code)
+        if product['pending']:
+            raise ValueError('仍有图片正在制作，请完成后再修改')
+        no_listing_under_way(code, product)
+        yield doc, plan, product
+
+
+def change_label(plan, row, label):
+    from miwa_ai.autodesign import adopt_publish, language
+    if len(label) > 32:
+        raise ValueError('规格名最多32字')
+    language.validate(label)
+    row['copy'] = relabel(plan, row, label)
+    codes = [r['sku_code'] for r in plan['images'] if r['shot'] == 'sku']
+    if len(codes) > 1 and not adopt_publish.sku_labels(plan, codes):
+        raise ValueError('规格名与其他规格重复，或不是有效日文')
+
+
+def revision(plan, token, slots):
+    import frappe
+    return dict(token=token, actor=frappe.session.user, at=str(frappe.utils.now_datetime()), previous=plan.get('plan_version'),
+        images=[dict(slot=r['slot'], copy=r['copy'], instruction_snapshot=r.get('instruction_snapshot', r.get('instruction'))) for r in plan['images'] if r['slot'] in slots])
+
+
+def option_rename(code, payload, token):
+    """Correct the name shoppers choose on Rakuten without buying a picture again."""
+    import frappe
+    from miwa_ai.autodesign import api, flow, language, planning, recovery
+    card = find_card(code, payload['asset'])
+    label = str(payload['label']).strip()
+    if card['image_type'] != 'sku':
+        raise ValueError('只有SKU图可以修改规格名')
+    if not frappe.db.exists(flow.DT, code):
+        # A manual set has no plan yet: the name lives with the uploaded picture until confirmation.
+        language.validate(label)
+        with frappe.cache.lock('miwa-flow:' + code, timeout=60, blocking_timeout=5):
+            asset = frappe.get_doc(api.ASSET, card['selected'].name)
+            api.editable(api.access(asset.task))
+            asset.output_metadata = json.dumps(dict(json.loads(asset.output_metadata or '{}'), topic=label), ensure_ascii=False)
+            asset.save()
+            frappe.db.commit()
+        return dict(message='规格名已修改')
+    with open_plan(code, token) as opened:
+        if opened is None:
+            return dict(message='修改已受理，请勿重复提交')
+        doc, plan, product = opened
+        row = next((r for r in plan['images'] if r['slot'] == card['slot'] and r['shot'] == 'sku'), None)
+        if not row:
+            raise ValueError('此图片不在美工方案中，不能修改规格名')
+        history = revision(plan, token, [row['slot']])
+        if plan.get('manual_only'):
+            change_label(plan, row, label)
+        else:
+            calls, valid = flow.flow_records(doc)
+            states = lambda: {r['slot']: recovery.decision(plan, r, calls, valid) for r in plan['images']}
+            before = states()
+            recovery.retain_call_origins(plan, calls)
+            change_label(plan, row, label)
+        plan['runtime'].setdefault('revisions', []).append(history)
+        if not plan.get('manual_only'):
+            planning.seal(plan)
+            if states() != before:
+                raise ValueError('修改会影响已完成的图片，未执行')
+        doc.plan = json.dumps(plan, ensure_ascii=False)
+        doc.save()
+        frappe.db.commit()
+    return dict(message='规格名已改为「%s」' % label)
+
+
+def image_revise(code, payload, token):
+    """Remake named pictures with a changed instruction (and option name). The other rows keep the
+    plan version of their own paid call, as ERP's plan extension does, so none is bought again.
+    Nothing is committed until ERP's own resume grants the calls: any failure rolls back whole."""
+    import frappe
+    from miwa_ai.autodesign import detail_standard, flow, language, payment_guard, planning, recovery
+    from miwa_ai.autodesign.startup import blockers
+    reasons = blockers()
+    if reasons:
+        raise ValueError('；'.join(reasons))
+    payment_guard.check(code)
+    with open_plan(code, token) as opened:
+        if opened is None:
+            return dict(message='修改已受理，请勿重复提交')
+        doc, plan, product = opened
+        if plan.get('manual_only'):
+            raise ValueError('这套图片由人工制作，请上传替换图片')
+        if doc.actor != frappe.session.user:
+            raise ValueError('原制作任务由其他账号授权，请在ERP处理')
+        calls, valid = flow.flow_records(doc)
+        states = lambda: {r['slot']: recovery.decision(plan, r, calls, valid) for r in plan['images']}
+        before = states()
+        if set(before.values()) - {'done', 'uncertain'}:
+            raise ValueError('方案中还有未完成的图片，请先处理后再修改')
+        recovery.retain_call_origins(plan, calls)
+        rows = {r['slot']: r for r in plan['images']}
+        cards = {c['selected'].name: c for c in product['cards']}
+        wanted = []
+        for w in payload['items']:
+            card = cards.get(w['asset'])
+            if not card:
+                raise ValueError('图片已有新版本，请刷新后重试')
+            row = rows.get(card['slot'])
+            if not row or before[row['slot']] != 'done':
+                raise ValueError(card['filename'] + ' 没有可修改的AI方案，请上传替换图片')
+            if w.get('label') and row['shot'] != 'sku':
+                raise ValueError('只有SKU图可以修改规格名')
+            wanted.append((card, row, w))
+        named = [row['slot'] for _, row, _ in wanted]
+        history = revision(plan, token, named)
+        for card, row, w in wanted:
+            if w.get('label'):
+                change_label(plan, row, w['label'])
+            language.validate(row['copy'], white=row['shot'] == 'white')
+            # ERP's set-wide SKU rule outranks any single-picture request; say so in the prompt.
+            scope = '仅修正本款商品还原，整组统一版式及以上规则不变：' if row['shot'] == 'sku' else '商品事实及禁止事项不变，仅按此调整画面：'
+            old = row.get('instruction_snapshot', row['instruction'])
+            row['instruction_snapshot'] = old.partition(REVISION)[0] + REVISION + scope + '\n' + w['instruction']
+            if len(row['instruction_snapshot']) > 4000:
+                raise ValueError('修改要求过长')
+            if row['shot'] == 'detail' and detail_standard.is_placeholder(row):
+                raise ValueError(card['filename'] + ' 缺少已确认的展示内容，不能制作')
+            row.pop('origin_plan_version', None)
+        runtime = plan['runtime']
+        runtime.setdefault('revisions', []).append(history)
+        # Same reset as ERP's recover_production: the new rows go through its free source check.
+        runtime.setdefault('preflight_history', []).append(runtime.pop('preflight_failed', {}))
+        runtime.pop('preflight_version', None)
+        runtime.pop('local_attempts', None)
+        planning.seal(plan)
+        if states() != {**before, **{slot: 'create' for slot in named}}:
+            raise ValueError('修改会影响其他图片，未执行')
+        doc.plan = json.dumps(plan, ensure_ascii=False)
+        doc.save()
+    # ERP counts the rows still to create: exactly the named ones, checked above.
+    result = flow.resume(code, request_token=token, slot=named[0])
+    return dict(message='已安排按要求重新生成 %s 张图片' % len(named), status=result.get('status'))
+
+
+def save_attributes(code, payload, token):
+    import frappe
+    from miwa_ai import navigation
+    item = parent(code)
+    if str(item.modified) != payload['modified']:
+        raise ValueError('商品资料已更新，请刷新后再修改')
+    rows = {r.name: r for r in item.get(navigation.TABLE) or []}
+    for wanted in payload['rows']:
+        row = rows.get(wanted['row'])
+        if not row:
+            raise ValueError('商品属性已变化，请刷新后再修改')
+        value = wanted['value']
+        if value and not navigation.valid_value(json.loads(row.get('rule_json') or '{}'), value, row.get('unit')):
+            raise ValueError('「%s」的内容不符合楽天要求：%s' % (row.attribute_name, value))
+        row.attribute_value = value
+    item.save()
+    frappe.db.commit()
+    return dict(message='已保存 %s 项商品属性' % len(payload['rows']))
 
 
 def image_restore(code, payload, token):
@@ -367,6 +623,8 @@ def confirm_images(code, payload, token):
         raise ValueError('整套成果至少需要一张主图')
     if not any(c['image_type'] == 'sku' for c in product['cards']):
         raise ValueError('整套成果缺少SKU图')
+    if any(outdated(c, saved_plan(code)) for c in product['cards']):
+        raise ValueError('有图片与修改后的规格名不一致，请重新生成、替换图片，或改回规格名')
     manual_flow(code, parent(code), product['cards'])
     with preparation_only():
         info = library.adoption_preview(code)
@@ -434,7 +692,8 @@ def publish(code, payload, token):
 
 
 COMMANDS = dict(design_start=design_start, design_pause=design_pause, design_remake=design_remake, image_upload=image_upload,
-    folder_list=folder_list, folder_import=folder_import, image_review=image_review, image_restore=image_restore,
+    folder_list=folder_list, folder_import=folder_import, image_review=image_review, image_restore=image_restore, image_revise=image_revise,
+    option_rename=option_rename, save_attributes=save_attributes,
     confirm_images=confirm_images, save_copy=save_copy, save_prices=save_prices, recheck=recheck, publish=publish)
 
 
