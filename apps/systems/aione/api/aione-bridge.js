@@ -215,7 +215,12 @@ function sendJson(res, status, payload) {
 export default async function handler(req, res) {
   try {
     const accessDenied=candidateAccess(req.headers);
-    if(accessDenied)return sendJson(res,accessDenied.status,{error:accessDenied.error});
+    if(accessDenied){
+      // The API must challenge with the same protection space as the page.
+      // A JSON-only 401 cannot recover missing browser HTTP credentials.
+      if(accessDenied.status===401)res.setHeader('www-authenticate','Basic realm="AIONE candidate", charset="UTF-8"');
+      return sendJson(res,accessDenied.status,{error:accessDenied.error});
+    }
     const { env, missing } = requiredEnv();
     if (missing.length) {
       return sendJson(res, 503, { error: "aione_bridge_not_configured", missing });

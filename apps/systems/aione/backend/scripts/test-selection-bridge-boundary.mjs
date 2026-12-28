@@ -52,7 +52,17 @@ const workToken='synthetic-candidate-only-'.repeat(3),workSha='a'.repeat(40);
 const workEnv={AIONE_WORK_CANDIDATE:'true',AIONE_RELEASE_CANDIDATE_SHA:workSha,VERCEL_GIT_COMMIT_SHA:workSha,AIONE_CANDIDATE_ACCESS_TOKEN:workToken,AIONE_CANDIDATE_ACCESS_EXPIRES:new Date(Date.now()+3600000).toISOString()};
 const workRequest={env:workEnv,headers:{authorization:'Basic '+Buffer.from('candidate:'+workToken).toString('base64')},isolation:'work-candidate-v1'};
 const deniedWork=await execute('production','v1/work-home',200,{env:workEnv});assert.equal(deniedWork.status,401);assert.equal(deniedWork.calls.length,0);
+assert.equal(deniedWork.headers['www-authenticate'],'Basic realm="AIONE candidate", charset="UTF-8"');
+for(const authorization of ['', 'Basic wrong', 'Bearer synthetic-legacy-token']) {
+ const r=await execute('production','v1/auth/session',200,{env:workEnv,headers:{authorization}});
+ assert.equal(r.status,401);assert.equal(r.calls.length,0);
+ assert.equal(r.headers['www-authenticate'],deniedWork.headers['www-authenticate']);
+ assert.equal(r.headers['cache-control'],'no-store');
+}
+const expiredWork=await execute('production','v1/auth/session',200,{...workRequest,env:{...workEnv,AIONE_CANDIDATE_ACCESS_EXPIRES:'2020-01-01'}});
+assert.equal(expiredWork.status,503);assert.equal(expiredWork.calls.length,0);assert.equal(expiredWork.headers['www-authenticate'],undefined);
 const isolatedWork=await execute('production','v1/work-home',200,workRequest);assert.equal(isolatedWork.status,200);
+assert.equal(isolatedWork.headers['www-authenticate'],undefined);
 assert.match(isolatedWork.calls.at(-1).url,/candidate-aaaaaaaaaaaa---aione-work-candidate/);
 assert.equal(isolatedWork.calls.at(-1).options.headers.get('authorization'),null);
 assert.equal(isolatedWork.calls.at(-1).options.headers.get('x-aione-work-candidate-access'),workToken);
