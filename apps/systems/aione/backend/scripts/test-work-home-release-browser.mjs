@@ -20,8 +20,8 @@ try{
  // A paused isolated candidate must still show the accepted page, without enabling writes.
  process.env.AIONE_WORK_CANDIDATE='true';
  for (const route of ['work','work-mine']) {
-  await page.goto(f.base+'/#/'+route,{waitUntil:'domcontentloaded'});
-  const candidateFrame=await (await page.waitForSelector('#aione-work-v11-frame',{timeout:45000})).contentFrame();
+  await page.goto(f.base+'/?entryRegression='+route+'#/'+route,{waitUntil:'domcontentloaded'});
+  const candidateFrame=await page.waitForFrame(f=>f.url().includes('/pages/work-home/v11-preview.html'),{timeout:45000});
   await candidateFrame.waitForFunction(()=>document.querySelector('footer')?.textContent.includes('已同步'));
   assert.match(await candidateFrame.$eval('body',e=>e.textContent),/开展工作/);
  }
