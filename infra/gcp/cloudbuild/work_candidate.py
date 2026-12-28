@@ -20,8 +20,10 @@ SERVICE_LIMITS = ('--cpu=1', '--memory=512Mi', '--min=0', '--max=1', '--min-inst
 
 def prepare(r, sha, image, output, config):
     # Only the non-secret, deployment-specific origin/expiry are operator inputs.
-    if set(config) != {'origin', 'expires'} or not re.fullmatch(r'https://[a-z0-9-]+\.vercel\.app', config['origin']):
+    if set(config) != {'origin', 'expires', 'googleClientId'} or not re.fullmatch(r'https://[a-z0-9-]+\.vercel\.app', config['origin']):
         raise ValueError('Exact protected Vercel deployment origin required')
+    if not isinstance(config['googleClientId'], str) or not re.fullmatch(r'[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com', config['googleClientId']):
+        raise ValueError('Explicit Google OAuth client ID required')
     end = datetime.fromisoformat(config['expires'].replace('Z', '+00:00'))
     remaining = (end-datetime.now(timezone.utc)).total_seconds()
     if not 0 < remaining <= 86400:
@@ -50,6 +52,7 @@ def prepare(r, sha, image, output, config):
     connection='miwa-aione:asia-northeast1:'+INSTANCE
     env=('NODE_ENV=production,AIONE_WORK_CANDIDATE=true,DB_USER='+DB+',DB_NAME='+DB+
          ',AIONE_CANDIDATE_SQL_CONNECTION='+connection+',AIONE_EMPLOYEE_AUTH_ENABLED=true'+
+         ',AIONE_GOOGLE_CLIENT_ID='+config['googleClientId']+
          ',AIONE_ALLOW_PREVIEW_ACTOR=false,AIONE_ALLOW_SYSTEM_WRITES=false,AIONE_WORK_ATTACHMENT_BUCKET='+BUCKET+
          ',AIONE_RELEASE_COMMIT='+sha+',AIONE_CANDIDATE_ACCESS_EXPIRES='+config['expires']+
          ',AIONE_AUTH_ORIGINS='+config['origin']+',AIONE_CORS_ORIGINS='+config['origin'])
@@ -67,7 +70,7 @@ def prepare(r, sha, image, output, config):
     r.gcloud('run','jobs','execute','aione-work-candidate-storage-probe','--region='+r.REGION,'--wait')
     manifest=dict(kind='isolated-acceptance-only',sha=sha,image=image,service=SERVICE,project=r.PROJECT,
                   database=DB,instance=INSTANCE,runtimeIdentity=SA,bucket=BUCKET,network=NETWORK,subnet=SUBNET,
-                  origin=config['origin'],expires=config['expires'],previousProductionTraffic=before)
+                  origin=config['origin'],expires=config['expires'],googleClientId=config['googleClientId'],previousProductionTraffic=before)
     for key,enabled in [('fallback',False),('candidate',True)]:
         tag=('candidate-' if enabled else 'safe-')+sha[:12]
         r.gcloud('run','deploy',SERVICE,'--region='+r.REGION,'--image='+image,'--service-account='+SA,
@@ -80,6 +83,7 @@ def prepare(r, sha, image, output, config):
         container=rev['spec']['containers'][0]
         values={e['name']:e for e in container.get('env',[])}
         if (rev.get('status',{}).get('imageDigest')!=image or rev['spec'].get('serviceAccountName')!=SA
+            or values.get('AIONE_GOOGLE_CLIENT_ID',{}).get('value')!=config['googleClientId']
             or values.get('DB_NAME',{}).get('value')!=DB or values.get('AIONE_CANDIDATE_SQL_CONNECTION',{}).get('value')!=connection
             or values.get('DB_PASS',{}).get('valueFrom',{}).get('secretKeyRef',{}).get('name')!='aione-work-candidate-db-password'
             or any(k in values for k in ('DATABASE_URL','DB_HOST','INSTANCE_UNIX_SOCKET','DB_PORT'))):

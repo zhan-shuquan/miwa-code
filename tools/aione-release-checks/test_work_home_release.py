@@ -90,8 +90,8 @@ class ReleaseTests(unittest.TestCase):
 
     def test_candidate_uses_only_dedicated_resources(self):
         from datetime import datetime,timedelta,timezone
-        config=dict(origin='https://reviewed-candidate.vercel.app',expires=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat())
-        calls=[];current_tag=''; enabled=False
+        config=dict(googleClientId='123456-test.apps.googleusercontent.com',origin='https://reviewed-candidate.vercel.app',expires=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat())
+        calls=[];current_tag=''; enabled=False; readback_client=config['googleClientId']
         version=sorted(Path('data-code/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql'))[-1].name[:4]
         def cloud(*args):
             nonlocal current_tag,enabled
@@ -102,13 +102,21 @@ class ReleaseTests(unittest.TestCase):
             if args[:2]==('run','deploy'):
                 current_tag=next(a.split('=',1)[1] for a in args if a.startswith('--tag='));enabled=current_tag.startswith('candidate-')
             if args[:3]==('run','services','describe'):return json.dumps(dict(status=dict(url='https://aione-work-candidate-jjlnxogxta-an.a.run.app',traffic=[dict(tag=current_tag,revisionName='aione-work-candidate-001')]) ))
-            if args[:3]==('run','revisions','describe'):return json.dumps(dict(status=dict(imageDigest=MANIFEST['image']),spec=dict(serviceAccountName='aione-work-candidate@miwa-aione.iam.gserviceaccount.com',containers=[dict(env=[dict(name='DB_NAME',value='aione_work_candidate'),dict(name='AIONE_CANDIDATE_SQL_CONNECTION',value='miwa-aione:asia-northeast1:aione-work-candidate'),dict(name='DB_PASS',valueFrom=dict(secretKeyRef=dict(name='aione-work-candidate-db-password')))])])))
+            if args[:3]==('run','revisions','describe'):return json.dumps(dict(status=dict(imageDigest=MANIFEST['image']),spec=dict(serviceAccountName='aione-work-candidate@miwa-aione.iam.gserviceaccount.com',containers=[dict(env=[dict(name='AIONE_GOOGLE_CLIENT_ID',value=readback_client),dict(name='DB_NAME',value='aione_work_candidate'),dict(name='AIONE_CANDIDATE_SQL_CONNECTION',value='miwa-aione:asia-northeast1:aione-work-candidate'),dict(name='DB_PASS',valueFrom=dict(secretKeyRef=dict(name='aione-work-candidate-db-password')))])])))
             return ''
         def health(*args,**kwargs):
             h=healthy(enabled);h['release'].update(isolation='work-candidate-v1',revision='aione-work-candidate-001');h['latestMigration']=dict(version=version);return h
         with tempfile.TemporaryDirectory() as d,patch.object(r,'service',return_value=state(MANIFEST['previousTraffic'])),patch.object(r,'health',side_effect=health),patch.object(r,'gcloud',side_effect=cloud):
             out=Path(d)/'manifest.json';r.candidate(SHA,MANIFEST['image'],out,config)
             m=json.loads(out.read_text());self.assertEqual(m['kind'],'isolated-acceptance-only');self.assertEqual(m['database'],'aione_work_candidate')
+        successful_calls=list(calls)
+        for readback_client in [None, '999-wrong.apps.googleusercontent.com']:
+            with tempfile.TemporaryDirectory() as d,patch.object(r,'service',return_value=state(MANIFEST['previousTraffic'])),patch.object(r,'health') as h,patch.object(r,'gcloud',side_effect=cloud):
+                out=Path(d)/'manifest.json'
+                with self.assertRaisesRegex(ValueError,'identity mismatch'):r.candidate(SHA,MANIFEST['image'],out,config)
+                self.assertFalse(out.exists());h.assert_not_called()
+        # Inspect successful preparation separately from failed readback probes.
+        calls=successful_calls
         mutations=[a for a in calls if 'deploy' in a or 'execute' in a]
         self.assertTrue(mutations)
         for args in mutations:
@@ -121,6 +129,7 @@ class ReleaseTests(unittest.TestCase):
         for args in deploys+jobs:
             for flag in ['--network=aione-work-candidate-vpc','--subnet=aione-work-candidate-subnet','--vpc-egress=private-ranges-only','--cpu=1','--memory=512Mi']:self.assertIn(flag,args)
         for args in deploys:
+            self.assertIn('AIONE_GOOGLE_CLIENT_ID='+config['googleClientId'], ' '.join(args))
             self.assertIn('--clear-cloudsql-instances',args)
             self.assertNotIn('INSTANCE_UNIX_SOCKET',' '.join(args))
             for flag in ['--min=0','--max=1','--max-instances=1','--concurrency=4','--cpu-throttling','--no-cpu-boost']:self.assertIn(flag,args)
@@ -130,11 +139,22 @@ class ReleaseTests(unittest.TestCase):
 
     def test_public_candidate_sql_stops_before_mutations(self):
         from datetime import datetime,timedelta,timezone
-        config=dict(origin='https://reviewed-candidate.vercel.app',expires=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat())
+        config=dict(googleClientId='123456-test.apps.googleusercontent.com',origin='https://reviewed-candidate.vercel.app',expires=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat())
         for ip in [dict(ipv4Enabled=True,privateNetwork='projects/miwa-aione/global/networks/aione-work-candidate-vpc'),dict(ipv4Enabled=False,privateNetwork='projects/miwa-aione/global/networks/default')]:
             with patch.object(r,'service',return_value=state(MANIFEST['previousTraffic'])),patch.object(r,'gcloud',return_value=json.dumps(dict(connectionName='miwa-aione:asia-northeast1:aione-work-candidate',state='RUNNABLE',settings=dict(ipConfiguration=ip)))) as g:
                 with self.assertRaisesRegex(ValueError,'private-only'):r.candidate(SHA,MANIFEST['image'],'unused.json',config)
                 self.assertEqual(g.call_count,1)
+
+    def test_invalid_google_client_stops_before_cloud_calls(self):
+        from datetime import datetime,timedelta,timezone
+        base=dict(origin='https://reviewed-candidate.vercel.app',expires=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat())
+        for value in [None, '', 'wrong', '123-x.apps.googleusercontent.com,DB_NAME=production', '123-x.apps.googleusercontent.com\n']:
+            with patch.object(r,'gcloud') as g:
+                with self.assertRaises(ValueError):r.candidate(SHA,MANIFEST['image'],'unused.json',{**base,'googleClientId':value})
+                g.assert_not_called()
+        with patch.object(r,'gcloud') as g:
+            with self.assertRaises(ValueError):r.candidate(SHA,MANIFEST['image'],'unused.json',base)
+            g.assert_not_called()
 
     def test_invalid_candidate_config_has_no_cloud_calls(self):
         for c in [{},dict(origin='https://aione.miwa-happyhouse.com',expires='2099-01-01T00:00:00Z'),dict(origin='https://x.vercel.app',expires='2020-01-01T00:00:00Z')]:
