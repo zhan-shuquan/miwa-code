@@ -228,10 +228,11 @@ async function renderCurrentRoute() {
   }
 
   if (WORK_HOME_ROUTES.has(routeId) || routeId === "work-assigned" || routeId === "work-team") {
-    // Server-owned rollout. Keep assigned/team/overview business views intact.
+    // Render the accepted personal home at its main entry. The server still gates writes.
     let workRuntime;
     try { workRuntime=await aioneApi('/api/v1/work-home/runtime'); } catch { /* Old backend or paused service: retain the existing entry. */ }
-    if (routeId==='work-mine' && workRuntime?.enabled===true) {
+    const personalEntry = ['work','work-mine'].includes(routeId) && !new URLSearchParams(location.hash.split('?')[1]).has('view') && !routeHasManualSection();
+    if (personalEntry && (workRuntime?.enabled===true || workRuntime?.isolation==='work-candidate-v1')) {
       const { mountWorkHomeV11 } = await import("./pages/work-home-v11-preview.js");
       mountWorkHomeV11(document.getElementById("app-main-host"),{live:true});
       return;
