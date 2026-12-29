@@ -14,6 +14,9 @@ const rejects=(name,mutate,pattern)=>test(name,()=>{
 rejects('missing standard path',d=>d.index.standards[0].path='docs/missing.md',/引用文件不存在/);
 rejects('outside repository path',d=>d.index.standards[0].path='../outside',/仓库内/);
 rejects('duplicate CURRENT scope ignoring whitespace/case',d=>d.index.standards.push({...d.index.standards[0],id:'duplicate',scope:' PLATFORM.CONSTRUCTION '}),/重复CURRENT/);
+rejects('duplicate standard id',d=>d.index.standards.push({...d.index.standards[0],scope:'regression.unique-scope'}),/重复标准ID/);
+rejects('invalid schemaVersion',d=>d.index.schemaVersion=2,/不支持的schemaVersion/);
+rejects('malformed supersedes',d=>d.index.standards[0].supersedes=[''],/supersedes须为明确替代依据数组/);
 rejects('missing definition/implementation distinction',d=>delete d.index.standards[0].implementationStatus,/implementationStatus/);
 rejects('missing acceptance evidence',d=>d.index.standards[0].acceptance=[],/路径数组/);
 rejects('invalid status',d=>d.index.standards[0].status='READY',/无效正式状态/);
