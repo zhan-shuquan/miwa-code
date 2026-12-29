@@ -43,3 +43,18 @@ test('one summary for 1/3/10/25 stores and all platforms; same list aggregate',(
  }
  assert.equal(responsibilityText({state:'restricted',memberId:'86000'}),'受限');assert.equal(responsibilityText({state:'unassigned'}),'未分配');
 });
+
+
+test('listing task popup and sales channel popup have separate responsibilities',()=>{
+ const source=readFileSync(new URL('../js/pages/erp-product-catalog.js',import.meta.url),'utf8');
+ const listing=source.split('function renderListing(body,p){')[1].split('function renderChannels')[0];
+ const sales=source.split('function renderChannels(body,p){')[1].split('function interactions')[0];
+ assert(listing.includes('p.channels'));assert(listing.includes('listingResponsibility'));
+ for(const field of ['c.prices','c.productUrl','c.operationsResponsibility','c.estimatedProfit'])assert(!listing.includes(field));
+ assert(!sales.includes('listingResponsibility'));assert(sales.includes('operationsResponsibility'));
+});
+
+test('unstarted local image production does not replace existing ERP status',()=>{
+ const p={channels:[],status:'ERP已有状态',imageProduction:{version:0}};
+ assert.equal(productModules(p)[0].status,productModules({...p,imageProduction:undefined})[0].status);
+});

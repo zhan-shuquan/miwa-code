@@ -1,3 +1,4 @@
+import {mountImageProduction,mountImageProductionConnector} from "../src/routes/image-production.js";
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {selectionAssignmentFixture} from './selection-assignment-fixture.mjs';
@@ -7,7 +8,7 @@ import express from 'express';
 import sharp from 'sharp';
 import {mountErpProductConnector,mountErpProductReader,createErpSelectionAccess} from '../src/routes/erp-product-read.js';
 import {validateSnapshot} from '../src/services/erp-product-read-contract.js';
-export async function erpProductFixture(){
+export async function erpProductFixture({imageProductionEnabled=false}={}){
  if(process.env.NODE_ENV==='production')throw Error('Local isolated fixture only');
  const f=await selectionAssignmentFixture({richPreview:true}),pool=f.pool;
  await pool.query(await readFile(new URL('../../../../../data-code/migrations/0217_erp_product_read_cache.sql',import.meta.url),'utf8'));
@@ -49,7 +50,12 @@ export async function erpProductFixture(){
  await refresh();
  const router=express.Router();const tx=async fn=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await fn(c);await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
  mountErpProductConnector(router,{pool,tx,integration:(req,res,next)=>req.headers['x-aione-connector-token']==='isolated-product-token'?next():res.sendStatus(401)});
- mountErpProductReader(router,{pool,tx,person:req=>req.aioneIdentity.personId,config:async()=>directory,selectionAccess:createErpSelectionAccess({pool,person:req=>req.aioneIdentity.personId,config:async key=>(await pool.query('SELECT value FROM selection_workspace_config WHERE key=$1',[key])).rows[0]?.value})});
+ if(imageProductionEnabled){
+  await pool.query(await readFile(new URL('../../../../../data-code/migrations/0218_image_production.sql',import.meta.url),'utf8'));
+  mountImageProductionConnector(router,{pool,tx,config:async()=>directory,integration:(req,res,next)=>req.headers['x-aione-connector-token']==='isolated-product-token'?next():res.sendStatus(401)});
+  mountImageProduction(router,{pool,tx,person:req=>req.aioneIdentity.personId,config:async()=>directory});
+ }
+ mountErpProductReader(router,{pool,tx,imageProductionEnabled,person:req=>req.aioneIdentity.personId,config:async()=>directory,selectionAccess:createErpSelectionAccess({pool,person:req=>req.aioneIdentity.personId,config:async key=>(await pool.query('SELECT value FROM selection_workspace_config WHERE key=$1',[key])).rows[0]?.value})});
  f.app.use('/api/v1/selection-workspace',router);
  f.app.use((e,_req,res,_next)=>res.status(e.statusCode||e.status||500).json({error:e.message}));
  // Only existing queued fixture transports are completed. Same 128-row cap and TTL as runtime.

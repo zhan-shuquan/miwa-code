@@ -193,6 +193,24 @@
         "docs/acceptance/hr-position-model-20261218.md"
       ],
       "implementationStatus": "ERP_JOB_MODEL_CONFIGURED_NO_EMPLOYEE_ASSIGNMENT_AIONE_NOT_CONNECTED"
+    },
+    {
+      "id": "image-production-v2",
+      "name": "图片制作V2",
+      "category": "Business System",
+      "scope": "business.image-production",
+      "status": "CURRENT",
+      "version": "2.0 / 2026-12-22 P1-A candidate",
+      "path": "docs/product-freeze/image-production-v2-current.md",
+      "supersedes": [
+        "PR #232同路径旧候选定义（Git历史）；生产尚未启用"
+      ],
+      "acceptance": [
+        "apps/systems/aione/backend/scripts/test-image-production.mjs",
+        "apps/systems/aione/backend/scripts/test-image-production-http.mjs",
+        "apps/systems/aione/backend/scripts/test-image-production-files.mjs"
+      ],
+      "implementationStatus": "P1_A_ISOLATED_CANDIDATE_NOT_PRODUCTION"
     }
   ]
 }

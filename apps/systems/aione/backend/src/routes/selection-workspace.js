@@ -1,3 +1,4 @@
+import {mountImageProduction,mountImageProductionConnector} from "./image-production.js";
 import {mountErpProductConnector,mountErpProductReader,createErpSelectionAccess} from "./erp-product-read.js";
 import {mountListingConnector,mountListingFlow} from './listing-flow.js';
 import {createEmployeePermissionWriteback} from '../services/employee-permission-writeback.js';
@@ -147,6 +148,8 @@ export function createSelectionWorkspaceRouter(
       return res.status(401).json({ error: "connector_identity_required" });
     next();
   };
+  const imageProductionEnabled = process.env.AIONE_ERP_PRODUCT_READ_ENABLED === "true" && process.env.AIONE_IMAGE_PRODUCTION_ENABLED === "true";
+  if(imageProductionEnabled) mountImageProductionConnector(router,{pool,tx,integration,config});
   if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === "true") mountErpProductConnector(router,{pool,tx,integration});
   const listingFlow = process.env.AIONE_LISTING_FLOW_ENABLED === "true";
   if(listingFlow) mountListingConnector(router,{pool,tx,integration,putConfig});
@@ -355,7 +358,8 @@ export function createSelectionWorkspaceRouter(
   router.use(auth);
   router.get('/employees/me',run(async(req,res)=>res.json(await employees.profile(person(req)))));
   router.use(async(req,res,next)=>{try{await employees.requireActive(req);next();}catch(e){next(e);}});
-  if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === "true") mountErpProductReader(router,{pool,tx,person,config,
+  if(imageProductionEnabled) mountImageProduction(router,{pool,tx,person,config});
+  if(process.env.AIONE_ERP_PRODUCT_READ_ENABLED === "true") mountErpProductReader(router,{pool,tx,person,config,imageProductionEnabled,
     selectionAccess:createErpSelectionAccess({pool,config,person})});
   mountUploadTransport(router, { pool, tx, actor });
   router.use(async (req, res, next) => {

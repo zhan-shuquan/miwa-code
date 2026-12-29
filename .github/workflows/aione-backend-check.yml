@@ -63,6 +63,13 @@ jobs:
           node --test ../tests/test-erp-product-presenter.mjs
           node ../../../../tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config ../../../../tools/aione-release-checks/eslint.config.mjs src/routes/erp-product-read.js src/services/erp-product-read-contract.js scripts/erp-product-read-connector.mjs ../js/pages/erp-product-catalog.js
 
+      - name: Verify image production P1-A contracts and current shared UI
+        working-directory: .
+        run: |
+          node --test apps/systems/aione/backend/scripts/test-image-production.mjs
+          node tools/aione-release-checks/node_modules/typescript/bin/tsc -p apps/systems/aione/backend/tsconfig.image-production.json --typeRoots tools/aione-release-checks/node_modules/@types
+          node tools/aione-release-checks/node_modules/eslint/bin/eslint.js --config apps/systems/aione/eslint.image-production.config.mjs apps/systems/aione/backend/src/routes/image-production.js apps/systems/aione/backend/src/services/image-production.js apps/systems/aione/backend/src/services/image-production-source.js apps/systems/aione/js/pages/image-production.js apps/systems/aione/js/components/image-production-source.js
+
       - name: Verify selection loading with 200 records and slow or failed images
         run: node scripts/test-selection-loading-browser.mjs
 

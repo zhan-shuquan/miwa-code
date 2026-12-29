@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {randomUUID} from 'node:crypto';
+import sharp from 'sharp';
+import {erpProductFixture} from './erp-product-read-fixture.mjs';
+import {imageProductionFileFixture} from './image-production-file-fixture.mjs';
+const f=await erpProductFixture({imageProductionEnabled:true}),server=f.app.listen(0,'127.0.0.1');await once(server,'listening');
+const base='http://127.0.0.1:'+server.address().port+'/api/v1/selection-workspace',files=await imageProductionFileFixture(f,base),root='/artwork/workspace/TEST-P002';
+const req=async(path,{method='GET',body,member='86001'}={})=>{const r=await fetch(base+path,{method,headers:{'x-test-person':member,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,body:await r.json().catch(()=>null)};};
+const get=async()=>{const r=await req(root);assert.equal(r.status,200,JSON.stringify(r.body));return r.body;};
+async function scan(){assert.equal((await req(root+'/scans',{method:'POST',body:{requestKey:randomUUID()}})).status,202);await files.cycle();return get();}
+try {
+ assert.equal((await req('/artwork/workspace/TEST-P001')).status,404);
+ let p=await get();assert.equal(p.maker.memberId,'86001');assert.equal(p.production.mode,'unset');
+ assert.equal((await req(root+'/mode',{method:'PUT',body:{mode:'manual',version:0}})).status,200);
+ p=await scan();assert.equal(p.production.scan.assets.length,3);
+ const before=p.production.scan;
+ assert.equal(before.assets.find(a=>a.imageType==='sku').skuIds[0],'TEST-P002-0');
+ const a=before.assets[0],url='/catalogue/products/TEST-P002/images/'+a.id;
+ assert.equal((await req(url)).status,202);await files.cycle();assert.equal((await req(url)).body.sourceSha256,a.sha256);
+ assert.equal((await req(root+'/confirmations',{method:'POST',body:{requestKey:randomUUID(),generation:before.generation,files:before.assets.map(a=>({id:a.id,sha256:a.sha256,key:a.confirmationKey}))}})).status,202);
+ await files.cycle();p=await get();assert.equal(p.production.readiness.generic.usable,true);
+ let catalogue=(await req('/catalogue/products/TEST-P002')).body;assert.equal(catalogue.product.imageProduction.progress,'completed');
+ const linkedId=f.raw.products.find(p=>p.itemCode==='TEST-P002').selectionId;
+ await f.pool.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{data,item_code}',to_jsonb('TEST-CONFLICT'::text)) WHERE id=$1",[linkedId]);
+ catalogue=(await req('/catalogue/products/TEST-P002')).body;
+ assert.equal(catalogue.product.imageProduction.readiness.generic.usable,false);
+ assert.equal((await req(root)).status,409);
+ await f.pool.query("UPDATE product_opportunities SET selection_workspace=jsonb_set(selection_workspace,'{data,item_code}',to_jsonb('TEST-P002'::text)) WHERE id=$1",[linkedId]);
+ const changed=await sharp({create:{width:640,height:640,channels:3,background:'#d0bfae'}}).png().toBuffer();
+ await files.put('TEST-P002','TEST-P002_02.png',changed);p=await scan();assert.deepEqual(p.production.scan.assets.map(a=>a.confirmed),[true,false,true]);
+ assert.equal(p.production.readiness.generic.usable,false);
+ await files.put('TEST-P002','TEST-P002_03.png');p=await scan();assert.equal(p.production.scan.assets.length,4);
+ await files.remove('TEST-P002','TEST-P002_01.png');p=await scan();assert.equal(p.production.scan.assets.length,3);
+ assert.equal((await req(url)).status,404);assert(p.production.readiness.generic.reasons.includes('缺少主图 _01'));
+ f.directory.employees.find(e=>e.memberId==='86001').loginEnabled=false;
+ assert.equal((await req(root)).status,403);assert.equal((await req('/catalogue/products/TEST-P002')).status,403);
+ f.directory.employees.find(e=>e.memberId==='86001').loginEnabled=true;
+ assert.equal((await req(root,{member:'86000'})).status,200);
+ assert.equal((await req(root+'/contract')).body.executionAllowed,false);
+ console.log('PASS controlled filesystem + same connector + DB + HTTP: 86000/86001, scan/classification/SKU/transport/confirm/projection/change/add/delete/revoke; no production files or ERP writes');
+} finally {server.closeAllConnections();await new Promise(r=>server.close(r));await files.close();await f.close();}

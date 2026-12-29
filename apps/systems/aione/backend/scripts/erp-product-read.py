@@ -156,15 +156,64 @@ def snapshot(employees):
           purchasePriceCny=purchase,stock=total,channels=channels([item.name]+[v.name for v in variants]),assets=representative(item.item_code)))
     return dict(schemaVersion=1,capturedAt=datetime.now(timezone.utc).isoformat(),products=products)
 
+def scan_product_images(code):
+    from pathlib import Path
+    from PIL import Image
+    from io import BytesIO
+    from miwa_ai import local_images, product_paths
+    # Reuse ERP's binding, historical private handoff and manifest priorities.
+    # Missing main is represented by readiness, not by dropping otherwise valid files.
+    local = local_images.discover(product_paths.root(),code,metadata_only=False,allow_main_override=True)
+    folder = Path(local['folder']).resolve(strict=True)
+    binding = hashlib.sha256(str(folder).encode()).hexdigest()
+    item_name = frappe.db.get_value('Item',{'item_code':code},'name')
+    fields=['name','item_name']
+    stem_field='custom_miwa_local_image_stem'
+    if frappe.get_meta('Item').has_field(stem_field):fields.append(stem_field)
+    variants=frappe.get_all('Item',filters={'variant_of':item_name,'disabled':0},fields=fields,order_by='name')
+    if not variants:
+        variants=frappe.get_all('Item',filters={'name':item_name,'disabled':0},fields=fields,limit=1)
+    skus=[dict(id=v.name,name=v.item_name or v.name) for v in variants]
+    assets=[]
+    for row in local['images']:
+        path=local_images.image_path(local,row)
+        before=path.stat()
+        if before.st_size>20*1024*1024:raise ValueError("image_limit")
+        with path.open("rb") as stream:data=stream.read(20*1024*1024+1)
+        after=path.stat()
+        sha=hashlib.sha256(data).hexdigest()
+        if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns) or sha!=row['sha256']:
+            raise ValueError('version_changed')
+        if not data or len(data)>20*1024*1024:raise ValueError('image_limit')
+        with Image.open(BytesIO(data)) as picture:
+            width,height=picture.size
+            mime={'JPEG':'image/jpeg','PNG':'image/png','WEBP':'image/webp'}.get(picture.format)
+            if not mime:raise ValueError('unsupported_image')
+            if width*height>40000000:raise ValueError('image_limit')
+            picture.verify()
+        identity=hashlib.sha256((binding+'\0'+path.relative_to(folder).as_posix()).encode()).hexdigest()
+        # Explicit ERP association or saved local image stem only. Never SKU list position.
+        sku_ids=[v.name for v in variants if v.name==row.get('sku') or (v.get(stem_field) and v.get(stem_field).lower()==Path(row['name']).stem.lower())]
+        # Only verified deliveries or explicit grouped input carry authoritative roles.
+        # ERP's flat-directory fallback calls every unrecognized suffix "detail".
+        declared=row['kind'] if local.get('autodesign_signature') or row.get('source') else None
+        assets.append(dict(id=identity,filename=row['name'],sha256=sha,size=len(data),width=width,height=height,mime=mime,imageType=declared,skuIds=sku_ids))
+    local_root=Path(product_paths.root()).resolve()
+    is_local=folder.is_relative_to(local_root)
+    display_folder=str(product_paths.windows_root().joinpath(*folder.relative_to(local_root).parts)) if is_local else str(folder)
+    return dict(itemCode=code,bindingId=binding,folder=display_folder,location='local' if is_local else 'legacy',complete=True,checkedAt=datetime.now(timezone.utc).isoformat(),skus=skus,assets=assets)
+
+
 def run(request):
     action=request.get('action')
-    if action not in ('snapshot','image'):raise ValueError('unsupported_read')
+    if action not in ('snapshot','image','scan'):raise ValueError('unsupported_read')
     employees=personnel()
     if action=='snapshot':return snapshot(employees)
     code=request.get('itemCode')
     if not isinstance(code,str) or len(code)>100:raise ValueError('not_found')
     item=frappe.db.get_value('Item',{'item_code':code},['name','variant_of','disabled','custom_miwa_owner_employee'],as_dict=True)
     if not item or item.variant_of or item.disabled or request.get('memberId') not in allowed(item,employees):raise PermissionError('not_found')
+    if action=='scan':return scan_product_images(code)
     return image(code,request)
 
 def image(code,request):
